@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "projecthm": {
+      "command": "E:/ProjectHM/orchestration/.venv/Scripts/python.exe",
+      "args": ["E:/ProjectHM/orchestration/relay.py", "antigravity", "serve"]
+    }
+  }
+}

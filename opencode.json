@@ -1,0 +1,15 @@
+{
+  "mcp": {
+    "servers": {
+      "projecthm": {
+        "type": "local",
+        "command": [
+          "E:/ProjectHM/orchestration/.venv/Scripts/python.exe",
+          "E:/ProjectHM/orchestration/relay.py",
+          "opencode",
+          "serve"
+        ]
+      }
+    }
+  }
+}
