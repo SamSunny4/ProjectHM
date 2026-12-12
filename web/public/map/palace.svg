@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-labelledby="palace-title">
+  <title id="palace-title">Kanakakkunnu Palace Grounds, Thiruvananthapuram</title>
+  <defs>
+    <linearGradient id="p-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#090d22"/>
+      <stop offset="55%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#312e81"/>
+    </linearGradient>
+    <radialGradient id="p-glow" cx="50%" cy="62%" r="48%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#f43f5e" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#090d22" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="p-brick" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b9483b"/>
+      <stop offset="100%" stop-color="#7f241c"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="480" fill="url(#p-sky)"/>
+  <rect width="800" height="480" fill="url(#p-glow)"/>
+  <!-- Grounds trees -->
+  <path d="M0 322 Q130 258 260 296 T540 282 T800 304 L800 480 L0 480 Z" fill="#10253a"/>
+  <!-- Palace red-brick facade -->
+  <rect x="132" y="216" width="536" height="128" rx="4" fill="url(#p-brick)"/>
+  <!-- Terracotta sloped roof -->
+  <polygon points="116,218 164,174 636,174 684,218" fill="#7c2d12"/>
+  <!-- Central portico pediment -->
+  <rect x="316" y="196" width="168" height="148" fill="#c25243"/>
+  <polygon points="296,198 400,138 504,198" fill="#e2d5bf"/>
+  <polygon points="314,196 400,148 486,196" fill="#991b1b"/>
+  <!-- White classical trim & colonnade arches -->
+  <rect x="132" y="216" width="536" height="8" fill="#f5e9d3"/>
+  <rect x="132" y="274" width="536" height="6" fill="#f5e9d3"/>
+  <g fill="#fbbf24" opacity="0.72">
+    <path d="M164 344 V298 Q182 280 200 298 V344 Z"/>
+    <path d="M220 344 V298 Q238 280 256 298 V344 Z"/>
+    <path d="M276 344 V298 Q294 280 312 298 V344 Z"/>
+    <path d="M350 344 V286 Q400 250 450 286 V344 Z"/>
+    <path d="M488 344 V298 Q506 280 524 298 V344 Z"/>
+    <path d="M544 344 V298 Q562 280 580 298 V344 Z"/>
+    <path d="M600 344 V298 Q618 280 636 298 V344 Z"/>
+  </g>
+  <!-- Upper storey windows -->
+  <g fill="#fde68a" opacity="0.62">
+    <rect x="170" y="232" width="24" height="30" rx="12"/>
+    <rect x="226" y="232" width="24" height="30" rx="12"/>
+    <rect x="356" y="220" width="26" height="36" rx="13"/>
+    <rect x="418" y="220" width="26" height="36" rx="13"/>
+    <rect x="550" y="232" width="24" height="30" rx="12"/>
+    <rect x="606" y="232" width="24" height="30" rx="12"/>
+  </g>
+  <!-- Manicured lawn & ceremonial amphitheatre steps -->
+  <rect x="0" y="344" width="800" height="136" fill="#0e3a38"/>
+  <polygon points="310,344 490,344 540,404 260,404" fill="#cbd5e1" opacity="0.22"/>
+  <circle cx="240" cy="400" r="5" fill="#c084fc"/>
+  <circle cx="560" cy="400" r="5" fill="#c084fc"/>
+</svg>

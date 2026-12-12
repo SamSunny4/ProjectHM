@@ -1,0 +1,12 @@
+# Pinned working set for the RoamIQ backend (Python 3.13).
+fastapi==0.168.0
+starlette==1.10.0
+uvicorn==0.34.0
+pydantic==2.9.2
+tinydb==4.9.0
+itsdangerous==2.2.0
+httpx==0.28.1
+pytest==9.0.3
+ruff>=0.6
+bandit>=1.7
+pip-audit>=2.7

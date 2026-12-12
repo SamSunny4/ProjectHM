@@ -1,0 +1,123 @@
+.sign-in {
+  max-width: 490px;
+  padding-top: 10vh;
+}
+.sign-in .box {
+  padding: clamp(18px, 4vw, 36px);
+}
+.console .health {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.health small {
+  display: block;
+  font-size: 12px;
+}
+.health b {
+  font-size: 19px;
+}
+.console nav {
+  gap: 6px;
+}
+.console nav button {
+  flex: 1;
+  padding: 9px;
+  gap: 5px;
+  font-size: 13px;
+}
+.ops-grid {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+.ops-grid > * {
+  min-width: 0;
+}
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.filters label:first-child {
+  grid-column: 1/-1;
+}
+.filters select {
+  min-width: 0;
+}
+.list {
+  max-height: 34vh;
+  overflow: auto;
+}
+.list button,
+.slot-line {
+  width: 100%;
+  padding: 13px 8px;
+  border: 0;
+  background: none;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-weight: 750;
+}
+.list button:hover,
+.list button[aria-pressed='true'] {
+  background: var(--soft);
+}
+.list small {
+  display: block;
+  text-transform: capitalize;
+  font-weight: 500;
+}
+.slot-line .grow {
+  min-width: 150px;
+}
+.slot-line .btn {
+  font-size: 13px;
+  flex: 1;
+  white-space: nowrap;
+}
+.console video {
+  width: 100%;
+}
+.orders .box {
+  overflow-wrap: anywhere;
+}
+.console dialog {
+  width: min(94vw, 450px);
+  padding: 26px;
+  border: 1px solid #4d5980;
+  background: var(--panel);
+  border-radius: 20px;
+}
+.console dialog::backdrop {
+  background: #050916aa;
+  backdrop-filter: blur(4px);
+}
+.console .danger {
+  color: #ffa4b3;
+  border-color: #ab4956;
+}
+@media (min-width: 780px) {
+  .console .health {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .console nav {
+    width: 420px;
+  }
+  .ops-grid {
+    grid-template-columns: minmax(260px, 1fr) 1.85fr;
+    gap: 32px;
+  }
+  .filters {
+    grid-template-columns: 1.2fr 1fr 1fr 1fr 1fr;
+  }
+  .filters label:first-child {
+    grid-column: auto;
+  }
+  .list {
+    max-height: 52vh;
+  }
+  .slot-line .btn {
+    flex: 0;
+  }
+}

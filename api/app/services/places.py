@@ -1,0 +1,184 @@
+"""Place and slot read models, availability and rule-based suggestions."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from .. import clock
+
+
+def allocated(conn, slot_id: str) -> int:
+    row = conn.execute(
+        "SELECT COUNT(*) AS n FROM tickets WHERE slot_id=? AND status!='cancelled'", (slot_id,)
+    ).fetchone()
+    return int(row["n"])
+
+
+def occupancy(conn, place_id: str) -> int:
+    place = conn.execute("SELECT baseline FROM places WHERE id=?", (place_id,)).fetchone()
+    if place is None:
+        return 0
+    row = conn.execute(
+        "SELECT COALESCE(SUM(CASE direction WHEN 'entry' THEN 1 WHEN 'exit' THEN -1 ELSE 0 END),0) AS n "
+        "FROM scan_ledger WHERE place_id=? AND result='accepted'",
+        (place_id,),
+    ).fetchone()
+    return int(place["baseline"]) + int(row["n"])
+
+
+def level(value: int, capacity: int) -> str:
+    """Occupancy band, displayed with initial capitals in the shared contract."""
+    if capacity <= 0:
+        return "Low"
+    ratio = value / capacity
+    if ratio < 0.40:
+        return "Low"
+    if ratio < 0.75:
+        return "Moderate"
+    return "High"
+
+
+def wait_level(wait_min: int) -> str:
+    """Synthetic per-slot crowd band: 5 Low, 10/15 Moderate, 25 High."""
+    if wait_min < 10:
+        return "Low"
+    if wait_min <= 20:
+        return "Moderate"
+    return "High"
+
+
+def day_blocked(conn, place_id: str, day: str) -> bool:
+    row = conn.execute("SELECT blocked FROM date_blocks WHERE place_id=? AND day=?", (place_id, day)).fetchone()
+    return bool(row and row["blocked"])
+
+
+def slot_status(conn, slot, now: datetime) -> str:
+    if day_blocked(conn, slot["place_id"], slot["day"]) or slot["blocked"]:
+        return "blocked"
+    if allocated(conn, slot["id"]) >= slot["capacity"]:
+        return "full"
+    if now > datetime.fromisoformat(slot["ends_at"].replace("Z", "+00:00")):
+        return "expired"
+    return "open"
+
+
+def _place_row(conn, place) -> dict:
+    occ = occupancy(conn, place["id"])
+    return {
+        "id": place["id"],
+        "name": place["name"],
+        "lng": place["lng"],
+        "lat": place["lat"],
+        "occupancy": occ,
+        "capacity": place["capacity"],
+        "level": level(occ, place["capacity"]),
+        "waitMin": place["wait_min"],
+        "bookable": bool(place["bookable"]),
+    }
+
+
+def places_snapshot(store, cache, now: datetime) -> dict:
+    def produce() -> dict:
+        with store.read() as conn:
+            places = conn.execute("SELECT * FROM places ORDER BY rowid").fetchall()
+            return {
+                "asOf": clock.wall_iso(),
+                "demoNow": clock.utc_iso(now),
+                "places": [_place_row(conn, p) for p in places],
+            }
+
+    return cache.get("places", produce)
+
+
+def pass_pairs(conn, day: str, eligible_only: bool = False) -> list[dict]:
+    pairs = []
+    for label, am, pm in (("am", "0", "1"), ("pm", "2", "3")):
+        first = f"napier-{day}-{am}"
+        second = f"gallery-{day}-{pm}"
+        rows = conn.execute(
+            "SELECT id,place_id,capacity,blocked,day,ends_at FROM slots WHERE id IN (?,?)",
+            (first, second),
+        ).fetchall()
+        if len(rows) != 2:
+            continue
+        eligible = all(
+            not r["blocked"]
+            and not day_blocked(conn, r["place_id"], day)
+            and allocated(conn, r["id"]) < r["capacity"]
+            and clock.demo_now(conn) <= datetime.fromisoformat(r["ends_at"].replace("Z", "+00:00"))
+            for r in rows
+        )
+        if eligible_only and not eligible:
+            continue
+        pairs.append(
+            {
+                "id": f"pass-{day}-{label}",
+                "day": day,
+                "label": label,
+                "slotIds": [first, second],
+                "pricePaise": 13000,
+                "totalPaise": 13000,
+                "eligible": eligible,
+            }
+        )
+    return pairs
+
+
+def find_pair(conn, slot_ids: list[str]) -> dict | None:
+    day = slot_ids[0].split("-")[1] if "-" in slot_ids[0] else ""
+    if not day or any(s.split("-")[1] != day if "-" in s else True for s in slot_ids):
+        return None
+    for pair in pass_pairs(conn, day):
+        if set(pair["slotIds"]) == set(slot_ids):
+            return pair
+    return None
+
+
+def _slot_row(conn, slot, now: datetime) -> dict:
+    alloc = allocated(conn, slot["id"])
+    place = conn.execute("SELECT price_paise,capacity FROM places WHERE id=?", (slot["place_id"],)).fetchone()
+    return {
+        "id": slot["id"],
+        "placeId": slot["place_id"],
+        "day": slot["day"],
+        "startsAt": slot["starts_at"],
+        "endsAt": slot["ends_at"],
+        "capacity": slot["capacity"],
+        "allocated": alloc,
+        "remaining": max(0, slot["capacity"] - alloc),
+        "slotBlocked": bool(slot["blocked"]),
+        "dayBlocked": day_blocked(conn, slot["place_id"], slot["day"]),
+        "status": slot_status(conn, slot, now),
+        "waitMin": slot["wait_min"],
+        "level": wait_level(slot["wait_min"]),
+        "pricePaise": place["price_paise"],
+    }
+
+
+def suggest_single(rows: list[dict]) -> dict | None:
+    # Open, unexpired slots with space; lowest wait then earliest start.
+    candidates = [r for r in rows if r["status"] == "open" and r["remaining"] > 0]
+    if not candidates:
+        return None
+    best = min(candidates, key=lambda r: (r["waitMin"], r["startsAt"]))
+    return {"slotId": best["id"], "placeId": best["placeId"], "waitMin": best["waitMin"]}
+
+
+def slots_snapshot(store, cache, day: str, now: datetime) -> dict:
+    def produce() -> dict:
+        with store.read() as conn:
+            rows = conn.execute(
+                "SELECT * FROM slots WHERE day=? ORDER BY "
+                "CASE place_id WHEN 'napier' THEN 0 WHEN 'gallery' THEN 1 ELSE 2 END, start_min",
+                (day,),
+            ).fetchall()
+            items = [_slot_row(conn, r, now) for r in rows]
+            return {
+                "date": day,
+                "demoNow": clock.utc_iso(now),
+                "slots": items,
+                "passPairs": pass_pairs(conn, day, eligible_only=True),
+                "suggestion": suggest_single(items),
+            }
+
+    return cache.get(f"slots:{day}", produce)

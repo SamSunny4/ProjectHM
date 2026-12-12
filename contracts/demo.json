@@ -1,0 +1,551 @@
+{
+  "dates": [
+    "2026-12-12",
+    "2026-12-13"
+  ],
+  "session": {
+    "role": "visitor",
+    "csrfToken": "sample"
+  },
+  "places": {
+    "asOf": "2026-12-12T04:35:00Z",
+    "demoNow": "2026-12-12T04:35:00Z",
+    "places": [
+      {
+        "id": "napier",
+        "name": "Napier Museum",
+        "lng": 76.95515,
+        "lat": 8.50893,
+        "occupancy": 74,
+        "capacity": 100,
+        "level": "Moderate",
+        "waitMin": 15,
+        "bookable": true
+      },
+      {
+        "id": "gallery",
+        "name": "Sree Chithra Art Gallery",
+        "lng": 76.95513,
+        "lat": 8.51105,
+        "occupancy": 18,
+        "capacity": 100,
+        "level": "Low",
+        "waitMin": 5,
+        "bookable": true
+      },
+      {
+        "id": "palace",
+        "name": "Kanakakkunnu Palace grounds",
+        "lng": 76.9581,
+        "lat": 8.51068,
+        "occupancy": 81,
+        "capacity": 100,
+        "level": "High",
+        "waitMin": 25,
+        "bookable": false
+      }
+    ]
+  },
+  "slots": [
+    {
+      "date": "2026-12-12",
+      "slots": [
+        {
+          "id": "napier-2026-12-12-0",
+          "placeId": "napier",
+          "startsAt": "2026-12-12T04:30:00Z",
+          "endsAt": "2026-12-12T05:00:00Z",
+          "capacity": 12,
+          "allocated": 0,
+          "remaining": 12,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "open",
+          "waitMin": 15,
+          "level": "Moderate",
+          "pricePaise": 10000
+        },
+        {
+          "id": "napier-2026-12-12-1",
+          "placeId": "napier",
+          "startsAt": "2026-12-12T06:00:00Z",
+          "endsAt": "2026-12-12T06:30:00Z",
+          "capacity": 12,
+          "allocated": 0,
+          "remaining": 12,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "open",
+          "waitMin": 25,
+          "level": "High",
+          "pricePaise": 10000
+        },
+        {
+          "id": "napier-2026-12-12-2",
+          "placeId": "napier",
+          "startsAt": "2026-12-12T07:30:00Z",
+          "endsAt": "2026-12-12T08:00:00Z",
+          "capacity": 12,
+          "allocated": 0,
+          "remaining": 12,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "open",
+          "waitMin": 5,
+          "level": "Low",
+          "pricePaise": 10000
+        },
+        {
+          "id": "napier-2026-12-12-3",
+          "placeId": "napier",
+          "startsAt": "2026-12-12T09:00:00Z",
+          "endsAt": "2026-12-12T09:30:00Z",
+          "capacity": 12,
+          "allocated": 0,
+          "remaining": 12,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "open",
+          "waitMin": 10,
+          "level": "Moderate",
+          "pricePaise": 10000
+        },
+        {
+          "id": "gallery-2026-12-12-0",
+          "placeId": "gallery",
+          "startsAt": "2026-12-12T04:30:00Z",
+          "endsAt": "2026-12-12T05:00:00Z",
+          "capacity": 12,
+          "allocated": 0,
+          "remaining": 12,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "open",
+          "waitMin": 5,
+          "level": "Low",
+          "pricePaise": 6000
+        },
+        {
+          "id": "gallery-2026-12-12-1",
+          "placeId": "gallery",
+          "startsAt": "2026-12-12T06:00:00Z",
+          "endsAt": "2026-12-12T06:30:00Z",
+          "capacity": 12,
+          "allocated": 0,
+          "remaining": 12,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "open",
+          "waitMin": 10,
+          "level": "Moderate",
+          "pricePaise": 6000
+        },
+        {
+          "id": "gallery-2026-12-12-2",
+          "placeId": "gallery",
+          "startsAt": "2026-12-12T07:30:00Z",
+          "endsAt": "2026-12-12T08:00:00Z",
+          "capacity": 12,
+          "allocated": 0,
+          "remaining": 12,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "open",
+          "waitMin": 15,
+          "level": "Moderate",
+          "pricePaise": 6000
+        },
+        {
+          "id": "gallery-2026-12-12-3",
+          "placeId": "gallery",
+          "startsAt": "2026-12-12T09:00:00Z",
+          "endsAt": "2026-12-12T09:30:00Z",
+          "capacity": 12,
+          "allocated": 0,
+          "remaining": 12,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "open",
+          "waitMin": 5,
+          "level": "Low",
+          "pricePaise": 6000
+        }
+      ],
+      "passPairs": [
+        {
+          "slotIds": [
+            "napier-2026-12-12-0",
+            "gallery-2026-12-12-1"
+          ],
+          "pricePaise": 13000
+        },
+        {
+          "slotIds": [
+            "napier-2026-12-12-2",
+            "gallery-2026-12-12-3"
+          ],
+          "pricePaise": 13000
+        }
+      ]
+    },
+    {
+      "date": "2026-12-13",
+      "slots": [
+        {
+          "id": "napier-2026-12-13-0",
+          "placeId": "napier",
+          "startsAt": "2026-12-13T04:30:00Z",
+          "endsAt": "2026-12-13T05:00:00Z",
+          "capacity": 12,
+          "allocated": 0,
+          "remaining": 12,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "open",
+          "waitMin": 15,
+          "level": "Moderate",
+          "pricePaise": 10000
+        },
+        {
+          "id": "napier-2026-12-13-1",
+          "placeId": "napier",
+          "startsAt": "2026-12-13T06:00:00Z",
+          "endsAt": "2026-12-13T06:30:00Z",
+          "capacity": 12,
+          "allocated": 0,
+          "remaining": 12,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "open",
+          "waitMin": 25,
+          "level": "High",
+          "pricePaise": 10000
+        },
+        {
+          "id": "napier-2026-12-13-2",
+          "placeId": "napier",
+          "startsAt": "2026-12-13T07:30:00Z",
+          "endsAt": "2026-12-13T08:00:00Z",
+          "capacity": 12,
+          "allocated": 12,
+          "remaining": 0,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "full",
+          "waitMin": 5,
+          "level": "Low",
+          "pricePaise": 10000
+        },
+        {
+          "id": "napier-2026-12-13-3",
+          "placeId": "napier",
+          "startsAt": "2026-12-13T09:00:00Z",
+          "endsAt": "2026-12-13T09:30:00Z",
+          "capacity": 12,
+          "allocated": 0,
+          "remaining": 12,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "open",
+          "waitMin": 10,
+          "level": "Moderate",
+          "pricePaise": 10000
+        },
+        {
+          "id": "gallery-2026-12-13-0",
+          "placeId": "gallery",
+          "startsAt": "2026-12-13T04:30:00Z",
+          "endsAt": "2026-12-13T05:00:00Z",
+          "capacity": 12,
+          "allocated": 0,
+          "remaining": 12,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "open",
+          "waitMin": 5,
+          "level": "Low",
+          "pricePaise": 6000
+        },
+        {
+          "id": "gallery-2026-12-13-1",
+          "placeId": "gallery",
+          "startsAt": "2026-12-13T06:00:00Z",
+          "endsAt": "2026-12-13T06:30:00Z",
+          "capacity": 12,
+          "allocated": 0,
+          "remaining": 12,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "open",
+          "waitMin": 10,
+          "level": "Moderate",
+          "pricePaise": 6000
+        },
+        {
+          "id": "gallery-2026-12-13-2",
+          "placeId": "gallery",
+          "startsAt": "2026-12-13T07:30:00Z",
+          "endsAt": "2026-12-13T08:00:00Z",
+          "capacity": 12,
+          "allocated": 0,
+          "remaining": 12,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "open",
+          "waitMin": 15,
+          "level": "Moderate",
+          "pricePaise": 6000
+        },
+        {
+          "id": "gallery-2026-12-13-3",
+          "placeId": "gallery",
+          "startsAt": "2026-12-13T09:00:00Z",
+          "endsAt": "2026-12-13T09:30:00Z",
+          "capacity": 12,
+          "allocated": 11,
+          "remaining": 1,
+          "slotBlocked": false,
+          "dayBlocked": false,
+          "status": "open",
+          "waitMin": 5,
+          "level": "Low",
+          "pricePaise": 6000
+        }
+      ],
+      "passPairs": [
+        {
+          "slotIds": [
+            "napier-2026-12-13-0",
+            "gallery-2026-12-13-1"
+          ],
+          "pricePaise": 13000
+        }
+      ]
+    }
+  ],
+  "bookingRequest": {
+    "product": "pass",
+    "slotIds": [
+      "napier-2026-12-12-0",
+      "gallery-2026-12-12-1"
+    ]
+  },
+  "booking": {
+    "ref": "RIQ-001",
+    "product": "pass",
+    "totalPaise": 13000,
+    "status": "confirmed",
+    "tickets": [
+      {
+        "slotId": "napier-2026-12-12-0",
+        "placeId": "napier",
+        "startsAt": "2026-12-12T04:30:00Z",
+        "endsAt": "2026-12-12T05:00:00Z",
+        "status": "issued",
+        "qrToken": "SAMPLE-napier"
+      },
+      {
+        "slotId": "gallery-2026-12-12-1",
+        "placeId": "gallery",
+        "startsAt": "2026-12-12T06:00:00Z",
+        "endsAt": "2026-12-12T06:30:00Z",
+        "status": "issued",
+        "qrToken": "SAMPLE-gallery"
+      }
+    ]
+  },
+  "wallet": {
+    "bookings": [
+      {
+        "ref": "RIQ-001",
+        "product": "pass",
+        "totalPaise": 13000,
+        "status": "confirmed",
+        "tickets": [
+          {
+            "slotId": "napier-2026-12-12-0",
+            "placeId": "napier",
+            "startsAt": "2026-12-12T04:30:00Z",
+            "endsAt": "2026-12-12T05:00:00Z",
+            "status": "issued",
+            "qrToken": "SAMPLE-napier"
+          },
+          {
+            "slotId": "gallery-2026-12-12-1",
+            "placeId": "gallery",
+            "startsAt": "2026-12-12T06:00:00Z",
+            "endsAt": "2026-12-12T06:30:00Z",
+            "status": "issued",
+            "qrToken": "SAMPLE-gallery"
+          }
+        ]
+      }
+    ]
+  },
+  "conflict": {
+    "code": "slot_blocked",
+    "message": "Sales are paused for this time."
+  },
+  "adminBooking": {
+    "ref": "RIQ-001",
+    "product": "pass",
+    "totalPaise": 13000,
+    "status": "confirmed",
+    "tickets": [
+      {
+        "slotId": "napier-2026-12-12-0",
+        "placeId": "napier",
+        "startsAt": "2026-12-12T04:30:00Z",
+        "endsAt": "2026-12-12T05:00:00Z",
+        "status": "issued"
+      },
+      {
+        "slotId": "gallery-2026-12-12-1",
+        "placeId": "gallery",
+        "startsAt": "2026-12-12T06:00:00Z",
+        "endsAt": "2026-12-12T06:30:00Z",
+        "status": "issued"
+      }
+    ],
+    "history": [
+      {
+        "actor": "visitor",
+        "action": "book",
+        "target": "RIQ-001",
+        "reason": "",
+        "at": "2026-12-12T04:35:00Z",
+        "before": null,
+        "after": "confirmed"
+      }
+    ]
+  },
+  "scanRequest": {
+    "placeId": "napier",
+    "direction": "entry",
+    "token": "SAMPLE-napier"
+  },
+  "scan": {
+    "accepted": true,
+    "reason": "Entry accepted",
+    "occupancy": 75
+  },
+  "metrics": {
+    "bookings": 23,
+    "pausedSlots": 0,
+    "acceptedScans": 0,
+    "rejectedScans": 0,
+    "latencyMs": 0,
+    "feedAgeSec": 0,
+    "alert": false,
+    "cacheHits": 0
+  },
+  "walk": {
+    "version": "demo-1",
+    "routeUrl": "/map/walk.geojson",
+    "stops": [
+      {
+        "id": "napier",
+        "name": "Napier Museum",
+        "sourceUrl": "https://www.napiermuseum.org/history",
+        "imageUrl": "/map/napier.svg",
+        "tracks": {
+          "en-IN": {
+            "transcript": "Look up at the roof of Napier Museum. Let your eyes follow it from one end to the other. The architect, Robert Chisholm, drew inspiration from Kerala’s traditional buildings. This museum building opened its doors to the public in eighteen eighty.",
+            "baseUrl": "/guide/audio/napier/en-IN.mp3"
+          },
+          "ml-IN": {
+            "transcript": "നേപ്പിയർ മ്യൂസിയത്തിന്റെ മേൽക്കൂരയിലേക്ക് ഒന്നു നോക്കൂ. ഒരറ്റം മുതൽ മറ്റേ അറ്റം വരെ കണ്ണോടിക്കൂ. ഈ കെട്ടിടം രൂപകൽപ്പന ചെയ്ത റോബർട്ട് ചിഷോമിന് പ്രചോദനമായത് കേരളത്തിന്റെ പരമ്പരാഗത വാസ്തുശൈലിയാണ്. ആയിരത്തി എണ്ണൂറ്റി എൺപതിലാണ് ഈ കെട്ടിടം പൊതുജനങ്ങൾക്കായി തുറന്നത്.",
+            "baseUrl": "/guide/audio/napier/ml-IN.mp3"
+          }
+        }
+      },
+      {
+        "id": "gallery",
+        "name": "Sree Chithra Art Gallery",
+        "sourceUrl": "https://museumandzoo.kerala.gov.in/eng/index.php/institution/thiruvananthapuram/sree-chithra-art-gallery",
+        "imageUrl": "/map/gallery.svg",
+        "tracks": {
+          "en-IN": {
+            "transcript": "Sree Chithra Art Gallery first welcomed visitors in nineteen thirty-five. Among its best-known works are paintings by Raja Ravi Varma. Choose a painting that catches your eye. Where does the light fall first, and where does it lead you next?",
+            "baseUrl": "/guide/audio/gallery/en-IN.mp3"
+          },
+          "ml-IN": {
+            "transcript": "ആയിരത്തി തൊള്ളായിരത്തി മുപ്പത്തിയഞ്ചിലാണ് ശ്രീചിത്ര ആർട്ട് ഗാലറി തുറന്നത്. ഇവിടത്തെ പ്രധാന ആകർഷണങ്ങളിലൊന്നാണ് രാജാ രവിവർമ്മയുടെ ചിത്രങ്ങൾ. നിങ്ങളുടെ കണ്ണിൽപ്പെട്ട ഒരു ചിത്രം തിരഞ്ഞെടുക്കൂ. അതിൽ വെളിച്ചം ആദ്യം പതിക്കുന്നത് എവിടെയാണ്? പിന്നെ നിങ്ങളുടെ നോട്ടം എങ്ങോട്ടാണ് നീങ്ങുന്നത്?",
+            "baseUrl": "/guide/audio/gallery/ml-IN.mp3"
+          }
+        }
+      },
+      {
+        "id": "palace",
+        "name": "Kanakakkunnu Palace grounds",
+        "sourceUrl": "https://www.keralatourism.org/kerala-article/2022/kanakakunnu-palace/1151",
+        "imageUrl": "/map/palace.svg",
+        "tracks": {
+          "en-IN": {
+            "transcript": "Take a moment to listen to the sounds around Kanakakkunnu Palace. These grounds have hosted classical dance performances that draw audiences from across India. Imagine the evening before a performance, when the crowd falls quiet and the first notes of music begin.",
+            "baseUrl": "/guide/audio/palace/en-IN.mp3"
+          },
+          "ml-IN": {
+            "transcript": "കനകക്കുന്ന് കൊട്ടാരത്തിന് ചുറ്റുമുള്ള ശബ്ദങ്ങൾക്കായി ഒന്നു കാതോർക്കൂ. ഇവിടെ അരങ്ങേറുന്ന ശാസ്ത്രീയ നൃത്തം കാണാൻ ഇന്ത്യയുടെ പല ഭാഗങ്ങളിൽനിന്നും ആളുകൾ എത്താറുണ്ട്. ഒരു നൃത്തസന്ധ്യ സങ്കൽപ്പിച്ചുനോക്കൂ. സദസ്സ് നിശ്ശബ്ദമാകുന്നു. സംഗീതത്തിന്റെ ആദ്യസ്വരങ്ങൾ കേട്ടുതുടങ്ങുന്നു.",
+            "baseUrl": "/guide/audio/palace/ml-IN.mp3"
+          }
+        }
+      }
+    ]
+  },
+  "walkWithDemo": {
+    "version": "demo-2",
+    "routeUrl": "/map/walk.geojson",
+    "stops": [
+      {
+        "id": "napier",
+        "name": "Napier Museum",
+        "sourceUrl": "https://www.napiermuseum.org/history",
+        "imageUrl": "/map/napier.svg",
+        "tracks": {
+          "en-IN": {
+            "transcript": "Look up at the roof of Napier Museum. Let your eyes follow it from one end to the other. The architect, Robert Chisholm, drew inspiration from Kerala’s traditional buildings. This museum building opened its doors to the public in eighteen eighty.",
+            "baseUrl": "/guide/audio/napier/en-IN.mp3"
+          },
+          "ml-IN": {
+            "transcript": "നേപ്പിയർ മ്യൂസിയത്തിന്റെ മേൽക്കൂരയിലേക്ക് ഒന്നു നോക്കൂ. ഒരറ്റം മുതൽ മറ്റേ അറ്റം വരെ കണ്ണോടിക്കൂ. ഈ കെട്ടിടം രൂപകൽപ്പന ചെയ്ത റോബർട്ട് ചിഷോമിന് പ്രചോദനമായത് കേരളത്തിന്റെ പരമ്പരാഗത വാസ്തുശൈലിയാണ്. ആയിരത്തി എണ്ണൂറ്റി എൺപതിലാണ് ഈ കെട്ടിടം പൊതുജനങ്ങൾക്കായി തുറന്നത്.",
+            "baseUrl": "/guide/audio/napier/ml-IN.mp3",
+            "demoUrl": "/guide/audio/napier/ml-IN.elevenlabs.mp3"
+          }
+        }
+      },
+      {
+        "id": "gallery",
+        "name": "Sree Chithra Art Gallery",
+        "sourceUrl": "https://museumandzoo.kerala.gov.in/eng/index.php/institution/thiruvananthapuram/sree-chithra-art-gallery",
+        "imageUrl": "/map/gallery.svg",
+        "tracks": {
+          "en-IN": {
+            "transcript": "Sree Chithra Art Gallery first welcomed visitors in nineteen thirty-five. Among its best-known works are paintings by Raja Ravi Varma. Choose a painting that catches your eye. Where does the light fall first, and where does it lead you next?",
+            "baseUrl": "/guide/audio/gallery/en-IN.mp3"
+          },
+          "ml-IN": {
+            "transcript": "ആയിരത്തി തൊള്ളായിരത്തി മുപ്പത്തിയഞ്ചിലാണ് ശ്രീചിത്ര ആർട്ട് ഗാലറി തുറന്നത്. ഇവിടത്തെ പ്രധാന ആകർഷണങ്ങളിലൊന്നാണ് രാജാ രവിവർമ്മയുടെ ചിത്രങ്ങൾ. നിങ്ങളുടെ കണ്ണിൽപ്പെട്ട ഒരു ചിത്രം തിരഞ്ഞെടുക്കൂ. അതിൽ വെളിച്ചം ആദ്യം പതിക്കുന്നത് എവിടെയാണ്? പിന്നെ നിങ്ങളുടെ നോട്ടം എങ്ങോട്ടാണ് നീങ്ങുന്നത്?",
+            "baseUrl": "/guide/audio/gallery/ml-IN.mp3"
+          }
+        }
+      },
+      {
+        "id": "palace",
+        "name": "Kanakakkunnu Palace grounds",
+        "sourceUrl": "https://www.keralatourism.org/kerala-article/2022/kanakakunnu-palace/1151",
+        "imageUrl": "/map/palace.svg",
+        "tracks": {
+          "en-IN": {
+            "transcript": "Take a moment to listen to the sounds around Kanakakkunnu Palace. These grounds have hosted classical dance performances that draw audiences from across India. Imagine the evening before a performance, when the crowd falls quiet and the first notes of music begin.",
+            "baseUrl": "/guide/audio/palace/en-IN.mp3"
+          },
+          "ml-IN": {
+            "transcript": "കനകക്കുന്ന് കൊട്ടാരത്തിന് ചുറ്റുമുള്ള ശബ്ദങ്ങൾക്കായി ഒന്നു കാതോർക്കൂ. ഇവിടെ അരങ്ങേറുന്ന ശാസ്ത്രീയ നൃത്തം കാണാൻ ഇന്ത്യയുടെ പല ഭാഗങ്ങളിൽനിന്നും ആളുകൾ എത്താറുണ്ട്. ഒരു നൃത്തസന്ധ്യ സങ്കൽപ്പിച്ചുനോക്കൂ. സദസ്സ് നിശ്ശബ്ദമാകുന്നു. സംഗീതത്തിന്റെ ആദ്യസ്വരങ്ങൾ കേട്ടുതുടങ്ങുന്നു.",
+            "baseUrl": "/guide/audio/palace/ml-IN.mp3"
+          }
+        }
+      }
+    ]
+  }
+}

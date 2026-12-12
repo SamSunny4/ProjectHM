@@ -1,0 +1,41 @@
+[project]
+name = "roamiq-api"
+version = "0.1.0"
+description = "RoamIQ Backend-for-Frontend: booking, gate and operations API"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.168,<1",
+    "uvicorn[standard]>=0.34,<1",
+    "pydantic>=2.9,<3",
+    "tinydb>=4.9,<5",
+    "itsdangerous>=2.2,<3",
+    "httpx>=0.28,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.0.3",
+    "ruff>=0.6",
+    "bandit>=1.7",
+    "pip-audit>=2.7",
+]
+
+[project.scripts]
+roamiq-api = "app.run:main"
+roamiq-reset = "scripts.reset:main"
+roamiq-clock = "scripts.advance_clock:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+  "ignore::DeprecationWarning",
+  "ignore::starlette.testclient.StarletteDeprecationWarning",
+]
+
+[tool.ruff]
+line-length = 120
+exclude = ["var", ".venv", "__pycache__"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["B008"]

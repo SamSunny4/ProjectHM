@@ -1,0 +1,71 @@
+# RoamIQ API
+
+FastAPI BFF for the demo. Exclusive backend work area: `api/` (storage, seed, tests, scripts, lockfile).
+
+## Start
+
+```powershell
+cd E:\ProjectHM\api
+python -m pip install -r requirements.txt
+python -m scripts.reset          # deterministic seed; safe to repeat
+python -m app.run                 # http://127.0.0.1:8000
+```
+
+- API base: `http://127.0.0.1:8000/api/v1`
+- OpenAPI: `http://127.0.0.1:8000/docs` (also `/api/v1/docs`), JSON at `/openapi.json`
+- Health: `http://127.0.0.1:8000/health`
+- Advance simulated clock: `python -m scripts.advance_clock --minutes 90`
+- Live smoke: `python -m scripts.smoke`
+
+State lives in `api/var/` (gitignored): `roamiq.sqlite3`, `guide.json` and `signing.key`.
+Set `ROAMIQ_SIGNING_SECRET`, `ROAMIQ_OPERATOR_USER` and `ROAMIQ_OPERATOR_PASSWORD` to override
+defaults. Demo operator: `operator` / `demo-pass`.
+
+## Contract
+
+Source of truth: `contracts/demo.json` and `web/src/contracts.ts` (owned by Codex). The API matches:
+
+- `GET /places` → `{asOf, demoNow, places[]}` with levels `Low|Moderate|High`, capacities 100,
+  baseline occupancy 74/18/81 and waits 15/5/25.
+- `GET /slots?date=YYYY-MM-DD` → `{date, demoNow, slots[], passPairs[], suggestion}`. Slot IDs are
+  `napier-YYYY-MM-DD-{0..3}` / `gallery-YYYY-MM-DD-{0..3}`; status is `open|full|blocked|expired`;
+  `passPairs[]` uses `{slotIds, pricePaise:13000}` and contains only eligible pairs.
+- `POST/GET/DELETE /session` → `{role, visitorId, csrfToken}`. State-changing requests need the
+  `X-CSRF-Token` header. Origins `:5173`, `:8000` and `:4173` are accepted for localhost and 127.0.0.1.
+- `POST /bookings` needs `Idempotency-Key` and `{product, slotIds}`; returns a booking with
+  `tickets[{slotId, placeId, startsAt, endsAt, status, qrToken}]`. Tokens remain on entered tickets so
+  exit validation works. `GET /me/bookings` returns the same shape under `{bookings:[]}`.
+- `GET /admin/bookings`, `GET /admin/bookings/{ref}` (with `history`), `PATCH /admin/slots/{id}`,
+  `PUT /admin/places/{id}/days/{date}`, `POST /admin/bookings/{ref}/cancel`, `POST /admin/scans`,
+  `GET /admin/metrics`, `GET /events` (public SSE).
+- `POST /admin/scans` → `{accepted, reason, occupancy, code, ticketStatus, snapshot}`.
+- `GET /admin/metrics` → `{bookings, pausedSlots, acceptedScans, rejectedScans, latencyMs,
+  feedAgeSec, alert, cacheHits, ...diagnostics}`.
+- `GET /walk` serves the Antigravity manifest unchanged; six base tracks, optional Napier Malayalam
+  `demoUrl`. No speech-generation endpoint exists.
+
+Errors are `{code, message}`; 401/403 for access, 409 for conflicts (`slot_blocked` when paused),
+422 for invalid input. Money is integer paise, dates are IST `YYYY-MM-DD`, timestamps are ISO 8601
+with `Z`. Blocking stops new sales and never revokes an existing ticket.
+
+## Checks
+
+```powershell
+python -m pytest -q
+ruff check app scripts tests
+bandit -q -r app scripts
+pip-audit -r requirements.txt
+```
+
+## Notes
+
+- Two clocks: wall time for freshness; simulated clock (`meta.demo_now_utc`, reset to 10:05 IST on
+  day 1) for ticket windows. Entry is allowed until a window ends; future tickets cannot enter early.
+- Occupancy = seeded baseline + accepted entries − accepted exits; never recomputed from sales.
+  The first accepted Napier entry moves 74 → 75 and an exit restores 74; a replay leaves 75.
+- Day-2 seeded inventory uses one booking reference per seat (12 Napier 13:00 + 11 gallery 14:30).
+- Public metadata is cached for 60s and invalidated on writes; the walk cache key tracks the guide
+  DB mtime. Transactional decisions always read SQLite.
+- NATS JetStream is optional (`ROAMIQ_NATS_URL`). Without it the service emits in-process SSE refresh
+  signals and clients poll snapshots; a SQLite trigger still records every accepted scan in
+  `change_log` so a later broker can replay it.

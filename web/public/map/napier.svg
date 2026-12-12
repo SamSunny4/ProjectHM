@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-labelledby="napier-title">
+  <title id="napier-title">Napier Museum, Thiruvananthapuram</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#091128"/>
+      <stop offset="55%" stop-color="#142347"/>
+      <stop offset="100%" stop-color="#293556"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="62%" r="46%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#f97316" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#091128" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c94b3b"/>
+      <stop offset="100%" stop-color="#8b291e"/>
+    </linearGradient>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f6e7cb"/>
+      <stop offset="100%" stop-color="#d7bc93"/>
+    </linearGradient>
+    <linearGradient id="lawn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#134e4a"/>
+      <stop offset="100%" stop-color="#071921"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="480" fill="url(#sky)"/>
+  <rect width="800" height="480" fill="url(#glow)"/>
+  <g opacity="0.55" fill="#93c5fd">
+    <circle cx="96" cy="64" r="1.5"/><circle cx="190" cy="42" r="1.2"/><circle cx="670" cy="56" r="1.6"/>
+    <circle cx="722" cy="98" r="1.2"/><circle cx="560" cy="40" r="1.4"/><circle cx="290" cy="74" r="1"/>
+  </g>
+  <!-- Distant canopy -->
+  <path d="M0 320 Q120 265 250 300 T520 292 T800 308 L800 400 L0 400 Z" fill="#0d2934"/>
+  <!-- Palm silhouettes -->
+  <g fill="#0b222c">
+    <path d="M98 345 Q108 245 122 162" stroke="#0b222c" stroke-width="8" fill="none"/>
+    <path d="M122 162 Q78 148 48 182 Q90 166 122 162 Z"/>
+    <path d="M122 162 Q158 134 186 168 Q150 156 122 162 Z"/>
+    <path d="M122 162 Q92 122 68 124 Q102 140 122 162 Z"/>
+    <path d="M688 348 Q675 248 662 156" stroke="#0b222c" stroke-width="8" fill="none"/>
+    <path d="M662 156 Q708 142 742 178 Q696 160 662 156 Z"/>
+    <path d="M662 156 Q622 128 594 162 Q632 152 662 156 Z"/>
+  </g>
+  <!-- Lawn and pathway -->
+  <rect x="0" y="348" width="800" height="132" fill="url(#lawn)"/>
+  <path d="M352 480 L382 356 L418 356 L448 480 Z" fill="#1e293b"/>
+  <path d="M372 480 L392 356 L408 356 L428 480 Z" fill="#22d3ee" opacity="0.18"/>
+  <!-- Side wings -->
+  <rect x="136" y="254" width="166" height="98" rx="3" fill="url(#wall)"/>
+  <rect x="498" y="254" width="166" height="98" rx="3" fill="url(#wall)"/>
+  <!-- Wing pitched roofs -->
+  <polygon points="122,256 219,204 314,256" fill="url(#roof)"/>
+  <polygon points="486,256 581,204 678,256" fill="url(#roof)"/>
+  <polygon points="154,256 219,218 284,256" fill="#fef3c7" opacity="0.22"/>
+  <polygon points="516,256 581,218 646,256" fill="#fef3c7" opacity="0.22"/>
+  <!-- Central hall & upper storey -->
+  <rect x="284" y="220" width="232" height="134" rx="4" fill="url(#wall)"/>
+  <rect x="330" y="156" width="140" height="72" fill="url(#wall)"/>
+  <!-- Tiered Indo-Saracenic roofs -->
+  <polygon points="264,224 400,148 536,224" fill="url(#roof)"/>
+  <polygon points="312,162 400,96 488,162" fill="url(#roof)"/>
+  <polygon points="366,112 400,66 434,112" fill="#dc5a47"/>
+  <!-- Finial spire -->
+  <line x1="400" y1="66" x2="400" y2="42" stroke="#fcd34d" stroke-width="3"/>
+  <circle cx="400" cy="42" r="4" fill="#fde68a"/>
+  <!-- Timber gable framing & ornamental bands -->
+  <g stroke="#7f1d1d" stroke-width="3" fill="none">
+    <polygon points="348,158 400,104 452,158"/>
+    <polygon points="168,254 219,212 270,254"/>
+    <polygon points="530,254 581,212 632,254"/>
+  </g>
+  <rect x="136" y="286" width="528" height="8" fill="#a83328"/>
+  <!-- Warm illuminated arched windows -->
+  <g fill="#1e1b4b">
+    <path d="M162 340 V306 Q176 292 190 306 V340 Z"/>
+    <path d="M206 340 V306 Q220 292 234 306 V340 Z"/>
+    <path d="M250 340 V306 Q264 292 278 306 V340 Z"/>
+    <path d="M522 340 V306 Q536 292 550 306 V340 Z"/>
+    <path d="M566 340 V306 Q580 292 594 306 V340 Z"/>
+    <path d="M610 340 V306 Q624 292 638 306 V340 Z"/>
+    <path d="M312 348 V298 Q330 278 348 298 V348 Z"/>
+    <path d="M376 352 V288 Q400 264 424 288 V352 Z"/>
+    <path d="M452 348 V298 Q470 278 488 298 V348 Z"/>
+  </g>
+  <!-- Warm interior glow -->
+  <g fill="#fbbf24" opacity="0.65">
+    <path d="M384 350 V296 Q400 278 416 296 V350 Z"/>
+    <rect x="386" y="176" width="28" height="24" rx="2"/>
+    <rect x="352" y="182" width="20" height="18" rx="2"/>
+    <rect x="428" y="182" width="20" height="18" rx="2"/>
+    <rect x="208" y="232" width="22" height="16" rx="2"/>
+    <rect x="570" y="232" width="22" height="16" rx="2"/>
+  </g>
+</svg>

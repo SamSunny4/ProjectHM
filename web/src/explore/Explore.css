@@ -1,0 +1,540 @@
+.riq-explore {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 400px;
+  background: var(--bg, #090f1e);
+  color: var(--text, #f5f8ff);
+  overflow: hidden;
+  font-family: 'Manrope Variable', 'Noto Sans Malayalam Variable', system-ui, sans-serif;
+}
+
+.riq-map-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.riq-svg-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding-bottom: 268px;
+  background: #070d1b;
+}
+
+.riq-svg-map {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.riq-svg-pin {
+  cursor: pointer;
+}
+
+/* Top bar overlays */
+.riq-top-hud {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 64px;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.riq-top-hud > * {
+  pointer-events: auto;
+}
+
+.riq-pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.riq-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(11, 19, 38, 0.86);
+  border: 1px solid rgba(105, 222, 245, 0.25);
+  backdrop-filter: blur(12px);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text, #f5f8ff);
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
+}
+
+.riq-chip--cyan {
+  border-color: rgba(105, 222, 245, 0.55);
+  color: var(--cyan, #69def5);
+}
+
+.riq-chip--stale {
+  border-color: rgba(255, 202, 101, 0.6);
+  color: var(--moderate, #ffca65);
+}
+
+.riq-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.riq-ctrl-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(12, 20, 40, 0.88);
+  backdrop-filter: blur(12px);
+  color: var(--text, #f5f8ff);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.5);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.riq-ctrl-btn:hover {
+  border-color: var(--cyan, #69def5);
+  background: rgba(22, 34, 64, 0.95);
+}
+
+.riq-ctrl-btn--active {
+  border-color: var(--violet, #8268ff);
+  background: rgba(130, 104, 255, 0.24);
+}
+
+/* MapLibre HTML Markers */
+.riq-marker-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.riq-marker-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(10, 17, 34, 0.92);
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  color: #f5f8ff;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 8px 22px rgba(2, 6, 23, 0.65);
+  backdrop-filter: blur(10px);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.riq-marker-pill:hover {
+  transform: translateY(-2px);
+}
+
+.riq-marker-pill--Low {
+  border-color: rgba(76, 230, 166, 0.72);
+}
+
+.riq-marker-pill--Moderate {
+  border-color: rgba(255, 202, 101, 0.75);
+}
+
+.riq-marker-pill--High {
+  border-color: rgba(255, 120, 146, 0.78);
+}
+
+.riq-marker-pill--selected {
+  border-color: var(--violet, #8268ff);
+  box-shadow: 0 0 0 3px rgba(130, 104, 255, 0.35), 0 12px 28px rgba(2, 6, 23, 0.8);
+}
+
+.riq-marker-count {
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.riq-marker-count--Low {
+  background: rgba(76, 230, 166, 0.16);
+  color: var(--low, #4ce6a6);
+}
+
+.riq-marker-count--Moderate {
+  background: rgba(255, 202, 101, 0.16);
+  color: var(--moderate, #ffca65);
+}
+
+.riq-marker-count--High {
+  background: rgba(255, 120, 146, 0.18);
+  color: var(--high, #ff7892);
+}
+
+/* Attribution & Legend */
+.riq-map-footer {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 4;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(9, 15, 30, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  font-size: 11px;
+  color: var(--muted, #afbdd4);
+}
+
+.riq-map-footer a {
+  color: var(--cyan, #69def5);
+  text-decoration: none;
+}
+
+/* Mobile Bottom Sheet / Desktop Side Panel */
+.riq-sheet {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 8;
+  max-height: min(62%, 410px);
+  overflow-y: auto;
+  border-radius: 18px;
+  background: rgba(14, 23, 44, 0.94);
+  border: 1px solid rgba(130, 148, 184, 0.28);
+  box-shadow: 0 18px 48px rgba(2, 6, 23, 0.8);
+  backdrop-filter: blur(18px);
+  padding: 8px 11px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.riq-sheet-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(175, 189, 212, 0.35);
+  margin: 0 auto 2px;
+}
+
+.riq-stop-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.riq-stop-tab {
+  padding: 7px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--line, #2b3952);
+  background: rgba(25, 37, 60, 0.6);
+  color: var(--muted, #afbdd4);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: all 0.15s ease;
+}
+
+.riq-stop-tab--active {
+  background: rgba(130, 104, 255, 0.22);
+  border-color: var(--violet, #8268ff);
+  color: var(--text, #f5f8ff);
+}
+
+.riq-card-main {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.riq-thumb-wrap {
+  position: relative;
+  flex-shrink: 0;
+  width: 64px;
+  height: 52px;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid rgba(105, 222, 245, 0.28);
+  background: #0b1428;
+}
+
+.riq-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.riq-card-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.riq-card-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--text, #f5f8ff);
+}
+
+.riq-card-sub {
+  margin: 2px 0 6px;
+  font-size: 12px;
+  color: var(--muted, #afbdd4);
+}
+
+.riq-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.riq-crowd-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.riq-crowd-badge--Low {
+  background: rgba(76, 230, 166, 0.14);
+  color: var(--low, #4ce6a6);
+  border: 1px solid rgba(76, 230, 166, 0.35);
+}
+
+.riq-crowd-badge--Moderate {
+  background: rgba(255, 202, 101, 0.14);
+  color: var(--moderate, #ffca65);
+  border: 1px solid rgba(255, 202, 101, 0.35);
+}
+
+.riq-crowd-badge--High {
+  background: rgba(255, 120, 146, 0.15);
+  color: var(--high, #ff7892);
+  border: 1px solid rgba(255, 120, 146, 0.4);
+}
+
+.riq-wait-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted, #afbdd4);
+  font-weight: 600;
+}
+
+.riq-silhouettes-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 11px;
+  background: rgba(18, 29, 49, 0.72);
+  border: 1px solid rgba(43, 57, 82, 0.7);
+  font-size: 11.5px;
+  color: var(--muted, #afbdd4);
+}
+
+.riq-silhouettes-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.riq-quieter-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 14px;
+  border: 1px solid rgba(105, 222, 245, 0.48);
+  background: linear-gradient(135deg, rgba(16, 44, 68, 0.68), rgba(19, 32, 60, 0.85));
+  text-align: left;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.riq-quieter-box:hover {
+  border-color: var(--cyan, #69def5);
+  transform: translateY(-1px);
+}
+
+.riq-quieter-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cyan, #69def5);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.riq-quieter-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text, #f5f8ff);
+  margin: 2px 0;
+}
+
+.riq-quieter-reason {
+  font-size: 12px;
+  color: var(--muted, #afbdd4);
+}
+
+.riq-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 360px) {
+  .riq-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+.riq-actions--single {
+  grid-template-columns: 1fr;
+}
+
+.riq-btn-primary {
+  min-height: 44px;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #8268ff, #6547f5);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  box-shadow: 0 10px 26px rgba(130, 104, 255, 0.35);
+}
+
+.riq-btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+.riq-btn-secondary {
+  min-height: 44px;
+  border-radius: 14px;
+  border: 1px solid rgba(105, 222, 245, 0.45);
+  background: rgba(19, 34, 62, 0.85);
+  color: var(--text, #f5f8ff);
+  font-weight: 700;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+}
+
+.riq-btn-secondary:hover {
+  border-color: var(--cyan, #69def5);
+  background: rgba(24, 45, 78, 0.95);
+}
+
+.riq-sheet-meta {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted, #afbdd4);
+}
+
+.riq-sheet-meta a {
+  color: var(--cyan, #69def5);
+  text-decoration: none;
+}
+
+@media (min-width: 870px) {
+  .riq-svg-fallback {
+    padding-bottom: 0;
+    padding-left: 392px;
+  }
+
+  .riq-sheet-meta {
+    display: flex;
+  }
+
+  .riq-controls {
+    top: 12px;
+    right: 12px;
+    gap: 8px;
+  }
+
+  .riq-ctrl-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+  }
+
+  .riq-marker-pill {
+    gap: 7px;
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+
+  .riq-thumb-wrap {
+    width: 76px;
+    height: 60px;
+    border-radius: 13px;
+  }
+
+  .riq-sheet {
+    top: 14px;
+    left: 14px;
+    right: auto;
+    bottom: auto;
+    width: 378px;
+    max-height: calc(100% - 28px);
+    padding: 14px;
+    gap: 11px;
+  }
+
+  .riq-sheet-handle {
+    display: none;
+  }
+
+  .riq-map-footer {
+    display: inline-flex;
+    left: 408px;
+    bottom: 14px;
+  }
+}

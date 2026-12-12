@@ -1,0 +1,59 @@
+{
+  "elapsed": 219,
+  "metrics": {
+    "bookings": 25,
+    "pausedSlots": 2,
+    "acceptedScans": 2,
+    "rejectedScans": 3,
+    "latencyMs": 1.96,
+    "feedAgeSec": 0.06,
+    "alert": true,
+    "cacheHits": 33,
+    "asOf": "2026-12-12T07:06:21.361546Z",
+    "demoNow": "2026-12-12T04:35:00Z",
+    "demoData": true,
+    "occupancy": [
+      {
+        "placeId": "napier",
+        "occupancy": 74,
+        "capacity": 100
+      },
+      {
+        "placeId": "gallery",
+        "occupancy": 18,
+        "capacity": 100
+      },
+      {
+        "placeId": "palace",
+        "occupancy": 81,
+        "capacity": 100
+      }
+    ],
+    "bookingCounts": {
+      "confirmed": 25,
+      "cancelled": 1
+    },
+    "pausedDays": 0,
+    "scans": {
+      "accepted": 2,
+      "rejected": 3,
+      "recentLatencyMsAvg": 1.96
+    },
+    "rejectionAlert": true,
+    "feedAgeSeconds": 0.06,
+    "cache": {
+      "hits": 33,
+      "misses": 28,
+      "entries": 2
+    },
+    "events": {
+      "mode": "memory-only",
+      "published": 0,
+      "subject": "roamiq.occupancy"
+    },
+    "cdc": {
+      "committed": 2,
+      "unpublished": 2
+    }
+  }
+}

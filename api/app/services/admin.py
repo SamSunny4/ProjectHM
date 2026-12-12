@@ -1,0 +1,308 @@
+"""Operator queries, sales controls, cancellation and operational metrics."""
+
+from __future__ import annotations
+
+import json
+
+from .. import clock
+from ..errors import ApiError
+from .places import allocated, occupancy
+
+
+def _qr_status(status: str) -> str:
+    return {"issued": "valid", "entered": "used", "exited": "used", "cancelled": "void"}.get(status, "unknown")
+
+
+def _legs(conn, ref: str) -> list[dict]:
+    rows = conn.execute(
+        "SELECT t.*, s.day, s.starts_at, s.ends_at, s.capacity AS slot_capacity "
+        "FROM tickets t JOIN slots s ON s.id=t.slot_id WHERE t.booking_ref=? ORDER BY t.rowid",
+        (ref,),
+    ).fetchall()
+    return [
+        {
+            "ticketId": r["id"],
+            "placeId": r["place_id"],
+            "slotId": r["slot_id"],
+            "day": r["day"],
+            "startsAt": r["starts_at"],
+            "endsAt": r["ends_at"],
+            "status": r["status"],
+            "qrStatus": _qr_status(r["status"]),
+            "slotAllocated": allocated(conn, r["slot_id"]),
+            "slotCapacity": r["slot_capacity"],
+        }
+        for r in rows
+    ]
+
+
+def _booking_view(conn, row) -> dict:
+    return {
+        "ref": row["ref"],
+        "visitorId": row["visitor_id"],
+        "product": row["product"],
+        "totalPaise": row["total_paise"],
+        "status": row["status"],
+        "createdAt": row["created_at"],
+        "legs": _legs(conn, row["ref"]),
+    }
+
+
+def search_bookings(
+    store,
+    ref: str | None,
+    place_id: str | None,
+    day: str | None,
+    slot_id: str | None,
+    status: str | None,
+    limit: int,
+) -> dict:
+    clauses, params = [], []
+    if ref:
+        clauses.append("b.ref LIKE ?")
+        params.append(f"%{ref}%")
+    if status:
+        clauses.append("b.status=?")
+        params.append(status)
+    # Fixed clause strings; user input is always passed as a bound parameter.
+    filters = (
+        (
+            place_id,
+            "EXISTS (SELECT 1 FROM tickets t JOIN slots s ON s.id=t.slot_id "
+            "WHERE t.booking_ref=b.ref AND t.place_id=?)",
+        ),
+        (day, "EXISTS (SELECT 1 FROM tickets t JOIN slots s ON s.id=t.slot_id WHERE t.booking_ref=b.ref AND s.day=?)"),
+        (
+            slot_id,
+            "EXISTS (SELECT 1 FROM tickets t JOIN slots s ON s.id=t.slot_id WHERE t.booking_ref=b.ref AND t.slot_id=?)",
+        ),
+    )
+    for value, clause in filters:
+        if value:
+            clauses.append(clause)
+            params.append(value)
+    parts = ["SELECT b.* FROM bookings b"]
+    if clauses:
+        parts.append("WHERE " + " AND ".join(clauses))
+    parts.append("ORDER BY b.rowid DESC LIMIT ?")
+    with store.read() as conn:
+        rows = conn.execute(" ".join(parts), (*params, limit)).fetchall()
+        items = [_booking_view(conn, r) for r in rows]
+    return {"demoData": True, "count": len(items), "bookings": items}
+
+
+def booking_detail(store, ref: str) -> dict:
+    with store.read() as conn:
+        row = conn.execute("SELECT * FROM bookings WHERE ref=?", (ref,)).fetchone()
+        if row is None:
+            raise ApiError(404, "not_found", f"booking {ref} not found")
+        detail = _booking_view(conn, row)
+        audits = conn.execute(
+            "SELECT id,actor,action,target,reason,before_json,after_json,at FROM audit_log "
+            "WHERE target=? ORDER BY id DESC",
+            (ref,),
+        ).fetchall()
+        history = [
+            {
+                "id": a["id"],
+                "actor": a["actor"],
+                "action": a["action"],
+                "target": a["target"],
+                "reason": a["reason"],
+                "before": json.loads(a["before_json"]) if a["before_json"] else None,
+                "after": json.loads(a["after_json"]) if a["after_json"] else None,
+                "at": a["at"],
+            }
+            for a in audits
+        ]
+        detail["history"] = history
+        detail["audit"] = history  # backward-compatible alias
+    return detail
+
+
+def _audit(conn, actor: str, action: str, target: str, reason: str, before, after) -> None:
+    conn.execute(
+        "INSERT INTO audit_log(actor,action,target,reason,before_json,after_json,at) VALUES(?,?,?,?,?,?,?)",
+        (actor, action, target, reason, json.dumps(before), json.dumps(after), clock.wall_iso()),
+    )
+
+
+def patch_slot(store, cache, slot_id: str, body, actor: str) -> dict:
+    with store.write() as (conn, events):
+        slot = conn.execute("SELECT * FROM slots WHERE id=?", (slot_id,)).fetchone()
+        if slot is None:
+            raise ApiError(404, "not_found", f"slot {slot_id} not found")
+        used = allocated(conn, slot_id)
+        before = {
+            "blocked": bool(slot["blocked"]),
+            "capacity": slot["capacity"],
+            "blockReason": slot["block_reason"],
+        }
+        after = dict(before)
+
+        if body.capacity is not None:
+            if body.capacity < 0:
+                raise ApiError(422, "invalid_capacity", "capacity cannot be negative")
+            if body.capacity < used:
+                raise ApiError(422, "invalid_capacity", "capacity cannot be below allocated seats")
+            after["capacity"] = body.capacity
+        if body.blocked is not None:
+            after["blocked"] = body.blocked
+            after["blockReason"] = body.reason if body.blocked else None
+        if body.blocked is None and body.capacity is None:
+            raise ApiError(422, "no_changes", "provide blocked or capacity")
+
+        conn.execute(
+            "UPDATE slots SET blocked=?, block_reason=?, capacity=? WHERE id=?",
+            (
+                int(bool(after["blocked"])),
+                after["blockReason"],
+                after["capacity"],
+                slot_id,
+            ),
+        )
+        affected = conn.execute(
+            "SELECT COUNT(DISTINCT booking_ref) AS n FROM tickets WHERE slot_id=? AND status='issued'",
+            (slot_id,),
+        ).fetchone()["n"]
+        _audit(conn, actor, "slot_updated", slot_id, body.reason, before, after)
+        events.append({"type": "refresh", "placeId": slot["place_id"], "at": clock.wall_iso()})
+        result = {
+            "id": slot_id,
+            "placeId": slot["place_id"],
+            "day": slot["day"],
+            "blocked": after["blocked"],
+            "blockReason": after["blockReason"],
+            "capacity": after["capacity"],
+            "allocated": used,
+            "remaining": max(0, after["capacity"] - used),
+            "affectedBookings": affected,
+        }
+    cache.invalidate("places")
+    cache.invalidate(f"slots:{slot['day']}")
+    return result
+
+
+def set_day_block(store, cache, place_id: str, day: str, body, actor: str) -> dict:
+    with store.write() as (conn, events):
+        place = conn.execute("SELECT id FROM places WHERE id=?", (place_id,)).fetchone()
+        if place is None:
+            raise ApiError(404, "not_found", f"place {place_id} not found")
+        row = conn.execute(
+            "SELECT blocked,reason FROM date_blocks WHERE place_id=? AND day=?", (place_id, day)
+        ).fetchone()
+        before = {
+            "blocked": bool(row["blocked"]) if row else False,
+            "reason": row["reason"] if row else None,
+        }
+        conn.execute(
+            "INSERT INTO date_blocks(place_id,day,blocked,reason,updated_at) VALUES(?,?,?,?,?) "
+            "ON CONFLICT(place_id,day) DO UPDATE SET blocked=excluded.blocked, reason=excluded.reason, "
+            "updated_at=excluded.updated_at",
+            (place_id, day, int(bool(body.blocked)), body.reason, clock.wall_iso()),
+        )
+        affected = conn.execute(
+            "SELECT COUNT(DISTINCT t.booking_ref) AS n FROM tickets t JOIN slots s ON s.id=t.slot_id "
+            "WHERE s.place_id=? AND s.day=? AND t.status='issued'",
+            (place_id, day),
+        ).fetchone()["n"]
+        _audit(
+            conn,
+            actor,
+            "day_block_updated",
+            f"{place_id}:{day}",
+            body.reason,
+            before,
+            {"blocked": bool(body.blocked), "reason": body.reason},
+        )
+        events.append({"type": "refresh", "placeId": place_id, "at": clock.wall_iso()})
+        result = {
+            "placeId": place_id,
+            "day": day,
+            "blocked": bool(body.blocked),
+            "reason": body.reason,
+            "affectedBookings": affected,
+        }
+    cache.invalidate("places")
+    cache.invalidate(f"slots:{day}")
+    return result
+
+
+def cancel_booking(store, cache, ref: str, body, actor: str) -> dict:
+    with store.write() as (conn, events):
+        row = conn.execute("SELECT * FROM bookings WHERE ref=?", (ref,)).fetchone()
+        if row is None:
+            raise ApiError(404, "not_found", f"booking {ref} not found")
+        if row["status"] == "cancelled":
+            raise ApiError(409, "already_cancelled", "booking is already cancelled")
+        tickets = conn.execute("SELECT * FROM tickets WHERE booking_ref=?", (ref,)).fetchall()
+        if any(t["status"] in ("entered", "exited") for t in tickets):
+            raise ApiError(409, "booking_partly_used", "a used booking cannot be cancelled")
+        conn.execute("UPDATE bookings SET status='cancelled' WHERE ref=?", (ref,))
+        conn.execute("UPDATE tickets SET status='cancelled' WHERE booking_ref=?", (ref,))
+        _audit(
+            conn,
+            actor,
+            "booking_cancelled",
+            ref,
+            body.reason,
+            {"status": "confirmed"},
+            {"status": "cancelled"},
+        )
+        for t in tickets:
+            events.append({"type": "refresh", "placeId": t["place_id"], "at": clock.wall_iso()})
+        detail = _booking_view(conn, conn.execute("SELECT * FROM bookings WHERE ref=?", (ref,)).fetchone())
+    cache.invalidate("places")
+    for leg in detail["legs"]:
+        cache.invalidate(f"slots:{leg['day']}")
+    return detail
+
+
+def metrics_snapshot(store, cache, bus, metrics, now) -> dict:
+    with store.read() as conn:
+        places = conn.execute("SELECT * FROM places").fetchall()
+        occupancy_rows = [
+            {"placeId": p["id"], "occupancy": occupancy(conn, p["id"]), "capacity": p["capacity"]} for p in places
+        ]
+        bookings = conn.execute("SELECT status,COUNT(*) AS n FROM bookings GROUP BY status").fetchall()
+        counts = {r["status"]: r["n"] for r in bookings}
+        slot_pauses = conn.execute("SELECT COUNT(*) AS n FROM slots WHERE blocked=1").fetchone()["n"]
+        day_pauses = conn.execute("SELECT COUNT(*) AS n FROM date_blocks WHERE blocked=1").fetchone()["n"]
+        ledger = conn.execute("SELECT result,COUNT(*) AS n FROM scan_ledger GROUP BY result").fetchall()
+        scan_counts = {r["result"]: r["n"] for r in ledger}
+        committed = conn.execute("SELECT COUNT(*) AS n FROM change_log").fetchone()["n"]
+        unpublished = conn.execute("SELECT COUNT(*) AS n FROM change_log WHERE published=0").fetchone()["n"]
+    snapshot = metrics.snapshot()
+    cache_stats = cache.stats()
+    accepted = scan_counts.get("accepted", 0)
+    rejected = scan_counts.get("rejected", 0)
+    # The first block matches contracts/demo.json Metrics; extra keys are diagnostics.
+    return {
+        "bookings": counts.get("confirmed", 0),
+        "pausedSlots": slot_pauses,
+        "acceptedScans": accepted,
+        "rejectedScans": rejected,
+        "latencyMs": snapshot["recentScanLatencyMsAvg"],
+        "feedAgeSec": snapshot["feedAgeSeconds"] if snapshot["feedAgeSeconds"] is not None else 0,
+        "alert": snapshot["rejectionAlert"],
+        "cacheHits": cache_stats["hits"],
+        "asOf": clock.wall_iso(),
+        "demoNow": clock.utc_iso(now),
+        "demoData": True,
+        "occupancy": occupancy_rows,
+        "bookingCounts": {
+            "confirmed": counts.get("confirmed", 0),
+            "cancelled": counts.get("cancelled", 0),
+        },
+        "pausedDays": day_pauses,
+        "scans": {
+            "accepted": accepted,
+            "rejected": rejected,
+            "recentLatencyMsAvg": snapshot["recentScanLatencyMsAvg"],
+        },
+        "rejectionAlert": snapshot["rejectionAlert"],
+        "feedAgeSeconds": snapshot["feedAgeSeconds"],
+        "cache": cache_stats,
+        "events": bus.status(),
+        "cdc": {"committed": committed, "unpublished": unpublished},
+    }

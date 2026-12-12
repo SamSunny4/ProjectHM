@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 620" role="img" aria-labelledby="title desc">
+  <title id="title">Heritage tourism logo</title>
+  <desc id="desc">Three domed towers above a flowing cyan wave, with a blue to violet gradient.</desc>
+  <defs>
+    <linearGradient id="monument" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#63D9F5"/>
+      <stop offset=".42" stop-color="#70AEF1"/>
+      <stop offset=".72" stop-color="#8979ED"/>
+      <stop offset="1" stop-color="#8754E7"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#369FD9"/>
+      <stop offset=".55" stop-color="#69D6F5"/>
+      <stop offset="1" stop-color="#6CB6F1"/>
+    </linearGradient>
+    <mask id="cutouts" maskUnits="userSpaceOnUse" x="0" y="0" width="680" height="620">
+      <rect width="680" height="620" fill="white"/>
+      <path d="M119 519 V371 Q119 358 133 358 Q147 358 147 371 V501 Z M297 480 V379 A43 43 0 0 1 383 379 V480 Z M533 493 V371 Q533 358 547 358 Q561 358 561 371 V514 Z" fill="black"/>
+      <g fill="black"><rect x="243" y="246" width="22" height="13" rx="2"/><rect x="280" y="246" width="31" height="13" rx="2"/><rect x="326" y="246" width="31" height="13" rx="2"/><rect x="372" y="246" width="31" height="13" rx="2"/><rect x="418" y="246" width="19" height="13" rx="2"/></g>
+    </mask>
+  </defs>
+  <g fill="url(#monument)" mask="url(#cutouts)">
+    <path d="M76 522 V311 H191 V482 Q134 510 76 522 Z M86 311 V301 H99 V287 C99 269 115 255 127 247 L127 237 H131 V221 Q133 216 135 221 V237 H140 V247 C155 257 171 269 171 287 V301 H181 V311 Z"/>
+    <path d="M226 478 V260 H234 V244 H226 V226 C226 164 272 109 327 91 V70 H320 V56 H334 V17 Q340 10 346 17 V56 H360 V70 H353 V91 C408 109 454 164 454 226 V244 H446 V260 H454 V438 Q340 438 226 478 Z"/>
+    <path d="M489 441 V311 H604 V490 Q553 460 489 441 Z M499 311 V301 H511 V287 C511 269 527 255 539 247 V229 H543 V202 Q547 194 551 202 V229 H555 V247 C569 257 585 269 585 287 V301 H595 V311 Z"/>
+  </g>
+  <path fill="url(#wave)" d="M24 552 C137 578 194 534 292 497 C414 451 542 459 656 533 C530 486 439 503 339 548 C232 597 135 614 24 552 Z"/>
+</svg>
