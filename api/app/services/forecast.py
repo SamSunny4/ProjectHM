@@ -65,7 +65,8 @@ def history(store):
             day = dt.isoformat()
             if day in existing:
                 continue
-            rng = Random(day)
+            # Deterministic synthetic history curve (non-cryptographic).
+            rng = Random(day)  # nosec B311
             rows = []
             for hour in range(24):
                 temp = round(28 + 4 * math.cos((hour - 14) * math.pi / 12) + rng.uniform(-2, 2), 1)

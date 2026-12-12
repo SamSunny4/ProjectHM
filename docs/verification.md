@@ -4,9 +4,15 @@
 
 ## Latest full-stack update (13 December 2026)
 
-- **Backend (`python -m pytest api/tests -q`):** 61 passed, including [auth and feedback checks](../api/tests/test_auth_and_feedback.py) verifying SQLite `users` registration, guest booking migration, `scrypt` login, failed-login throttling, post-exit `crowd_feedback` submission, Random Forest retraining, and calibrated venue threshold shifts (`low_threshold` / `high_threshold`) changing crowd levels.
-- **Frontend (`web/`):** ESLint (`npm.cmd --prefix web run lint`), TypeScript + Vite build (`npm.cmd --prefix web run build`), and 22 Vitest unit tests across 6 files (`npm.cmd --prefix web test`) passed.
+- **Backend (`api/`):**
+  - `python -m pytest api/tests -q`: 61 passed, including [auth and feedback checks](../api/tests/test_auth_and_feedback.py) verifying SQLite `users` registration, guest booking migration, `scrypt` login, failed-login throttling, post-exit `crowd_feedback` submission, Random Forest retraining, and calibrated venue threshold shifts (`low_threshold` / `high_threshold`) changing crowd levels.
+  - `ruff check app scripts tests`: passed (`All checks passed!`).
+  - `bandit -q -r app scripts`: 0 issues (`# nosec B311` documented on deterministic synthetic history PRNG in `forecast.py`).
+  - `python -m pip_audit -r requirements.txt`: `No known vulnerabilities found`.
+- **Guide MFE (`guide/`):** `npm run lint`, `npm run typecheck`, `npm test` (3 passed), `npm run build` (`dist/entry.js`), and `npm audit --audit-level=high` (0 vulnerabilities) passed.
+- **Frontend (`web/`):** `npm run lint`, `npm run typecheck`, `npm test` (22 Vitest unit tests across 6 files), `npm run build`, and `npm audit --audit-level=high` (0 vulnerabilities) passed.
 - **Browser E2E (`npm.cmd --prefix web run e2e`):** 15 passed in Chrome, including [counter.spec.ts](../e2e/counter.spec.ts) running YOLOX Nano on the bundled pedestrian clip (`web/public/counter/demo.webm`) and [post_visit_auth.spec.ts](../e2e/post_visit_auth.spec.ts) verifying user registration, booking persistence across sign-out/sign-in, entry/exit gate scans, post-sightseeing crowdness prompt in the wallet, ML forecast update, and threshold calibration.
+- **Presentation deck:** Updated [RoamIQ_Presentation.pptx](../submission/RoamIQ_Presentation.pptx) and added [RECORDING_GUIDE.md](../submission/RECORDING_GUIDE.md) for the participant's final narrated video recording and upload.
 
 ## Museum Walk miniatures (12 December 2026)
 

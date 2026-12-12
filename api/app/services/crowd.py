@@ -28,7 +28,11 @@ def crowd_record(
     safe_capacity = max(1, int(capacity))
     occupancy_percent = min(100, max(0, round((safe_count / safe_capacity) * 100)))
     data_class = "measured" if not estimated else ("simulated" if source == "simulation" else "estimated")
-    band = "Low" if occupancy_percent < low_threshold else ("Moderate" if occupancy_percent < high_threshold else "High")
+    band = (
+        "Low"
+        if occupancy_percent < low_threshold
+        else ("Moderate" if occupancy_percent < high_threshold else "High")
+    )
     return {
         "placeId": place_id,
         "name": name or place_id,
