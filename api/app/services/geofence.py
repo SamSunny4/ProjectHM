@@ -9,13 +9,20 @@ from .. import clock
 from ..errors import ApiError
 from . import crowd
 
-# Approximate centers and radii (meters) for open public spaces.
+# Approximate centers, bounding polygons and radii (meters) for open public spaces.
 GEOFENCE_ZONES: dict[str, dict] = {
     "palace": {
         "name": "Kanakakkunnu Palace grounds",
         "lng": 76.95810,
         "lat": 8.51068,
         "radiusMeters": 240.0,
+        "polygon": [
+            (76.9566, 8.5094),
+            (76.9596, 8.5094),
+            (76.9598, 8.5112),
+            (76.9587, 8.5122),
+            (76.9568, 8.5119),
+        ],
         "defaultSimulatedVisitors": 78,
         "capacity": 100,
     },
@@ -24,10 +31,36 @@ GEOFENCE_ZONES: dict[str, dict] = {
         "lng": 76.95500,
         "lat": 8.51200,
         "radiusMeters": 260.0,
+        "polygon": [
+            (76.9532, 8.5108),
+            (76.9566, 8.5108),
+            (76.9568, 8.5135),
+            (76.9542, 8.5138),
+            (76.9530, 8.5126),
+        ],
         "defaultSimulatedVisitors": 48,
         "capacity": 100,
     },
 }
+
+
+def point_in_polygon(lng: float, lat: float, polygon: list[tuple[float, float]]) -> bool:
+    """Ray-casting check for whether (lng, lat) lies inside a GeoJSON-order polygon."""
+    inside = False
+    n = len(polygon)
+    if n < 3:
+        return False
+    j = n - 1
+    for i in range(n):
+        xi, yi = polygon[i]
+        xj, yj = polygon[j]
+        intersects = ((yi > lat) != (yj > lat)) and (
+            lng < (xj - xi) * (lat - yi) / ((yj - yi) or 1e-12) + xi
+        )
+        if intersects:
+            inside = not inside
+        j = i
+    return inside
 
 
 def haversine_meters(lng1: float, lat1: float, lng2: float, lat2: float) -> float:
@@ -41,7 +74,7 @@ def haversine_meters(lng1: float, lat1: float, lng2: float, lat2: float) -> floa
 
 
 def process_ping(store, cache, session_id: str, body) -> dict:
-    """Update anonymized opt-in geofence state and publish aggregate geofencing occupancy."""
+    """Update anonymized opt-in polygon geofence state and publish aggregate occupancy."""
     zone = GEOFENCE_ZONES.get(body.placeId)
     if zone is None:
         supported = ", ".join(GEOFENCE_ZONES)
@@ -49,10 +82,12 @@ def process_ping(store, cache, session_id: str, body) -> dict:
 
     if body.lng is not None and body.lat is not None:
         distance = haversine_meters(body.lng, body.lat, zone["lng"], zone["lat"])
+        in_zone = point_in_polygon(body.lng, body.lat, zone["polygon"])
     else:
         distance = 0.0 if body.optIn else zone["radiusMeters"] + 100.0
+        in_zone = bool(body.optIn)
 
-    inside = bool(body.optIn and distance <= zone["radiusMeters"])
+    inside = bool(body.optIn and in_zone)
     session_hash = hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:24]
     sim_count = (
         int(body.simulatedVisitors)
@@ -92,6 +127,7 @@ def process_ping(store, cache, session_id: str, body) -> dict:
         confidence=confidence,
         estimated=True,
         details={
+            "zoneMode": "polygon",
             "optInVisitors": int(opt_in_inside),
             "simulatedVisitors": sim_count,
             "radiusMeters": zone["radiusMeters"],
@@ -102,6 +138,7 @@ def process_ping(store, cache, session_id: str, body) -> dict:
         "placeId": body.placeId,
         "optIn": bool(body.optIn),
         "inside": inside,
+        "zoneMode": "polygon",
         "distanceMeters": round(distance, 1),
         "optInVisitors": int(opt_in_inside),
         "simulatedVisitors": sim_count,

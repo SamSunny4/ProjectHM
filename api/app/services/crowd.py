@@ -244,6 +244,8 @@ def record_observation(
 
     cache.invalidate("crowd")
     cache.invalidate("places")
+    cache.invalidate("forecast:")
+    cache.invalidate("slots:")
     return {
         "accepted": True,
         "observation": observation,

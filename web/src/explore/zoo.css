@@ -1,0 +1,243 @@
+.zoo-guide {
+  margin: auto;
+  border: none;
+  border-radius: 22px;
+  padding: 22px;
+  width: min(865px, 96vw);
+  max-height: 94dvh;
+  overflow: auto;
+  color: #163631;
+  background: white;
+}
+.zoo-guide::backdrop {
+  background: #142e3096;
+  backdrop-filter: blur(5px);
+}
+.zoo-top,
+.zoo-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.zoo-top {
+  margin-bottom: 16px;
+}
+.zoo-guide h2,
+.zoo-guide h3 {
+  font-size: clamp(19px, 2.3vw, 25px);
+  margin: 4px 0;
+  line-height: 1.2;
+}
+.zoo-top small,
+.zoo-info small {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  font-weight: 800;
+  color: #007666;
+}
+.zoo-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.42fr) minmax(255px, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+.zoo-map {
+  position: relative;
+  min-width: 0;
+  width: min(100%, 55dvh);
+  margin: auto;
+}
+.zoo-scroll {
+  overflow: auto;
+  aspect-ratio: 1165/1540;
+  border-radius: 15px;
+  background: #e9ece6;
+  overscroll-behavior: contain;
+}
+.zoo-land {
+  position: relative;
+  aspect-ratio: 1165/1540;
+  container-type: inline-size;
+}
+.zoo-land img,
+.zoo-land > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.zoo-land .animal-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  background: white;
+  color: #153733;
+  border: 1px solid #ddd;
+  border-radius: 7px;
+  padding: 3px 5px;
+  box-shadow: 0 2px 6px #11372d40;
+  font-size: clamp(9px, 2.35cqw, 13px);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.zoo-land .animal-pin[aria-pressed='true'] {
+  background: #004d42;
+  color: white;
+  outline: 2px solid white;
+  z-index: 2;
+}
+.animal-pin small {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: inherit;
+  font-weight: 800;
+  color: #00734e;
+}
+.animal-pin [data-band='mid'] {
+  color: #965200;
+}
+.animal-pin [data-band='high'] {
+  color: #b22c25;
+}
+.animal-pin[aria-pressed='true'] small {
+  color: white;
+}
+.zoo-buttons {
+  position: absolute;
+  left: 7px;
+  top: 8px;
+  display: grid;
+  gap: 4px;
+  z-index: 3;
+  justify-items: start;
+}
+.zoo-buttons button {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 8px;
+  background: white;
+  padding: 6px;
+  border: 1px solid #dae2dc;
+  font-size: 11px;
+  font-weight: 750;
+  color: #164d47;
+}
+.zoo-buttons button:disabled {
+  opacity: 0.55;
+}
+.zoo-info {
+  display: grid;
+  gap: 16px;
+  font-size: 14px;
+}
+.zoo-info label {
+  display: grid;
+  gap: 5px;
+  font-weight: 700;
+}
+.zoo-info select {
+  border: 1px solid #bfceca;
+  border-radius: 10px;
+  padding: 9px;
+  background: white;
+  color: inherit;
+}
+.zoo-info progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  accent-color: #007365;
+  margin-top: 6px;
+}
+.zoo-steps,
+.zoo-steps span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.zoo-steps {
+  font-weight: 700;
+  background: #eef6f2;
+  padding: 12px;
+  border-radius: 12px;
+}
+.zoo-foot,
+.zoo-guide footer {
+  font-size: 12px;
+  color: #526b65;
+}
+.zoo-guide footer {
+  margin-top: 14px;
+}
+.zoo-foot button,
+.zoo-guide a {
+  border: none;
+  background: none;
+  color: #006555;
+  text-decoration: underline;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zoo-flow {
+    animation: zoo-walk 1s linear infinite;
+  }
+}
+@keyframes zoo-walk {
+  to {
+    stroke-dashoffset: -17;
+  }
+}
+@media (max-width: 770px) {
+  .zoo-guide {
+    padding: 14px;
+  }
+  .zoo-body {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .zoo-info {
+    gap: 10px;
+  }
+  .zoo-info label {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+  .zoo-land .animal-pin {
+    padding: 2px 4px;
+  }
+  .zoo-map {
+    width: min(100%, 405px);
+  }
+  .zoo-info select {
+    min-width: 0;
+    width: 100%;
+  }
+  .zoo-top {
+    margin-bottom: 10px;
+  }
+}
+
+.zoo-land[data-fit='true'] .animal-pin {
+  width: 14.4cqw;
+  height: 7.9cqw;
+  font-size: clamp(8px, 2.65cqw, 13px);
+  padding: 0;
+  line-height: 1;
+  align-content: center;
+  gap: 1px;
+}
+.zoo-land[data-fit='true'] .animal-pin svg {
+  width: 3cqw;
+  height: 3cqw;
+}
+@container (max-width:305px) {
+  .zoo-land[data-fit='true'] .animal-pin {
+    font-size: 2.85cqw;
+  }
+}

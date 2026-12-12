@@ -1,9 +1,13 @@
+import type { Level } from '../contracts'
+import { isSite } from './miniature'
+import { displayModel } from './miniatureRenderer'
 import { useEffect, useRef, useState } from 'react'
 import { Box, Building2, Pause, Play, RotateCcw } from 'lucide-react'
 import type { Monument3DKind } from './trivandrumSpots'
 import { AMENITY_META, getIndoorPlan, type AmenityKind } from './indoorLayout'
 
 interface Monument3DViewerProps {
+  level?: Level
   spotId?: string
   kind: Monument3DKind
   title: string
@@ -51,11 +55,51 @@ function addBox(
   const z1 = cz + d / 2
 
   // Front, Back, Left, Right, Top, Bottom
-  faces.push({ verts: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], color: wallColor })
-  faces.push({ verts: [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], color: wallColor })
-  faces.push({ verts: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], color: wallColor })
-  faces.push({ verts: [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], color: wallColor })
-  faces.push({ verts: [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], color: topColor })
+  faces.push({
+    verts: [
+      [x0, y0, z1],
+      [x1, y0, z1],
+      [x1, y1, z1],
+      [x0, y1, z1],
+    ],
+    color: wallColor,
+  })
+  faces.push({
+    verts: [
+      [x1, y0, z0],
+      [x0, y0, z0],
+      [x0, y1, z0],
+      [x1, y1, z0],
+    ],
+    color: wallColor,
+  })
+  faces.push({
+    verts: [
+      [x0, y0, z0],
+      [x0, y0, z1],
+      [x0, y1, z1],
+      [x0, y1, z0],
+    ],
+    color: wallColor,
+  })
+  faces.push({
+    verts: [
+      [x1, y0, z1],
+      [x1, y0, z0],
+      [x1, y1, z0],
+      [x1, y1, z1],
+    ],
+    color: wallColor,
+  })
+  faces.push({
+    verts: [
+      [x0, y1, z1],
+      [x1, y1, z1],
+      [x1, y1, z0],
+      [x0, y1, z0],
+    ],
+    color: topColor,
+  })
 }
 
 function addPitchedRoof(
@@ -81,19 +125,79 @@ function addPitchedRoof(
     const rx0 = x0 + ridgeInset
     const rx1 = x1 - ridgeInset
     // Sloped front & back
-    faces.push({ verts: [[x0, yBase, z1], [x1, yBase, z1], [rx1, yTop, cz], [rx0, yTop, cz]], color: roofColor })
-    faces.push({ verts: [[x1, yBase, z0], [x0, yBase, z0], [rx0, yTop, cz], [rx1, yTop, cz]], color: roofColor })
+    faces.push({
+      verts: [
+        [x0, yBase, z1],
+        [x1, yBase, z1],
+        [rx1, yTop, cz],
+        [rx0, yTop, cz],
+      ],
+      color: roofColor,
+    })
+    faces.push({
+      verts: [
+        [x1, yBase, z0],
+        [x0, yBase, z0],
+        [rx0, yTop, cz],
+        [rx1, yTop, cz],
+      ],
+      color: roofColor,
+    })
     // Hip sides
-    faces.push({ verts: [[x0, yBase, z0], [x0, yBase, z1], [rx0, yTop, cz]], color: gableColor })
-    faces.push({ verts: [[x1, yBase, z1], [x1, yBase, z0], [rx1, yTop, cz]], color: gableColor })
+    faces.push({
+      verts: [
+        [x0, yBase, z0],
+        [x0, yBase, z1],
+        [rx0, yTop, cz],
+      ],
+      color: gableColor,
+    })
+    faces.push({
+      verts: [
+        [x1, yBase, z1],
+        [x1, yBase, z0],
+        [rx1, yTop, cz],
+      ],
+      color: gableColor,
+    })
   } else {
     const ridgeInset = Math.min(d * 0.16, 0.28)
     const rz0 = z0 + ridgeInset
     const rz1 = z1 - ridgeInset
-    faces.push({ verts: [[x0, yBase, z0], [x0, yBase, z1], [cx, yTop, rz1], [cx, yTop, rz0]], color: roofColor })
-    faces.push({ verts: [[x1, yBase, z1], [x1, yBase, z0], [cx, yTop, rz0], [cx, yTop, rz1]], color: roofColor })
-    faces.push({ verts: [[x0, yBase, z1], [x1, yBase, z1], [cx, yTop, rz1]], color: gableColor })
-    faces.push({ verts: [[x1, yBase, z0], [x0, yBase, z0], [cx, yTop, rz0]], color: gableColor })
+    faces.push({
+      verts: [
+        [x0, yBase, z0],
+        [x0, yBase, z1],
+        [cx, yTop, rz1],
+        [cx, yTop, rz0],
+      ],
+      color: roofColor,
+    })
+    faces.push({
+      verts: [
+        [x1, yBase, z1],
+        [x1, yBase, z0],
+        [cx, yTop, rz0],
+        [cx, yTop, rz1],
+      ],
+      color: roofColor,
+    })
+    faces.push({
+      verts: [
+        [x0, yBase, z1],
+        [x1, yBase, z1],
+        [cx, yTop, rz1],
+      ],
+      color: gableColor,
+    })
+    faces.push({
+      verts: [
+        [x1, yBase, z0],
+        [x0, yBase, z0],
+        [cx, yTop, rz0],
+      ],
+      color: gableColor,
+    })
   }
 }
 
@@ -201,7 +305,7 @@ function buildMonumentMesh(kind: Monument3DKind): Face[] {
     addPrismRing(faces, 0, 0, 0, 1.4, 1.15, 0.32, 8, '#334155', '#475569')
     addPrismRing(faces, 0, 0.32, 0, 0.66, 0.56, 0.72, 10, '#dc2626', '#dc2626')
     addPrismRing(faces, 0, 1.04, 0, 0.56, 0.48, 0.72, 10, '#f8fafc', '#f8fafc')
-    addPrismRing(faces, 0, 1.76, 0, 0.48, 0.40, 0.72, 10, '#dc2626', '#dc2626')
+    addPrismRing(faces, 0, 1.76, 0, 0.48, 0.4, 0.72, 10, '#dc2626', '#dc2626')
     addPrismRing(faces, 0, 2.48, 0, 0.52, 0.52, 0.14, 10, '#1e293b', '#475569')
     addPrismRing(faces, 0, 2.62, 0, 0.32, 0.28, 0.36, 10, '#fde047', '#fef08a', true)
     addPrismRing(faces, 0, 2.98, 0, 0.34, 0.02, 0.26, 10, '#dc2626', '#dc2626')
@@ -211,7 +315,7 @@ function buildMonumentMesh(kind: Monument3DKind): Face[] {
   if (kind === 'dome') {
     addPrismRing(faces, 0, 0, 0, 1.55, 1.45, 0.68, 12, '#cbd5e1', '#e2e8f0')
     addPrismRing(faces, 0, 0.68, 0, 1.15, 0.96, 0.42, 12, '#e2e8f0', '#f1f5f9')
-    addPrismRing(faces, 0, 1.10, 0, 0.96, 0.62, 0.38, 12, '#69def5', '#38bdf8')
+    addPrismRing(faces, 0, 1.1, 0, 0.96, 0.62, 0.38, 12, '#05675c', '#38bdf8')
     addPrismRing(faces, 0, 1.48, 0, 0.62, 0.14, 0.32, 12, '#93c5fd', '#bfdbfe')
     return faces
   }
@@ -257,19 +361,38 @@ function normalize(v: Vec3): Vec3 {
 }
 
 export function Monument3DViewer({
-  spotId = 'napier',
+  level = 'Moderate',
   kind,
+  spotId = kind,
   title,
   subtitle,
   initialTab = '3d',
   onClose,
 }: Monument3DViewerProps) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const el = dialog.current!
+    el.showModal()
+    return () => el.close()
+  }, [])
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [tab, setTab] = useState<'3d' | 'inside'>(initialTab)
   const [filter, setFilter] = useState<'all' | 'toilet' | 'wastebin' | 'water' | 'gates'>('all')
   const [selectedAmenityId, setSelectedAmenityId] = useState<string>('')
-  const [autoSpin, setAutoSpin] = useState(true)
+  const [autoSpin, setAutoSpin] = useState(
+    () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
   const [wireframe, setWireframe] = useState(false)
+  const pose = useRef({ yaw: 0.34, pitch: 0.48, zoom: 1, moving: autoSpin, lines: false, dragging: false })
+  const detailed = isSite(spotId)
+  useEffect(() => {
+    pose.current.moving = autoSpin
+    pose.current.lines = wireframe
+  }, [autoSpin, wireframe])
+  useEffect(() => {
+    if (tab === '3d' && canvasRef.current && isSite(spotId))
+      return displayModel(canvasRef.current, spotId, level, pose.current)
+  }, [spotId, level, tab])
   const yawRef = useRef(0.62)
   const pitchRef = useRef(0.42)
   const zoomRef = useRef(1.0)
@@ -278,7 +401,8 @@ export function Monument3DViewer({
   const plan = getIndoorPlan(spotId, title)
   const visibleAmenities = plan.amenities.filter((a) => {
     if (filter === 'all') return true
-    if (filter === 'gates') return a.kind === 'entry' || a.kind === 'exit' || a.kind === 'ramp' || a.kind === 'firstaid'
+    if (filter === 'gates')
+      return a.kind === 'entry' || a.kind === 'exit' || a.kind === 'ramp' || a.kind === 'firstaid'
     return a.kind === filter
   })
   const activeAmenity =
@@ -291,7 +415,7 @@ export function Monument3DViewer({
   useEffect(() => {
     if (tab !== '3d') return
     const canvas = canvasRef.current
-    if (!canvas) return
+    if (!canvas || (detailed && canvas.getContext('webgl2'))) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
@@ -316,9 +440,16 @@ export function Monument3DViewer({
       ctx.scale(dpr, dpr)
 
       // Midnight sky backdrop
-      const bgGrad = ctx.createRadialGradient(cssW * 0.5, cssH * 0.45, 10, cssW * 0.5, cssH * 0.5, cssW * 0.72)
-      bgGrad.addColorStop(0, '#17284f')
-      bgGrad.addColorStop(1, '#070c1b')
+      const bgGrad = ctx.createRadialGradient(
+        cssW * 0.5,
+        cssH * 0.45,
+        10,
+        cssW * 0.5,
+        cssH * 0.5,
+        cssW * 0.72,
+      )
+      bgGrad.addColorStop(0, '#f5f8f4')
+      bgGrad.addColorStop(1, '#c7dfd9')
       ctx.fillStyle = bgGrad
       ctx.fillRect(0, 0, cssW, cssH)
 
@@ -326,7 +457,7 @@ export function Monument3DViewer({
       const sy = Math.sin(yawRef.current)
       const cp = Math.cos(pitchRef.current)
       const sp = Math.sin(pitchRef.current)
-      const scale = Math.min(cssW, cssH) * 0.21 * zoomRef.current
+      const scale = Math.min(cssW, cssH) * 0.18 * zoomRef.current
 
       const project = (v: Vec3): Vec3 => {
         const [vx, vyRaw, vz] = v
@@ -358,7 +489,12 @@ export function Monument3DViewer({
         const pts = f.verts.map(project)
         const depth = worldRotated.reduce((acc, p) => acc + p[2], 0) / worldRotated.length
         const fill = shadeColor(f.color, light)
-        projected.push({ pts, depth, fill, stroke: wireframe ? '#69def5' : shadeColor(f.color, light * 0.78) })
+        projected.push({
+          pts,
+          depth,
+          fill,
+          stroke: wireframe ? '#05675c' : shadeColor(f.color, light * 0.78),
+        })
       }
 
       projected.sort((a, b) => a.depth - b.depth)
@@ -371,9 +507,9 @@ export function Monument3DViewer({
         }
         ctx.closePath()
         if (wireframe) {
-          ctx.fillStyle = 'rgba(15, 31, 61, 0.35)'
+          ctx.fillStyle = 'rgba(226, 242, 238, 0.55)'
           ctx.fill()
-          ctx.strokeStyle = '#69def5'
+          ctx.strokeStyle = '#05675c'
           ctx.lineWidth = 1.1
           ctx.stroke()
         } else {
@@ -391,14 +527,19 @@ export function Monument3DViewer({
 
     rafId = requestAnimationFrame(renderFrame)
     return () => cancelAnimationFrame(rafId)
-  }, [kind, autoSpin, wireframe, tab])
+  }, [kind, autoSpin, wireframe, tab, detailed])
 
   return (
-    <div className="riq-3d-modal" role="dialog" aria-label={`Interactive 3D and indoor view of ${title}`}>
+    <dialog
+      ref={dialog}
+      onCancel={onClose}
+      className="riq-3d-modal"
+      aria-label={`Interactive 3D and indoor view of ${title}`}
+    >
       <div className="riq-3d-header">
         <div>
           <div className="riq-3d-eyebrow">
-            {tab === '3d' ? 'Interactive 3D Model · Drag to Orbit' : plan.levelLabel}
+            {tab === '3d' ? 'Illustrated 3D model · Drag to orbit' : plan.levelLabel}
           </div>
           <h3 className="riq-3d-title">{title}</h3>
           <div className="riq-3d-sub">{subtitle}</div>
@@ -439,6 +580,7 @@ export function Monument3DViewer({
             ref={canvasRef}
             className="riq-3d-canvas"
             onPointerDown={(e) => {
+              pose.current.dragging = true
               dragRef.current = { active: true, x: e.clientX, y: e.clientY }
               ;(e.currentTarget as HTMLCanvasElement).setPointerCapture(e.pointerId)
             }}
@@ -448,17 +590,22 @@ export function Monument3DViewer({
               const dy = e.clientY - dragRef.current.y
               dragRef.current.x = e.clientX
               dragRef.current.y = e.clientY
+              pose.current.yaw += dx * 0.012
+              pose.current.pitch = Math.max(0.08, Math.min(1.25, pose.current.pitch + dy * 0.009))
               yawRef.current += dx * 0.012
               pitchRef.current = Math.max(0.08, Math.min(1.15, pitchRef.current + dy * 0.009))
             }}
             onPointerUp={() => {
+              pose.current.dragging = false
               dragRef.current.active = false
             }}
             onPointerCancel={() => {
+              pose.current.dragging = false
               dragRef.current.active = false
             }}
             onWheel={(e) => {
               e.preventDefault()
+              pose.current.zoom = Math.max(0.7, Math.min(2, pose.current.zoom - e.deltaY * 0.001))
               zoomRef.current = Math.max(0.65, Math.min(1.65, zoomRef.current - e.deltaY * 0.001))
             }}
           />
@@ -466,7 +613,7 @@ export function Monument3DViewer({
           <div className="riq-3d-controls">
             <button type="button" className="riq-chip" onClick={() => setAutoSpin((s) => !s)}>
               {autoSpin ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
-              {autoSpin ? 'Pause Spin' : 'Auto Orbit'}
+              {autoSpin ? 'Pause motion' : 'Auto orbit'}
             </button>
             <button
               type="button"
@@ -480,6 +627,7 @@ export function Monument3DViewer({
               type="button"
               className="riq-chip"
               onClick={() => {
+                Object.assign(pose.current, { yaw: 0.34, pitch: 0.48, zoom: 1 })
                 yawRef.current = 0.62
                 pitchRef.current = 0.42
                 zoomRef.current = 1.0
@@ -506,6 +654,7 @@ export function Monument3DViewer({
                 key={key}
                 type="button"
                 className={`riq-cat-pill ${filter === key ? 'riq-cat-pill--active' : ''}`}
+                aria-pressed={filter === key}
                 onClick={() => setFilter(key)}
               >
                 {label}
@@ -513,46 +662,141 @@ export function Monument3DViewer({
             ))}
           </div>
 
-          <svg viewBox="0 0 320 210" className="riq-indoor-svg" role="img" aria-label={`Inside floorplan of ${title}`}>
-            <rect x="6" y="10" width="308" height="192" rx="12" fill="#091326" stroke="#2c446b" strokeWidth="1.5" />
-            {plan.rooms.map((r) => (
-              <g key={r.label}>
+          <small>Illustrative facilities · Confirm locations with venue staff.</small>
+          <svg
+            viewBox="0 0 320 210"
+            className="riq-indoor-svg"
+            role="group"
+            aria-label={`Inside floorplan of ${title}`}
+          >
+            <rect
+              x="6"
+              y="10"
+              width="308"
+              height="192"
+              rx="12"
+              fill="#f4f7f6"
+              stroke="#d2dfdc"
+              strokeWidth="1.5"
+            />
+            <defs>
+              <pattern id="floor-grid" width="10" height="10" patternUnits="userSpaceOnUse">
+                <path d="M0 10V0H10" stroke="#d7e6dc" strokeWidth=".6" fill="none" />
+              </pattern>
+            </defs>
+            <rect x="7" y="11" width="306" height="190" rx="12" fill="url(#floor-grid)" />
+            {spotId === 'napier' && (
+              <>
+                <path
+                  d="M60 91H260V129H60Z M145 35H175V65H145Z M145 153H175V178H145Z"
+                  fill="#efe1c5"
+                  stroke="#bea981"
+                />
+                {[40, 44, 48, 52].map((y) => (
+                  <path key={y} d={'M145 ' + y + 'h30'} stroke="#b09773" />
+                ))}
+                <g fontSize="8" fill="#36504b" textAnchor="middle" fontWeight="700">
+                  <text x="59" y="33">
+                    North ↑
+                  </text>
+                  <text x="254" y="32">
+                    Main steps
+                  </text>
+                  <text x="100" y="87">
+                    Corridor
+                  </text>
+                  <text x="220" y="87">
+                    Corridor
+                  </text>
+                </g>
+              </>
+            )}
+            {plan.rooms.map((r, index) => (
+              <g key={r.label} aria-label={r.label}>
                 <rect
                   x={r.x}
                   y={r.y}
                   width={r.w}
                   height={r.h}
-                  rx="8"
-                  fill="#101f3d"
-                  stroke="#36517d"
+                  rx="2"
+                  fill={['#d7eae3', '#fae6c7', '#dce5f3', '#e5ebd3'][index % 4]}
+                  stroke="#52746b"
                   strokeWidth="1.1"
                 />
+                {r.h > 52 &&
+                  [r.x + 6, r.x + r.w - 9].map((x) => (
+                    <g key={x} fill="#45685f" opacity=".45">
+                      {[0.16, 0.38, 0.6, 0.82].map((f) => (
+                        <rect key={f} x={x} y={r.y + r.h * f - 4} width="3" height="8" rx="1" />
+                      ))}
+                    </g>
+                  ))}
+                {spotId === 'napier' && (
+                  <text x={r.x + r.w / 2} y={r.y + r.h - 8} textAnchor="middle" fontSize="7" fill="#5d716a">
+                    {index === 1 ? '70 × 40 ft' : '50 × 30 ft'}
+                  </text>
+                )}
                 <text
                   x={r.x + r.w / 2}
-                  y={r.y + 14}
+                  y={r.y + r.h / 2}
                   textAnchor="middle"
-                  fill="#93a8ce"
-                  fontSize="7.5"
+                  fill="#305651"
+                  fontSize="8.5"
                   fontWeight="700"
                 >
-                  {r.label}
+                  {r.h > 45 &&
+                    r.label.split(' ').map((word, i, words) => (
+                      <tspan key={i} x={r.x + r.w / 2} dy={i === 0 ? -(words.length - 1) * 5 : 10}>
+                        {word}
+                      </tspan>
+                    ))}
                 </text>
               </g>
             ))}
+            {spotId === 'napier' && (
+              <path
+                d="M73 102h4v16h-4z M123 102h4v16h-4z M193 102h4v16h-4z M243 102h4v16h-4z M151 55h18v4h-18z"
+                fill="#efe1c5"
+              />
+            )}
             {visibleAmenities.map((item) => {
               const meta = AMENITY_META[item.kind as AmenityKind]
               const selected = activeAmenity?.id === item.id
               return (
                 <g
                   key={item.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={selected}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      setSelectedAmenityId(item.id)
+                    }
+                  }}
                   style={{ cursor: 'pointer' }}
                   onClick={() => setSelectedAmenityId(item.id)}
                   aria-label={`${item.label} (${item.zone})`}
                 >
                   {selected && (
-                    <circle cx={item.x} cy={item.y} r="15" fill="none" stroke="#ffffff" strokeWidth="1.4" opacity="0.7" />
+                    <circle
+                      cx={item.x}
+                      cy={item.y}
+                      r="15"
+                      fill="none"
+                      stroke="#087367"
+                      strokeWidth="2.2"
+                      opacity="0.7"
+                    />
                   )}
-                  <circle cx={item.x} cy={item.y} r="10.5" fill={meta.color} stroke="#081020" strokeWidth="1.5" />
+                  <circle
+                    cx={item.x}
+                    cy={item.y}
+                    r="10.5"
+                    fill={meta.color}
+                    stroke="#ffffff"
+                    strokeWidth="1.5"
+                  />
                   <text
                     x={item.x}
                     y={item.y + 3}
@@ -568,6 +812,26 @@ export function Monument3DViewer({
             })}
           </svg>
 
+          {spotId === 'napier' && (
+            <small>
+              <a href="https://www.napiermuseum.org/explore" target="_blank" rel="noreferrer">
+                Museum architecture
+              </a>{' '}
+              · Two 45 × 20 ft corridors · Diagram not to scale
+            </small>
+          )}
+          {spotId === 'gallery' && (
+            <small>
+              <a
+                href="https://www.museumandzoo.kerala.gov.in/eng/index.php/institution/thiruvananthapuram/sree-chithra-art-gallery"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Gallery collections
+              </a>{' '}
+              · Room assignments are illustrative
+            </small>
+          )}
           {activeAmenity && (
             <div className="riq-indoor-detail">
               <div className="row apart">
@@ -579,6 +843,6 @@ export function Monument3DViewer({
           )}
         </div>
       )}
-    </div>
+    </dialog>
   )
 }

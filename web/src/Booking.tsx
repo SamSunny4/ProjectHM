@@ -65,22 +65,6 @@ export function BookingScreen(props: Props) {
               <MapPin size={16} />
               {spotMeta?.transit ?? 'Thiruvananthapuram, Kerala'}
             </div>
-            <div className="row sub hero-meta">
-              <span>{spotMeta?.era ?? 'Heritage Landmark'}</span>
-              <span>|</span>
-              <span>{spotMeta?.timings ?? 'Tue–Sun 10:00 AM – 4:45 PM'}</span>
-            </div>
-            {spotMeta?.officialFee && (
-              <div className="row sub hero-meta">
-                <span>{spotMeta.officialFee}</span>
-                {spotMeta.closedDay && (
-                  <>
-                    <span>·</span>
-                    <span>{spotMeta.closedDay}</span>
-                  </>
-                )}
-              </div>
-            )}
           </div>
         </div>
         <div className="row apart now">
@@ -91,6 +75,10 @@ export function BookingScreen(props: Props) {
           <span>~{props.place.waitMin} min wait</span>
         </div>
         {data && <Alternative {...props} schedule={data} />}
+        {spotMeta&&<details className="venue-info">
+          <summary>Hours &amp; counter fees</summary>
+          <p>{spotMeta.timings}</p><p>{spotMeta.closedDay}</p><p>{spotMeta.officialFee}</p>
+        </details>}
       </aside>
       <div className="checkout stack">
         <div className="row apart">
@@ -177,7 +165,7 @@ function Crowd({ slot }: { slot: Slot }) {
           width="12"
           height="22"
           viewBox="0 0 12 22"
-          fill={i < count ? 'currentColor' : '#52617a'}
+          fill={i < count ? 'currentColor' : '#d5dfdc'}
         >
           <circle cx="6" cy="3.5" r="2.5" />
           <path d="M3 7Q1 7 1 10V14H3V21H5.4L6 14L6.6 21H9V14H11V10Q11 7 9 7Z" />
@@ -283,7 +271,7 @@ function Chooser({
       <div className="row apart wrap">
         <h2 className="row">
           <Clock3 size={19} />
-          {pass ? 'Choose a pair' : 'Select Entry Time'}
+          {pass ? 'Choose a pair' : 'Select entry time'}
         </h2>
         {mlAgentSlot && mlTargetOption ? (
           <button
@@ -294,7 +282,7 @@ function Chooser({
           >
             <Sparkles size={13} />
             <span>
-              AI Recommended · Smart Booking Agent (ML) · {time(mlAgentSlot.startsAt)} ({mlAgentSlot.forecastOccupancyPercent}%)
+              Smart Booking Agent (ML) · {time(mlAgentSlot.startsAt)} ({mlAgentSlot.forecastOccupancyPercent}% forecast)
             </span>
           </button>
         ) : (
@@ -351,7 +339,7 @@ function Chooser({
             <div className="stack summary-meta">
               <h3 className="row">
                 <Users size={17} />
-                Booking Summary · One visitor
+                Booking summary · One visitor
               </h3>
               {selected.slots.map((slot) => (
                 <div className="row apart" key={slot.id}>

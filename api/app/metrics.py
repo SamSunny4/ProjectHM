@@ -67,8 +67,13 @@ class Metrics:
         with self._lock:
             self.last_event_at = time.monotonic()
 
-    def snapshot(self) -> dict:
+    def snapshot(self, at: float | None = None) -> dict:
+        now = time.monotonic() if at is None else at
         with self._lock:
+            cutoff = now - self.window_seconds
+            while self._rejections and self._rejections[0] < cutoff:
+                self._rejections.popleft()
+            self.alert_active = len(self._rejections) >= self.threshold
             recent = list(self._latencies)[-50:]
             avg = round(sum(recent) / len(recent), 2) if recent else 0.0
             return {
@@ -78,9 +83,7 @@ class Metrics:
                 "scansAccepted": self.scans_accepted,
                 "scansRejected": self.scans_rejected,
                 "recentScanLatencyMsAvg": avg,
-                "rejectionsLast60s": sum(1 for t in self._rejections if t >= time.monotonic() - self.window_seconds),
+                "rejectionsLast60s": len(self._rejections),
                 "rejectionAlert": self.alert_active,
-                "feedAgeSeconds": (
-                    round(time.monotonic() - self.last_event_at, 2) if self.last_event_at is not None else None
-                ),
+                "feedAgeSeconds": (round(now - self.last_event_at, 2) if self.last_event_at is not None else None),
             }

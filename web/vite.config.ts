@@ -13,6 +13,7 @@ const https =
     ? { cert: readFileSync(process.env.HTTPS_CERT), key: readFileSync(process.env.HTTPS_KEY) }
     : undefined
 export default defineConfig({
+  worker: { format: 'es' },
   plugins: [
     react(),
     {
@@ -31,6 +32,8 @@ export default defineConfig({
         const files = (readdirSync('dist', { recursive: true, encoding: 'utf8' }) as string[])
           .filter((p) => statSync(resolve('dist', p)).isFile() && !/\.map$|^(sw.js|assets.json)$/.test(p))
           .map((p) => '/' + p.replaceAll('\\', '/'))
+          // Operator-only inference assets do not belong in a visitor's walking pack.
+          .filter((p) => !/^\/(counter\/|assets\/(ort-wasm-|yolo.worker-))/.test(p))
         const inventory = Object.fromEntries(
           files.map((p) => [
             p,

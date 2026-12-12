@@ -1,5 +1,4 @@
 export type AmenityKind = 'toilet' | 'wastebin' | 'water' | 'entry' | 'exit' | 'firstaid' | 'ramp'
-
 export interface IndoorRoom {
   label: string
   x: number
@@ -7,7 +6,6 @@ export interface IndoorRoom {
   w: number
   h: number
 }
-
 export interface IndoorAmenity {
   id: string
   kind: AmenityKind
@@ -18,31 +16,27 @@ export interface IndoorAmenity {
   x: number
   y: number
 }
-
 export interface IndoorPlan {
   levelLabel: string
   rooms: IndoorRoom[]
   amenities: IndoorAmenity[]
 }
-
 export const AMENITY_META: Record<AmenityKind, { title: string; badge: string; color: string }> = {
   toilet: { title: 'Toilets', badge: 'WC', color: '#38bdf8' },
   wastebin: { title: 'Wastebin', badge: 'BIN', color: '#4ce6a6' },
   water: { title: 'Drinking Water', badge: 'H2O', color: '#69def5' },
-  entry: { title: 'QR Entry Gate', badge: 'IN', color: '#8268ff' },
+  entry: { title: 'QR Entry Gate', badge: 'IN', color: '#70d0bc' },
   exit: { title: 'QR Exit Gate', badge: 'OUT', color: '#ff7892' },
   firstaid: { title: 'First Aid / Desk', badge: '+', color: '#ffca65' },
   ramp: { title: 'Wheelchair Ramp', badge: 'ACC', color: '#b8adff' },
 }
-
 const PLANS: Record<string, IndoorPlan> = {
   napier: {
-    levelLabel: 'Ground Floor · Schematic Museum Plan',
+    levelLabel: 'Napier · North entrance · Schematic',
     rooms: [
-      { label: 'West Carving Wing', x: 18, y: 34, w: 78, h: 120 },
-      { label: 'Central Bronze Hall', x: 102, y: 24, w: 116, h: 130 },
-      { label: 'East Natural History Wing', x: 224, y: 34, w: 78, h: 120 },
-      { label: 'South Entry Portico', x: 118, y: 158, w: 84, h: 36 },
+      { label: 'West Hall', x: 15, y: 72, w: 60, h: 75 },
+      { label: 'Central Hall', x: 125, y: 57, w: 70, h: 105 },
+      { label: 'East Hall', x: 245, y: 72, w: 60, h: 75 },
     ],
     amenities: [
       {
@@ -50,10 +44,10 @@ const PLANS: Record<string, IndoorPlan> = {
         kind: 'entry',
         short: 'IN',
         label: 'Main QR Entry Gate',
-        zone: 'South Portico',
+        zone: 'North steps',
         note: 'Scan entry QR ticket here before entering Central Hall.',
         x: 160,
-        y: 176,
+        y: 31,
       },
       {
         id: 'nap-exit',
@@ -62,8 +56,8 @@ const PLANS: Record<string, IndoorPlan> = {
         label: 'East Courtyard Exit Gate',
         zone: 'East Wing Exit',
         note: 'Scan exit QR ticket when leaving the museum building.',
-        x: 286,
-        y: 142,
+        x: 280,
+        y: 163,
       },
       {
         id: 'nap-wc-1',
@@ -71,7 +65,7 @@ const PLANS: Record<string, IndoorPlan> = {
         short: 'WC',
         label: 'Accessible Restrooms (M / F)',
         zone: 'West Wing Rear',
-        note: 'Wheelchair-accessible restrooms beside West Carving Wing.',
+        note: 'Wheelchair-accessible restrooms beside West Hall.',
         x: 36,
         y: 52,
       },
@@ -90,10 +84,10 @@ const PLANS: Record<string, IndoorPlan> = {
         kind: 'wastebin',
         short: 'BIN',
         label: 'Wastebin & Recycling Station',
-        zone: 'South Portico Lobby',
+        zone: 'Entry path',
         note: 'Segregated dry & wet wastebins near cloakroom counter.',
-        x: 128,
-        y: 166,
+        x: 198,
+        y: 33,
       },
       {
         id: 'nap-bin-2',
@@ -101,9 +95,9 @@ const PLANS: Record<string, IndoorPlan> = {
         short: 'BIN',
         label: 'Hall Corridor Wastebin',
         zone: 'Central–East Junction',
-        note: 'Covered wastebin between Bronze Hall and Natural History.',
-        x: 212,
-        y: 92,
+        note: 'Covered wastebin between the central and east halls.',
+        x: 220,
+        y: 110,
       },
       {
         id: 'nap-bin-3',
@@ -111,19 +105,19 @@ const PLANS: Record<string, IndoorPlan> = {
         short: 'BIN',
         label: 'West Corridor Wastebin',
         zone: 'West–Central Junction',
-        note: 'Covered wastebin outside West Carving Wing.',
-        x: 98,
-        y: 92,
+        note: 'Covered wastebin outside West Hall.',
+        x: 100,
+        y: 110,
       },
       {
         id: 'nap-water',
         kind: 'water',
         short: 'H2O',
         label: 'Filtered Drinking Water',
-        zone: 'Central Hall North Arcade',
-        note: 'Free drinking water cooler near North exit.',
+        zone: 'South side',
+        note: 'Water point behind the central hall.',
         x: 160,
-        y: 38,
+        y: 178,
       },
       {
         id: 'nap-aid',
@@ -133,25 +127,25 @@ const PLANS: Record<string, IndoorPlan> = {
         zone: 'Central Reception',
         note: 'Security desk, audio-guide help, and first-aid kit.',
         x: 160,
-        y: 130,
+        y: 74,
       },
       {
         id: 'nap-ramp',
         kind: 'ramp',
         short: 'ACC',
         label: 'Step-Free Ramp Access',
-        zone: 'West Portico Ramp',
+        zone: 'North approach',
         note: 'Step-free ramp connecting garden path to Main Hall.',
-        x: 112,
-        y: 176,
+        x: 118,
+        y: 33,
       },
     ],
   },
   gallery: {
-    levelLabel: 'Gallery Floor · Sree Chithra Wings',
+    levelLabel: 'Sree Chithra · Illustrative collection zones',
     rooms: [
       { label: 'Raja Ravi Varma Wing', x: 24, y: 28, w: 132, h: 112 },
-      { label: 'Mural & Tanjore Hall', x: 164, y: 28, w: 132, h: 112 },
+      { label: 'Bengal School & Miniatures', x: 164, y: 28, w: 132, h: 112 },
       { label: 'Foyer & Cloakroom', x: 86, y: 148, w: 148, h: 44 },
     ],
     amenities: [
@@ -211,7 +205,7 @@ const PLANS: Record<string, IndoorPlan> = {
         short: 'H2O',
         label: 'Drinking Water Point',
         zone: 'North Veranda',
-        note: 'Drinking water kiosk outside Mural Hall.',
+        note: 'Drinking water kiosk beside the galleries.',
         x: 160,
         y: 42,
       },
@@ -228,7 +222,7 @@ const PLANS: Record<string, IndoorPlan> = {
     ],
   },
   palace: {
-    levelLabel: 'Palace & Nishagandhi Grounds',
+    levelLabel: 'Palace & Nishagandhi · Schematic grounds',
     rooms: [
       { label: 'Kanakakkunnu Palace Hall', x: 26, y: 26, w: 124, h: 92 },
       { label: 'Nishagandhi Amphitheatre', x: 162, y: 26, w: 132, h: 110 },
@@ -298,11 +292,10 @@ const PLANS: Record<string, IndoorPlan> = {
     ],
   },
 }
-
 export function getIndoorPlan(spotId: string, title: string): IndoorPlan {
   if (PLANS[spotId]) return PLANS[spotId]
   return {
-    levelLabel: `${title} · Visitor Facilities Map`,
+    levelLabel: `${title} · Sample facilities`,
     rooms: [
       { label: 'Main Visitor Hall', x: 24, y: 28, w: 172, h: 120 },
       { label: 'East Exhibition / Grounds', x: 204, y: 28, w: 92, h: 120 },

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Map, MapPin, Headphones, Ticket, WalletCards, LogOut, WifiOff } from 'lucide-react'
+import { Sparkles, Map, MapPin, Headphones, Ticket, WalletCards, LogOut, WifiOff } from 'lucide-react'
 import { api, ApiError, explain, refresh, sample, useNetwork, useFeed } from './data'
 import type {
   Booking,
@@ -72,6 +72,7 @@ const last = localStorage.getItem('roamiq.places')
 const lastCrowd = localStorage.getItem('roamiq.crowd')
 export function App() {
   const [path, setPath] = useState(location.pathname)
+  const [suggestions, setSuggestions] = useState(false)
   const [day, setDay] = useState(0)
   const [session, setSession] = useState<Session | null>(null)
   const [order, setOrder] = useState<{ booking: Booking; owner: string }>()
@@ -109,6 +110,7 @@ export function App() {
   }, [crowdFeed.data, crowdFeed.received])
   useEffect(() => {
     function navigate() {
+      setSuggestions(false)
       setPath(location.pathname)
       window.scrollTo(0, 0)
     }
@@ -173,6 +175,12 @@ export function App() {
           </button>
         )}
         {!staffMode && (
+          <span className="city-name">
+            <MapPin size={16} />
+            Trivandrum, Kerala
+          </span>
+        )}
+        {!staffMode && (
           <nav aria-label="Main">
             {routes.map(([url, label, Icon]) => (
               <button
@@ -186,12 +194,18 @@ export function App() {
             ))}
           </nav>
         )}
+        {path === '/' && (
+          <button className="for-you" onClick={() => setSuggestions(true)} aria-haspopup="dialog">
+            <Sparkles size={16} />
+            For you
+          </button>
+        )}
         <div className="clock">
           <b>
             {!online ? <WifiOff size={13} /> : <i className={live ? 'live' : ''} />}
-            {time(demoNow)} IST · {dateLabel(days[0]).split(', ').pop()}
+            {time(demoNow)} IST <time>· {dateLabel(days[0]).split(', ').pop()}</time>
           </b>
-          <span>Demo data · No real tickets</span>
+          <span title="No real tickets">Demo data</span>
         </div>
         {session?.role === 'operator' && (
           <button disabled={!online} className="btn square" aria-label="Sign out" onClick={logout}>
@@ -215,18 +229,12 @@ export function App() {
         </div>
       )}
       <main className={path === '/' ? 'map-stage' : ''}>
-        {path === '/' && live && (
-          <div className="map-heading">
-            <span>
-              <MapPin size={14} />
-              Trivandrum · Kerala
-            </span>
-            <h1>Museum Quarter</h1>
-          </div>
-        )}
         <Suspense fallback={<LoadingStage map={path === '/'} />}>
           {path === '/' ? (
             <Explore
+              suggestions={suggestions}
+              closeSuggestions={() => setSuggestions(false)}
+              demoNow={demoNow}
               places={places}
               crowdRecords={crowdRecords}
               onGeofencePing={session ? pingGeofence : undefined}
@@ -237,10 +245,7 @@ export function App() {
               onListen={listen}
             />
           ) : isOperator ? (
-            <Admin
-              {...{ session, setSession, places, days, online }}
-              crowdRecords={crowdRecords}
-            />
+            <Admin {...{ session, setSession, places, days, online }} crowdRecords={crowdRecords} />
           ) : isScanner ? (
             <Scanner
               key={scannerDirection ?? 'both'}

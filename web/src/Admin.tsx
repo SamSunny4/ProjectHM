@@ -31,6 +31,8 @@ import type {
 import { api, ApiError, explain, refresh, useFeed } from './data'
 import { dateLabel, istDay, time, price } from './domain'
 import { SkeletonCard, SkeletonMetrics } from './Skeleton'
+import { CrowdCounter } from './counter/CrowdCounter'
+import { Forecast } from './Forecast'
 import './admin.css'
 
 interface Props {
@@ -77,11 +79,7 @@ function SignIn({
   return (
     <section className="page sign-in">
       <form className="stack box" onSubmit={signIn}>
-        {scanner ? (
-          <ScanLine size={36} color="var(--cyan)" />
-        ) : (
-          <ShieldCheck size={36} color="var(--cyan)" />
-        )}
+        {scanner ? <ScanLine size={36} color="var(--cyan)" /> : <ShieldCheck size={36} color="var(--cyan)" />}
         <h1>{heading}</h1>
         <p className="sub">
           {session
@@ -173,6 +171,7 @@ function Console(props: Staff) {
           [
             ['Bookings', ClipboardList],
             ['Slots', CalendarClock],
+            ['Events', CalendarClock],
             ['Crowd Lab', Activity],
           ] as const
         ).map(([t, Icon]) => (
@@ -197,6 +196,8 @@ function Console(props: Staff) {
       )}
       {tab === 'Bookings' ? (
         <Orders days={days} places={opts} confirm={confirm} disabled={stale} />
+      ) : tab === 'Events' ? (
+        <Forecast session={session} />
       ) : tab === 'Crowd Lab' ? (
         <CrowdLab
           days={days}
@@ -333,7 +334,13 @@ function ScannerConsole({
             </h2>
           </div>
         </aside>
-        <Gate key={venue} venue={venue} session={session} disabled={stale} lockedDirection={lockedDirection} />
+        <Gate
+          key={venue}
+          venue={venue}
+          session={session}
+          disabled={stale}
+          lockedDirection={lockedDirection}
+        />
       </div>
     </section>
   )
@@ -898,11 +905,9 @@ function CrowdLab({
   const [diag, setDiag] = useState<CrowdDiagnostics>()
   const [yoloBusy, setYoloBusy] = useState(false)
   const [yoloRes, setYoloRes] = useState<YoloRunResponse>()
-  const [webcamOn, setWebcamOn] = useState(false)
   const [geoSim, setGeoSim] = useState(78)
   const [geoRes, setGeoRes] = useState<GeofencePingResult>()
   const [labErr, setLabErr] = useState('')
-  const webcamRef = useRef<HTMLVideoElement>(null)
   const forecast = useFeed<CrowdForecastResponse>('/crowd/forecast?date=' + date)
 
   useEffect(() => {
@@ -917,99 +922,11 @@ function CrowdLab({
     }
   }, [diagId, records])
 
-  useEffect(() => {
-    if (!webcamOn || disabled) return
-    let stopped = false
-    let stream: MediaStream | undefined
-    const stop = () => stream?.getTracks().forEach((t) => t.stop())
-    async function startCam() {
-      try {
-        if (!navigator.mediaDevices?.getUserMedia) {
-          throw new Error('no-camera')
-        }
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-        if (stopped || !webcamRef.current) {
-          stop()
-          return
-        }
-        webcamRef.current.srcObject = stream
-        await webcamRef.current.play()
-      } catch {
-        if (!stopped) {
-          setLabErr('Webcam unavailable. Use sample garden video or image upload.')
-          setWebcamOn(false)
-        }
-      }
-    }
-    void startCam()
-    return () => {
-      stopped = true
-      stop()
-    }
-  }, [webcamOn, disabled])
-
   async function runSampleYolo() {
     setYoloBusy(true)
     setLabErr('')
     try {
       const res = await api<YoloRunResponse>('/crowd/yolo/sample', 'POST', { placeId: 'zoo' }, session)
-      setYoloRes(res)
-      refresh()
-    } catch (e) {
-      setLabErr(explain(e))
-    } finally {
-      setYoloBusy(false)
-    }
-  }
-
-  async function captureWebcamFrame() {
-    const video = webcamRef.current
-    if (!video || !video.videoWidth || !video.videoHeight) {
-      setLabErr('Webcam stream is not ready yet.')
-      return
-    }
-    const canvas = document.createElement('canvas')
-    canvas.width = video.videoWidth
-    canvas.height = video.videoHeight
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.85)
-    setYoloBusy(true)
-    setLabErr('')
-    try {
-      const res = await api<YoloRunResponse>(
-        '/crowd/yolo/frame',
-        'POST',
-        { placeId: 'zoo', imageBase64: dataUrl },
-        session,
-      )
-      setYoloRes(res)
-      refresh()
-    } catch (e) {
-      setLabErr(explain(e))
-    } finally {
-      setYoloBusy(false)
-    }
-  }
-
-  async function uploadFrame(file: File | undefined) {
-    if (!file) return
-    setYoloBusy(true)
-    setLabErr('')
-    try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve(String(reader.result))
-        reader.onerror = () => reject(new Error('Read failed'))
-        reader.readAsDataURL(file)
-      })
-      const res = await api<YoloRunResponse>(
-        '/crowd/yolo/frame',
-        'POST',
-        { placeId: 'zoo', imageBase64: dataUrl },
-        session,
-      )
       setYoloRes(res)
       refresh()
     } catch (e) {
@@ -1043,6 +960,7 @@ function CrowdLab({
 
   return (
     <div className="stack">
+      <CrowdCounter />
       {labErr && (
         <p role="alert" className="error">
           {labErr}
@@ -1050,7 +968,7 @@ function CrowdLab({
       )}
       <article className="box stack">
         <div className="row apart wrap">
-          <h2>Unified Crowd Engine · Primary-Source Provenance</h2>
+          <h2>Venue readings</h2>
           <span className="sub">Counts are never summed across overlapping sensors</span>
         </div>
         <div className="crowd-grid">
@@ -1092,50 +1010,25 @@ function CrowdLab({
         <article className="box stack">
           <h3 className="row">
             <Video size={17} />
-            P1 · YOLO Garden Counting (`zoo`)
+            Garden sensor diagnostic
           </h3>
           <p className="sub">
-            Processes sample garden video or an uploaded camera frame without adding into museum QR totals.
+            This separate test processes a sample on the server and updates the public Zoo & Gardens estimate.
           </p>
-          <button type="button" className="btn primary" disabled={disabled || yoloBusy} onClick={runSampleYolo}>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={disabled || yoloBusy}
+            onClick={runSampleYolo}
+          >
             {yoloBusy ? 'Analyzing…' : 'Run YOLO on sample garden video'}
           </button>
-          <div className="row wrap">
-            <button
-              type="button"
-              className="btn"
-              disabled={disabled || yoloBusy}
-              onClick={() => setWebcamOn((v) => !v)}
-            >
-              <Camera size={16} />
-              {webcamOn ? 'Stop webcam' : 'Start webcam'}
-            </button>
-            {webcamOn && (
-              <button
-                type="button"
-                className="btn"
-                disabled={disabled || yoloBusy}
-                onClick={captureWebcamFrame}
-              >
-                Capture & count frame
-              </button>
-            )}
-          </div>
-          {webcamOn && <video ref={webcamRef} muted playsInline className="cv-preview" />}
-          <label className="sub">
-            Or analyze local image
-            <input
-              type="file"
-              accept="image/*"
-              disabled={disabled || yoloBusy}
-              onChange={(e) => uploadFrame(e.target.files?.[0])}
-            />
-          </label>
           {yoloRes && (
             <div className="stack">
               <div className="success">
-                {yoloRes.detector} · {yoloRes.rawDetections} people detected across {yoloRes.framesAnalyzed} frames →{' '}
-                {yoloRes.estimatedCount}/100 ({Math.round(yoloRes.confidence * 100)}% conf)
+                {yoloRes.detector} · {yoloRes.rawDetections} people detected across {yoloRes.framesAnalyzed}{' '}
+                frames → {yoloRes.estimatedCount}/{yoloRes.primary.capacity} (
+                {Math.round(yoloRes.confidence * 100)}% conf)
               </div>
               {yoloRes.annotatedImageBase64 && (
                 <img
@@ -1198,8 +1091,9 @@ function CrowdLab({
         {forecast.data ? (
           <>
             <p className="sub">
-              {forecast.data.model.algorithm} ({forecast.data.model.trees} trees · {forecast.data.model.trainingSamples}{' '}
-              synthetic rows · validation MAE {forecast.data.model.mae} visitors)
+              {forecast.data.model.algorithm} ({forecast.data.model.trees} trees ·{' '}
+              {forecast.data.model.trainingSamples} synthetic rows · validation MAE {forecast.data.model.mae}{' '}
+              visitors)
             </p>
             <div className="crowd-grid">
               {forecast.data.forecasts.slice(0, 8).map((f, idx) => (

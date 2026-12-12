@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+import csv
+import io
+from datetime import date
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
 
 from .. import auth, clock
+from ..errors import ApiError
 from ..models import CancelRequest, DayBlockRequest, ScanRequest, SlotPatch
-from ..services import admin, scans
+from ..services import admin, forecast, scans
 
 router = APIRouter(prefix="/admin", tags=["operator"])
 
@@ -85,3 +93,97 @@ def metrics(request: Request, operator: dict = Depends(auth.require_operator)) -
     with app.state.store.read() as conn:
         now = clock.demo_now(conn)
     return admin.metrics_snapshot(app.state.store, app.state.cache, app.state.bus, app.state.metrics, now)
+
+
+@router.get("/audit", summary="Audit trail across bookings, slots and venue day blocks")
+def list_audit(
+    request: Request,
+    operator: dict = Depends(auth.require_operator),
+    target: str | None = None,
+    action: str | None = None,
+    limit: int = Query(default=100, ge=1, le=500),
+) -> dict:
+    return admin.audit_entries(request.app.state.store, target=target, action=action, limit=limit)
+
+
+class VenueEvent(BaseModel):
+    name: str = Field(min_length=1, max_length=80, pattern=r"\S")
+    place_id: Literal["napier", "gallery", "zoo", "palace"]
+    day: date
+    start_min: int = Field(ge=0, lt=1440)
+    end_min: int = Field(gt=0, le=1440)
+    boost: int = Field(ge=1, le=40)
+
+
+@router.get("/events")
+def events(request: Request, operator: dict = Depends(auth.require_operator)):
+    with request.app.state.store.read() as conn:
+        return [dict(r) for r in conn.execute("SELECT * FROM venue_events ORDER BY day,start_min")]
+
+
+def change_event(request, body, event_id=None):
+    app = request.app
+    with app.state.store.write() as (conn, _):
+        if body:
+            if body.end_min <= body.start_min:
+                raise ApiError(422, "invalid_time", "End must be later on the same day (IST).")
+            values = (body.name.strip(), body.place_id, body.day.isoformat(), body.start_min, body.end_min, body.boost)
+            if event_id is None:
+                cur = conn.execute(
+                    "INSERT INTO venue_events(name,place_id,day,start_min,end_min,boost) VALUES (?,?,?,?,?,?)", values
+                )
+            else:
+                cur = conn.execute(
+                    "UPDATE venue_events SET name=?,place_id=?,day=?,start_min=?,end_min=?,boost=? WHERE id=?",
+                    (*values, event_id),
+                )
+        else:
+            cur = conn.execute("DELETE FROM venue_events WHERE id=?", (event_id,))
+        if not cur.rowcount:
+            raise ApiError(404, "unknown_event", "Event no longer exists")
+    app.state.cache.invalidate("forecast:")
+    app.state.cache.invalidate("slots:")
+    return {"ok": True}
+
+
+@router.post("/events")
+def add_event(body: VenueEvent, request: Request, operator: dict = Depends(auth.require_operator)):
+    return change_event(request, body)
+
+
+@router.put("/events/{event_id}")
+def update_event(event_id: int, body: VenueEvent, request: Request, operator: dict = Depends(auth.require_operator)):
+    return change_event(request, body, event_id)
+
+
+@router.delete("/events/{event_id}")
+def remove_event(event_id: int, request: Request, operator: dict = Depends(auth.require_operator)):
+    return change_event(request, None, event_id)
+
+
+@router.get("/history.csv")
+def download_history(request: Request, operator: dict = Depends(auth.require_operator)):
+    store = request.app.state.store
+    forecast.history(store)
+    out = io.StringIO()
+    writer = csv.writer(out)
+    with store.read() as conn:
+        info = forecast.model_metadata(conn)
+        rows = conn.execute("SELECT * FROM synthetic_history ORDER BY day,place_id,hour")
+        writer.writerow([col[0] for col in rows.description] + ["split"])
+        for row in rows:
+            writer.writerow(
+                [
+                    *row,
+                    "archive"
+                    if row[0] < info["since"]
+                    else "train"
+                    if row[0] < info["validationFrom"]
+                    else "validation",
+                ]
+            )
+    return Response(
+        out.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=synthetic-history.csv"},
+    )

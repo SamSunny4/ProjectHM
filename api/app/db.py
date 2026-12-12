@@ -129,6 +129,16 @@ CREATE TABLE IF NOT EXISTS attraction_sources (
     updated_at     TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS synthetic_history (
+ day TEXT, place_id TEXT, hour INTEGER, temperature_c REAL, rain_mm REAL,
+ holiday TEXT, event_pct INTEGER, trend_pct INTEGER, occupancy_pct INTEGER,
+ PRIMARY KEY(day,place_id,hour)
+);
+CREATE TABLE IF NOT EXISTS venue_events (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, place_id TEXT NOT NULL,
+ day TEXT NOT NULL, start_min INTEGER NOT NULL, end_min INTEGER NOT NULL, boost INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS event_day ON venue_events(day,place_id);
 CREATE TABLE IF NOT EXISTS crowd_observations (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     place_id          TEXT NOT NULL,

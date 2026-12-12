@@ -121,6 +121,42 @@ def booking_detail(store, ref: str) -> dict:
     return detail
 
 
+def audit_entries(
+    store,
+    target: str | None = None,
+    action: str | None = None,
+    limit: int = 100,
+) -> dict:
+    """Return recent operator audit log records across bookings, slots, and venue days."""
+    clauses, params = [], []
+    if target:
+        clauses.append("target LIKE ?")
+        params.append(f"%{target}%")
+    if action:
+        clauses.append("action=?")
+        params.append(action)
+    parts = ["SELECT id,actor,action,target,reason,before_json,after_json,at FROM audit_log"]
+    if clauses:
+        parts.append("WHERE " + " AND ".join(clauses))
+    parts.append("ORDER BY id DESC LIMIT ?")
+    with store.read() as conn:
+        rows = conn.execute(" ".join(parts), (*params, limit)).fetchall()
+    entries = [
+        {
+            "id": a["id"],
+            "actor": a["actor"],
+            "action": a["action"],
+            "target": a["target"],
+            "reason": a["reason"],
+            "before": json.loads(a["before_json"]) if a["before_json"] else None,
+            "after": json.loads(a["after_json"]) if a["after_json"] else None,
+            "at": a["at"],
+        }
+        for a in rows
+    ]
+    return {"demoData": True, "count": len(entries), "entries": entries}
+
+
 def _audit(conn, actor: str, action: str, target: str, reason: str, before, after) -> None:
     conn.execute(
         "INSERT INTO audit_log(actor,action,target,reason,before_json,after_json,at) VALUES(?,?,?,?,?,?,?)",
@@ -260,6 +296,9 @@ def cancel_booking(store, cache, ref: str, body, actor: str) -> dict:
 
 
 def metrics_snapshot(store, cache, bus, metrics, now) -> dict:
+    forecast.history(store)
+    with store.read() as conn:
+        metadata = forecast.model_metadata(conn)
     with store.read() as conn:
         places = conn.execute("SELECT * FROM places").fetchall()
         occupancy_rows = [
@@ -310,5 +349,5 @@ def metrics_snapshot(store, cache, bus, metrics, now) -> dict:
         "cdc": {"committed": committed, "unpublished": unpublished},
         "crowdCdc": {"committed": crowd_committed, "unpublished": crowd_unpublished},
         "crowdSources": crowd.summary_by_class(store, now),
-        "forecastModel": forecast.model_metadata(),
+        "forecastModel": metadata,
     }

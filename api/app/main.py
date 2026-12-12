@@ -36,35 +36,57 @@ def _seed_if_missing(settings: Settings, store: Store) -> None:
         seed.ensure_attraction_sources(store)
 
 
+async def flush_cdc_once(store: Store, bus: EventBus, client_factory=None) -> int:
+    """Connect/recover if needed and publish pending SQLite change-log rows to JetStream."""
+    if not bus.nats_url:
+        return 0
+    if not bus.is_connected:
+        connected = await bus.connect(client_factory=client_factory)
+        if not connected:
+            return 0
+    await bus.start_consumer()
+
+    sent = 0
+    with store.read() as conn:
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT id,scan_id,place_id,direction,committed_at FROM change_log "
+                "WHERE published=0 ORDER BY id LIMIT 50"
+            ).fetchall()
+        ]
+    for row in rows:
+        if await bus.publish_cdc_async(row):
+            with store.write() as (conn, _):
+                conn.execute("UPDATE change_log SET published=1 WHERE id=?", (row["id"],))
+            sent += 1
+        else:
+            return sent
+
+    with store.read() as conn:
+        crowd_rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT id,obs_id,place_id,source,committed_at FROM crowd_change_log "
+                "WHERE published=0 ORDER BY id LIMIT 50"
+            ).fetchall()
+        ]
+    for crow in crowd_rows:
+        if await bus.publish_crowd_cdc_async(crow):
+            with store.write() as (conn, _):
+                conn.execute("UPDATE crowd_change_log SET published=1 WHERE id=?", (crow["id"],))
+            sent += 1
+        else:
+            break
+    return sent
+
+
 async def _cdc_loop(app: FastAPI) -> None:
-    """Trigger-based CDC: publish committed change-log rows after broker downtime."""
+    """Trigger-based CDC: publish committed change-log rows and recover after broker downtime."""
     store, bus = app.state.store, app.state.bus
     while True:
         try:
-            with store.read() as conn:
-                rows = [
-                    dict(r)
-                    for r in conn.execute(
-                        "SELECT id,scan_id,place_id,direction,committed_at FROM change_log "
-                        "WHERE published=0 ORDER BY id LIMIT 50"
-                    ).fetchall()
-                ]
-            for row in rows:
-                if bus.publish_cdc(row):
-                    with store.write() as (conn, _):
-                        conn.execute("UPDATE change_log SET published=1 WHERE id=?", (row["id"],))
-            with store.read() as conn:
-                crowd_rows = [
-                    dict(r)
-                    for r in conn.execute(
-                        "SELECT id,obs_id,place_id,source,committed_at FROM crowd_change_log "
-                        "WHERE published=0 ORDER BY id LIMIT 50"
-                    ).fetchall()
-                ]
-            for crow in crowd_rows:
-                if bus.publish_crowd_cdc(crow):
-                    with store.write() as (conn, _):
-                        conn.execute("UPDATE crowd_change_log SET published=1 WHERE id=?", (crow["id"],))
+            await flush_cdc_once(store, bus)
         except Exception as exc:  # keep the demo alive; polling remains the fallback
             log.warning(json.dumps({"event": "cdc_loop_error", "reason": type(exc).__name__}))
         await asyncio.sleep(0.5)
@@ -84,11 +106,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        task = asyncio.create_task(_cdc_loop(app)) if bus.mode == "nats-jetstream" else None
+        if bus.nats_url:
+            await bus.connect()
+            if bus.is_connected:
+                await bus.start_consumer()
+        task = asyncio.create_task(_cdc_loop(app)) if bus.nats_url else None
         log.info(json.dumps({"event": "startup", "eventMode": bus.mode, "api": "/api/v1"}))
-        yield
-        if task is not None:
-            task.cancel()
+        try:
+            yield
+        finally:
+            if task is not None:
+                task.cancel()
+            await bus.close()
 
     app = FastAPI(
         title="RoamIQ API",

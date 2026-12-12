@@ -1,0 +1,270 @@
+.showcase {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #edf5f1;
+}
+.showcase header,
+.showcase nav,
+.showcase nav a,
+.demo-settings a {
+  display: flex;
+  align-items: center;
+}
+.showcase header {
+  justify-content: space-between;
+  gap: 14px;
+  background: white;
+  padding: 14px 3vw;
+  border-bottom: 1px solid var(--line);
+}
+.showcase a {
+  text-decoration: none;
+  color: inherit;
+}
+.showcase .brand span,
+.showcase .demo-settings a {
+  color: var(--accent);
+}
+.showcase nav {
+  gap: 5px;
+}
+.showcase nav a {
+  padding: 12px 16px;
+  gap: 8px;
+  border-radius: 11px;
+  font-weight: 750;
+}
+.showcase nav a:hover {
+  background: var(--soft);
+}
+.showcase nav a[aria-current] {
+  background: var(--accent);
+  color: white;
+}
+.showcase main {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: clamp(14px, 4vw, 60px);
+}
+.showcase main.showcase-map {
+  padding: 0;
+  place-items: stretch;
+}
+.showcase .riq-explore.showcase-map {
+  display: block;
+  height: 100%;
+  min-height: 400px;
+}
+.showcase .map-frame {
+  height: 100%;
+  min-height: 400px;
+}
+.showcase .map-bar select {
+  border: 0;
+  padding: 10px 16px;
+  background: white;
+  border-radius: 12px;
+  max-width: min(340px, 40vw);
+  box-shadow: var(--shadow);
+  font-weight: 700;
+}
+.showcase-panel,
+.demo-databases {
+  width: min(100%, 1130px);
+  display: grid;
+  gap: clamp(18px, 3vw, 50px);
+  align-items: center;
+  grid-template-columns: minmax(0, 2.45fr) minmax(220px, 1fr);
+}
+.showcase-panel,
+.demo-databases > div {
+  background: white;
+  border: 1px solid var(--line);
+  padding: clamp(18px, 3vw, 42px);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+.demo-film {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: #142e30;
+  color: white;
+  aspect-ratio: 16/9;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.demo-film canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.demo-settings,
+.demo-ticket,
+.demo-settings label {
+  display: grid;
+  gap: 18px;
+}
+.demo-settings label {
+  gap: 7px;
+  font-weight: 650;
+}
+.demo-settings input {
+  min-width: 0;
+  width: 100%;
+  accent-color: var(--accent);
+}
+.demo-settings input[type='number'] {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.demo-settings h1,
+.demo-databases h2 {
+  font-size: clamp(44px, 6vw, 82px);
+  line-height: 1.05;
+  letter-spacing: -0.05em;
+  margin: 0;
+}
+.demo-settings h1 span {
+  font-size: 0.5em;
+  color: var(--muted);
+}
+.demo-settings a {
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.demo-settings small,
+.demo-databases small {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 650;
+}
+.demo-settings strong {
+  font-size: 21px;
+}
+.demo-settings progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.demo-gate {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 890px;
+}
+.demo-ticket {
+  justify-items: center;
+  align-content: center;
+  background: var(--soft);
+  border-radius: 16px;
+  padding: 24px;
+  text-align: center;
+}
+.demo-ticket canvas {
+  width: min(100%, 240px) !important;
+  height: auto !important;
+}
+.demo-ticket img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.demo-pair {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.demo-pair button {
+  flex: auto;
+}
+.demo-databases {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+.demo-databases h2 {
+  font-size: 38px;
+  margin: 12px 0 28px;
+}
+.demo-databases table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.demo-databases :is(td, th) {
+  padding: 13px 5px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.demo-databases th {
+  font-size: 13px;
+  color: var(--muted);
+}
+.demo-databases td:last-child {
+  color: var(--accent);
+  font-weight: 750;
+}
+@media (max-width: 1060px) {
+  .showcase header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .showcase nav {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+  .demo-databases {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .showcase nav a {
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 1px;
+    font-size: clamp(10px, 2.9vw, 13px);
+  }
+  .showcase-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .demo-settings {
+    gap: 11px;
+  }
+  .demo-ticket {
+    padding: 12px;
+    gap: 8px;
+  }
+  .demo-ticket canvas {
+    max-width: 165px;
+  }
+  .demo-ticket img {
+    aspect-ratio: 2;
+  }
+  .showcase .map-bar {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .showcase .map-bar select {
+    width: 100%;
+    max-width: none;
+    font-size: 13px;
+  }
+  .demo-databases table {
+    font-size: 13px;
+  }
+  .demo-databases > div {
+    padding: 16px;
+  }
+  .demo-databases th {
+    font-size: 12px;
+  }
+  .showcase main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

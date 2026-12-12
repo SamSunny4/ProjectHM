@@ -1,0 +1,110 @@
+.forecast-board {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.forecast-cards,
+.event-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.forecast-cards article {
+  display: grid;
+  gap: 8px;
+  border-radius: 16px;
+  padding: 16px;
+  background: #edf6f1;
+  color: #163e35;
+  align-self: stretch;
+}
+.forecast-cards b {
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+}
+.forecast-cards meter {
+  width: 100%;
+  accent-color: #167463;
+}
+.event-form :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+.showcase-forecast {
+  overflow: auto;
+  padding: clamp(12px, 4vw, 64px);
+}
+.showcase-forecast .forecast-board {
+  margin: auto;
+  max-width: 1100px;
+}
+.history-panel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.history-panel select {
+  max-width: 190px;
+}
+.hourly-bars {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 3px;
+  margin: 10px 0 20px;
+}
+.hourly-bars button {
+  height: 110px;
+  position: relative;
+  background: #f4f7f5;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 5px;
+}
+.hourly-bars :is(i, span, small) {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  border-radius: 4px;
+}
+.hourly-bars i {
+  background: #53ae9c;
+  min-height: 2px;
+}
+.hourly-bars span {
+  border-bottom: 3px solid #223a51;
+}
+.hourly-bars small {
+  top: 104%;
+  color: #4d615d;
+  font-size: 11px;
+}
+.hourly-bars button[aria-pressed='true'] i,
+.hourly-bars button:hover i {
+  background: #006c5e;
+}
+.hourly-bars button[aria-pressed='true'] {
+  outline: 2px solid #006c5e;
+}
+.history-panel b {
+  color: #006c5e;
+}
+@media (max-width: 560px) {
+  .forecast-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .forecast-cards article {
+    font-size: 13px;
+    padding: 10px;
+  }
+  .history-panel {
+    padding: 10px;
+  }
+  .hourly-bars {
+    gap: 1px;
+  }
+}

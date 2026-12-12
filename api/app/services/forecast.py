@@ -4,100 +4,157 @@ from __future__ import annotations
 
 import math
 import threading
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from random import Random
 
 import numpy as np
 from sklearn.ensemble import RandomForestRegressor
 
 from .. import clock
 from ..config import IST
+from .conditions import holiday, weather
 
 PLACE_INDEX = {"napier": 0, "gallery": 1, "zoo": 2, "palace": 3}
-PLACE_CAPACITY = {"napier": 100, "gallery": 100, "zoo": 100, "palace": 100}
+PLACE_BASELINE = {"napier": 74, "gallery": 18, "zoo": 52, "palace": 81}
 SLOTS_MIN = (600, 690, 780, 870)  # 10:00, 11:30, 13:00, 14:30 IST
 
 _MODEL_LOCK = threading.Lock()
 _CACHED_MODEL: dict | None = None
 
 
-def _synthetic_occupancy(place_id: str, start_min: int, day_of_week: int, day_idx: int) -> int:
-    """Realistic Trivandrum attraction occupancy curve for synthetic training."""
-    is_weekend = 1 if day_of_week >= 5 else 0
-    if place_id == "napier":
-        base = {600: 71, 690: 84, 780: 54, 870: 66}[start_min] + (9 if is_weekend else 0)
-    elif place_id == "gallery":
-        base = {600: 19, 690: 34, 780: 46, 870: 25}[start_min] + (7 if is_weekend else 0)
-    elif place_id == "zoo":
-        base = {600: 50, 690: 68, 780: 58, 870: 72}[start_min] + (12 if is_weekend else 0)
-    else:  # palace open grounds peak later in the day
-        base = {600: 42, 690: 54, 780: 72, 870: 86}[start_min] + (10 if is_weekend else 0)
-    # Deterministic smooth wave simulating seasonal/day variation without randomness flakiness.
-    wave = round(4 * math.sin((day_idx + 1) * 0.7 + PLACE_INDEX[place_id]))
-    return max(5, min(98, base + wave))
+FEATURES = [
+    "placeIndex",
+    "istHour",
+    "dayOfWeek",
+    "slotStartMin",
+    "baselineTrend",
+    "recentOccupancy",
+    "isWeekend",
+    "temperatureC",
+    "rainMM",
+    "holiday",
+    "eventPct",
+    "historicalHourMean",
+]
+DAYS = 180
 
 
-def _features(place_id: str, start_min: int, day_of_week: int) -> list[float]:
+def history(store):
+    """Append missing completed IST days. Older data is retained for presentation."""
+    today = datetime.now(IST).date()
+    if getattr(store, "history_day", None) == today:
+        return
+    start = today - timedelta(days=DAYS)
+    with store.write() as (conn, _):
+        existing = {
+            r[0] for r in conn.execute("SELECT DISTINCT day FROM synthetic_history WHERE day>=?", (start.isoformat(),))
+        }
+        for i in range(DAYS):
+            dt = start + timedelta(days=i)
+            day = dt.isoformat()
+            if day in existing:
+                continue
+            rng = Random(day)
+            rows = []
+            for hour in range(24):
+                temp = round(28 + 4 * math.cos((hour - 14) * math.pi / 12) + rng.uniform(-2, 2), 1)
+                rain = round(rng.uniform(1, 10), 1) if rng.random() < 0.2 else 0
+                for pid, idx in PLACE_INDEX.items():
+                    peak = [11, 13, 14, 17][idx]
+                    profile = [77, 41, 68, 79][idx] * math.exp(-(((hour - peak) / 4.5) ** 2))
+                    event = rng.choice([15, 25, 40]) if 8 <= hour <= 20 and rng.random() < 0.09 else 0
+                    trend = rng.randint(-18, 18)
+                    lift = 10 * (dt.weekday() >= 5) + 14 * bool(holiday(day)) + event
+                    penalty = (rain * 2 + max(0, temp - 31) * 3) * (1 if idx >= 2 else 0.35)
+                    target = profile + lift - penalty + trend * 0.45 + rng.uniform(-5, 5)
+                    if hour < 7 or hour > 20:
+                        target = rng.randint(0, 4)
+                    rows.append(
+                        (day, pid, hour, temp, rain, holiday(day), event, trend, max(0, min(100, round(target))))
+                    )
+            conn.executemany("INSERT INTO synthetic_history VALUES (?,?,?,?,?,?,?,?,?)", rows)
+    store.history_day = today
+
+
+def _features(pid, minute, dow, trend, recent, temp, rain, festival, event, mean):
     return [
-        float(PLACE_INDEX[place_id]),
-        float(start_min),
-        float(day_of_week),
-        1.0 if day_of_week >= 5 else 0.0,
+        PLACE_INDEX[pid],
+        minute // 60,
+        dow,
+        minute,
+        trend,
+        recent,
+        int(dow >= 5),
+        temp,
+        rain,
+        int(bool(festival)),
+        event,
+        mean,
     ]
 
 
-def _ensure_model() -> dict:
+def _ensure_model(conn) -> dict:
     global _CACHED_MODEL
-    if _CACHED_MODEL is not None:
-        return _CACHED_MODEL
+    today = datetime.now(IST).date()
     with _MODEL_LOCK:
-        if _CACHED_MODEL is not None:
+        if _CACHED_MODEL and _CACHED_MODEL["until"] == today.isoformat():
             return _CACHED_MODEL
-        X_train, y_train = [], []
-        X_val, y_val = [], []
-        anchor = datetime(2026, 11, 14, tzinfo=IST)
-        for day_idx in range(28):
-            dow = (anchor + timedelta(days=day_idx)).weekday()
-            for place_id in PLACE_INDEX:
-                for start_min in SLOTS_MIN:
-                    feat = _features(place_id, start_min, dow)
-                    target = _synthetic_occupancy(place_id, start_min, dow, day_idx)
-                    if day_idx < 21:
-                        X_train.append(feat)
-                        y_train.append(target)
-                    else:
-                        X_val.append(feat)
-                        y_val.append(target)
-
-        X_tr = np.asarray(X_train, dtype=np.float64)
-        y_tr = np.asarray(y_train, dtype=np.float64)
-        X_va = np.asarray(X_val, dtype=np.float64)
-        y_va = np.asarray(y_val, dtype=np.float64)
-
-        model = RandomForestRegressor(n_estimators=40, max_depth=8, random_state=42)
-        model.fit(X_tr, y_tr)
-        preds = model.predict(X_va)
-        mae = float(np.mean(np.abs(preds - y_va)))
-        _CACHED_MODEL = {
-            "model": model,
-            "algorithm": "RandomForestRegressor",
-            "trees": 40,
-            "trainingSamples": len(X_train),
-            "validationSamples": len(X_val),
-            "mae": round(mae, 2),
+        start = (today - timedelta(days=DAYS)).isoformat()
+        split = (today - timedelta(days=30)).isoformat()
+        means = {
+            (p, h): round(avg, 2)
+            for p, h, avg in conn.execute(
+                "SELECT place_id,hour,avg(occupancy_pct) FROM synthetic_history "
+                "WHERE day>=? AND day<? GROUP BY place_id,hour",
+                (start, split),
+            )
         }
+        peaks = {pid: max(range(24), key=lambda h: means[pid, h]) for pid in PLACE_INDEX}
+        x, y = [], []
+        n = 0
+        for d, p, h, t, r, f, e, trend, target in conn.execute(
+            "SELECT * FROM synthetic_history WHERE day>=? AND day<? ORDER BY day,place_id,hour",
+            (start, today.isoformat()),
+        ):
+            x.append(
+                _features(
+                    p,
+                    h * 60,
+                    date.fromisoformat(d).weekday(),
+                    trend,
+                    PLACE_BASELINE[p] + trend,
+                    t,
+                    r,
+                    f,
+                    e,
+                    means[p, h],
+                )
+            )
+            y.append(target)
+            n += int(d < split)
+        model = RandomForestRegressor(n_estimators=40, max_depth=12, random_state=42)
+        model.fit(x[:n], y[:n])
+        mae = float(np.mean(np.abs(model.predict(x[n:]) - y[n:])))
+        _CACHED_MODEL = dict(
+            model=model,
+            means=means,
+            algorithm="RandomForestRegressor",
+            trees=40,
+            features=FEATURES,
+            trainingSamples=n,
+            validationSamples=len(y) - n,
+            mae=round(mae, 2),
+            trainedOn="synthetic_historical_data",
+            since=start,
+            validationFrom=split,
+            until=today.isoformat(),
+            peakHours=peaks,
+        )
         return _CACHED_MODEL
 
 
-def model_metadata() -> dict:
-    info = _ensure_model()
-    return {
-        "algorithm": info["algorithm"],
-        "trees": info["trees"],
-        "trainingSamples": info["trainingSamples"],
-        "validationSamples": info["validationSamples"],
-        "mae": info["mae"],
-        "trainedOn": "synthetic_historical_data",
-    }
+def model_metadata(conn):
+    return {k: v for k, v in _ensure_model(conn).items() if k not in ("model", "means")}
 
 
 def _band(occ_pct: int) -> str:
@@ -120,25 +177,104 @@ def _predicted_wait(occ_pct: int) -> int:
     return 26
 
 
+def _live_crowd_context(conn, now: datetime) -> dict[str, tuple[int, int]]:
+    """Return {place_id: (recent_occupancy_pct, baseline_pct)} from primary crowd records."""
+    from . import crowd
+
+    rows = conn.execute("SELECT place_id, baseline FROM attraction_sources").fetchall()
+    ctx: dict[str, tuple[int, int]] = {}
+    for row in rows:
+        pid = row["place_id"]
+        rec = crowd.resolve_primary_record(conn, pid, now)
+        recent = rec["occupancyPercent"] if rec is not None else int(row["baseline"])
+        ctx[pid] = (int(recent), int(row["baseline"]))
+    return ctx
+
+
+def _prediction_inputs(conn, info, place_id, day, start_min, recent_occupancy, baseline, events=None):
+    dt = date.fromisoformat(day)
+    dow = dt.weekday()
+    base_val = int(baseline if baseline is not None else PLACE_BASELINE.get(place_id, 50))
+    recent_val = int(recent_occupancy if recent_occupancy is not None else base_val)
+    trend = recent_val - base_val
+
+    hour = start_min // 60
+    temp, rain, provider = weather(day, hour)
+    festival = holiday(day)
+    boost = (
+        min(40, sum(b for start, end, b in events if start <= start_min < end))
+        if events is not None
+        else min(
+            40,
+            conn.execute(
+                "SELECT COALESCE(SUM(boost),0) FROM venue_events WHERE place_id=? AND day=? "
+                "AND start_min<=? AND end_min>?",
+                (place_id, day, start_min, start_min),
+            ).fetchone()[0],
+        )
+    )
+    mean = info["means"][place_id, hour]
+    features = _features(place_id, start_min, dow, trend, recent_val, temp, rain, festival, boost, mean)
+    return features, dict(
+        temperatureC=temp,
+        rainMM=rain,
+        weather=provider,
+        holiday=festival,
+        eventPct=boost,
+        historicalHourMean=mean,
+        peakHour=info["peakHours"][place_id],
+        recentPct=recent_val,
+    )
+
+
+def _hourly(conn, day, live_ctx, place_id):
+    info = _ensure_model(conn)
+    series = {}
+    for pid, (recent, base) in live_ctx.items():
+        if pid not in PLACE_INDEX or (place_id and pid != place_id):
+            continue
+        events = conn.execute(
+            "SELECT start_min,end_min,boost FROM venue_events WHERE day=? AND place_id=?", (day, pid)
+        ).fetchall()
+        features, inputs = zip(
+            *[_prediction_inputs(conn, info, pid, day, h * 60, recent, base, events) for h in range(24)], strict=True
+        )
+        estimates = info["model"].predict(features)
+        series[pid] = [
+            dict(
+                percent=round(value),
+                typical=round(row["historicalHourMean"]),
+                event=row["eventPct"],
+                temp=row["temperatureC"],
+                rain=row["rainMM"],
+                weather=row["weather"],
+            )
+            for value, row in zip(estimates, inputs, strict=True)
+        ]
+    return series
+
+
 def predict_slot(
+    conn,
     place_id: str,
     day: str,
     start_min: int,
     slot_id: str | None = None,
     starts_at: str | None = None,
+    recent_occupancy: int | None = None,
+    baseline: int | None = None,
 ) -> dict:
     """Predict future slot occupancy and wait time using the trained Random Forest."""
-    info = _ensure_model()
+    info = _ensure_model(conn)
     model: RandomForestRegressor = info["model"]
-    dt = datetime.strptime(day, "%Y-%m-%d").date()
-    dow = dt.weekday()
-    x = np.asarray([_features(place_id, start_min, dow)], dtype=np.float64)
+    features, inputs = _prediction_inputs(conn, info, place_id, day, start_min, recent_occupancy, baseline)
+    x = np.asarray([features], dtype=np.float64)
     tree_preds = np.asarray([tree.predict(x)[0] for tree in model.estimators_], dtype=np.float64)
     mean_pred = float(np.mean(tree_preds))
     std_pred = float(np.std(tree_preds))
 
-    capacity = PLACE_CAPACITY.get(place_id, 100)
-    count = max(0, min(capacity, round(mean_pred)))
+    capacity = conn.execute("SELECT capacity FROM attraction_sources WHERE place_id=?", (place_id,)).fetchone()[0]
+    count = max(0, min(capacity, round(mean_pred * capacity / 100)))
     occ_pct = min(100, max(0, round((count / capacity) * 100)))
     confidence = round(max(0.55, min(0.95, 0.96 - (std_pred / 30.0))), 2)
 
@@ -153,6 +289,7 @@ def predict_slot(
         "confidence": confidence,
         "estimated": True,
         "timestamp": clock.wall_iso(),
+        "inputs": inputs,
     }
     if slot_id is not None:
         record["slotId"] = slot_id
@@ -163,6 +300,9 @@ def predict_slot(
 
 def forecast_for_day(conn, day: str, place_id: str | None = None) -> dict:
     """Return Random Forest predictions for all future/configured slots on a date."""
+    now = datetime.now(IST)
+    live_ctx = _live_crowd_context(conn, now)
+
     if place_id:
         rows = conn.execute(
             "SELECT id, place_id, starts_at, ends_at, start_min, blocked, capacity FROM slots "
@@ -176,32 +316,76 @@ def forecast_for_day(conn, day: str, place_id: str | None = None) -> dict:
             (day,),
         ).fetchall()
 
+    current = [
+        predict_slot(
+            conn,
+            pid,
+            now.date().isoformat(),
+            now.hour * 60 + now.minute,
+            starts_at=clock.utc_iso(now),
+            recent_occupancy=recent,
+            baseline=base,
+        )
+        for pid, (recent, base) in live_ctx.items()
+        if pid in PLACE_INDEX and (not place_id or place_id == pid)
+    ]
     forecasts = []
     for r in rows:
-        pred = predict_slot(r["place_id"], day, int(r["start_min"]), slot_id=r["id"], starts_at=r["starts_at"])
+        recent, base = live_ctx.get(r["place_id"], (PLACE_BASELINE.get(r["place_id"], 50), 50))
+        pred = predict_slot(
+            conn,
+            r["place_id"],
+            day,
+            int(r["start_min"]),
+            slot_id=r["id"],
+            starts_at=r["starts_at"],
+            recent_occupancy=recent,
+            baseline=base,
+        )
         pred["endsAt"] = r["ends_at"]
         forecasts.append(pred)
 
+    for pid in ("napier", "gallery"):
+        if (not place_id or place_id == pid) and not any(row["place_id"] == pid for row in rows):
+            for minute in SLOTS_MIN:
+                local = datetime.fromisoformat(day).replace(tzinfo=IST) + timedelta(minutes=minute)
+                recent, base = live_ctx[pid]
+                forecasts.append(
+                    predict_slot(
+                        conn, pid, day, minute, starts_at=clock.utc_iso(local), recent_occupancy=recent, baseline=base
+                    )
+                )
     # Also include non-bookable open spaces / gardens if filtering for all places.
     if place_id is None or place_id in ("zoo", "palace"):
         extras = [place_id] if place_id in ("zoo", "palace") else ["zoo", "palace"]
         for extra_id in extras:
+            recent, base = live_ctx.get(extra_id, (PLACE_BASELINE.get(extra_id, 50), 50))
             for start_min in SLOTS_MIN:
                 start_local = datetime.combine(
                     datetime.strptime(day, "%Y-%m-%d").date(),
                     datetime.min.time().replace(hour=start_min // 60, minute=start_min % 60),
                     tzinfo=IST,
                 )
-                pred = predict_slot(extra_id, day, start_min, starts_at=clock.utc_iso(start_local))
+                pred = predict_slot(
+                    conn,
+                    extra_id,
+                    day,
+                    start_min,
+                    starts_at=clock.utc_iso(start_local),
+                    recent_occupancy=recent,
+                    baseline=base,
+                )
                 pred["endsAt"] = clock.utc_iso(start_local + timedelta(minutes=30))
                 forecasts.append(pred)
 
     return {
         "asOf": clock.wall_iso(),
-        "demoNow": clock.utc_iso(clock.demo_now(conn)),
+        "demoNow": clock.utc_iso(now),
         "date": day,
-        "model": model_metadata(),
+        "model": model_metadata(conn),
         "forecasts": forecasts,
+        "current": current,
+        "hourly": _hourly(conn, day, live_ctx, place_id),
     }
 
 
@@ -230,5 +414,41 @@ def agent_recommendation(slot_rows: list[dict]) -> dict | None:
         "reason": (
             f"Random Forest predicts {best.get('forecastOccupancyPercent', 0)}% occupancy "
             f"(~{best.get('forecastWaitMin', best['waitMin'])}m wait)"
+        ),
+    }
+
+
+def agent_pass_recommendation(slot_rows: list[dict], pass_pairs: list[dict]) -> dict | None:
+    """Smart Booking Agent for ₹130 passes: compare combined ML-predicted occupancy and wait."""
+    by_id = {r["id"]: r for r in slot_rows if r["status"] == "open" and r["remaining"] > 0}
+    candidates = []
+    for pair in pass_pairs:
+        if not pair.get("eligible", True):
+            continue
+        legs = [by_id.get(sid) for sid in pair["slotIds"]]
+        if len(legs) != 2 or any(leg is None for leg in legs):
+            continue
+        leg_a, leg_b = legs[0], legs[1]
+        if leg_a is None or leg_b is None:
+            continue
+        occ_sum = leg_a.get("forecastOccupancyPercent", 0) + leg_b.get("forecastOccupancyPercent", 0)
+        wait_sum = leg_a.get("forecastWaitMin", leg_a["waitMin"]) + leg_b.get("forecastWaitMin", leg_b["waitMin"])
+        conf_avg = round((leg_a.get("forecastConfidence", 0.8) + leg_b.get("forecastConfidence", 0.8)) / 2, 2)
+        candidates.append((occ_sum, wait_sum, leg_a["startsAt"], pair, conf_avg))
+    if not candidates:
+        return None
+    occ_sum, wait_sum, _starts, best_pair, conf_avg = min(candidates, key=lambda c: (c[0], c[1], c[2]))
+    return {
+        "id": best_pair["id"],
+        "slotIds": best_pair["slotIds"],
+        "totalPaise": best_pair["pricePaise"],
+        "predictedOccupancyAvg": round(occ_sum / 2),
+        "predictedWaitMin": wait_sum,
+        "confidence": conf_avg,
+        "source": "prediction",
+        "estimated": True,
+        "reason": (
+            f"Random Forest predicts {round(occ_sum / 2)}% avg occupancy across both pass stops "
+            f"(~{wait_sum}m combined wait)"
         ),
     }

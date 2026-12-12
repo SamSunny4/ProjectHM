@@ -169,6 +169,7 @@ def run_scan(store, signer, cache, metrics, actor: str, body) -> dict:
 
     cache.invalidate("places")
     cache.invalidate("crowd")
+    cache.invalidate("forecast:")
     cache.invalidate("slots:")
     log.info(
         json.dumps(

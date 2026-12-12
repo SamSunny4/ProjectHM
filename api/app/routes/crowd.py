@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, Request
 
 from .. import auth, clock
+from ..config import IST
 from ..errors import ApiError
 from ..models import (
     CrowdIngestRequest,
@@ -24,16 +25,13 @@ def _now(store):
         return clock.demo_now(conn)
 
 
-def _day(store, requested: str | None) -> str:
+def _day(requested: str | None) -> str:
     if requested:
         try:
-            date.fromisoformat(requested)
+            return date.fromisoformat(requested).isoformat()
         except ValueError:
             raise ApiError(422, "invalid_date", "date must be YYYY-MM-DD") from None
-        return requested
-    with store.read() as conn:
-        row = conn.execute("SELECT value FROM meta WHERE key='day1'").fetchone()
-    return row["value"] if row else ""
+    return datetime.now(IST).date().isoformat()
 
 
 @router.get("", summary="Normalized primary crowd record per attraction (anti-double-counting)")
@@ -45,9 +43,8 @@ def get_crowd(request: Request) -> dict:
 @router.get("/forecast", summary="Random Forest crowd forecasts for future booking slots")
 def get_forecast(request: Request, date: str | None = None, placeId: str | None = None) -> dict:
     app = request.app
-    day = _day(app.state.store, date)
-    if not day:
-        raise ApiError(503, "not_seeded", "run the reset command first")
+    forecast.history(app.state.store)
+    day = _day(date)
     if placeId and placeId not in forecast.PLACE_INDEX:
         raise ApiError(422, "unknown_place", f"unknown placeId {placeId}")
     cache_key = f"forecast:{day}:{placeId or 'all'}"

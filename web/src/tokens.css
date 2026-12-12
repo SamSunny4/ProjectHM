@@ -1,20 +1,22 @@
 @import '@fontsource-variable/manrope';
 @import '@fontsource-variable/noto-sans-malayalam';
 :root {
-  color-scheme: dark;
-  --bg: #090f1e;
-  --panel: #121d31;
-  --line: #2b3952;
-  --text: #f5f8ff;
-  --muted: #afbdd4;
-  --cyan: #69def5;
-  --violet: #8268ff;
-  --low: #4ce6a6;
-  --moderate: #ffca65;
-  --high: #ff7892;
-  --accent: #b8adff;
-  --soft: #19253c;
-  --radius: 18px;
+  color-scheme: light;
+  --bg: #f5f7f6;
+  --panel: #fff;
+  --line: #dce4e2;
+  --text: #142e30;
+  --muted: #566b6c;
+  --accent: #087367;
+  --cyan: var(--accent);
+  --violet: var(--accent);
+  --low: #097652;
+  --moderate: #995300;
+  --high: #bc3b40;
+  --soft: #f3f7f6;
+  --tint: #e5f5f0;
+  --radius: 16px;
+  --shadow: 0 3px 12px #18353213, 0 1px 3px #18353210;
   font:
     500 15px/1.5 'Manrope Variable',
     'Noto Sans Malayalam Variable',

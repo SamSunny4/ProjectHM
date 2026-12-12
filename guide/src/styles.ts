@@ -12,21 +12,22 @@ export const GUIDE_STYLES = `
 }
 
 .riq-guide-hero {
+  color:white;
   position: relative;
   min-height: 250px;
   border-radius: 0 0 26px 26px;
   overflow: hidden;
-  border-bottom: 1px solid rgba(105, 222, 245, 0.22);
+  border-bottom: 1px solid var(--line);
   background: #0a1226;
 }
 
 @media (min-width: 760px) {
   .riq-guide {
-    padding: 18px 20px 44px;
+    padding: 0 20px 44px;
   }
   .riq-guide-hero {
     border-radius: 26px;
-    border: 1px solid rgba(105, 222, 245, 0.22);
+    border: 1px solid var(--line);
     min-height: 290px;
   }
 }
@@ -51,8 +52,8 @@ export const GUIDE_STYLES = `
   background: linear-gradient(
     180deg,
     rgba(7, 12, 26, 0.72) 0%,
-    rgba(7, 12, 26, 0.28) 40%,
-    rgba(8, 13, 28, 0.96) 100%
+    rgba(7, 20, 24, 0.22) 30%,
+    rgba(6, 23, 24, 0.95) 100%
   );
 }
 
@@ -75,13 +76,13 @@ export const GUIDE_STYLES = `
   backdrop-filter: blur(10px);
   font-size: 12px;
   font-weight: 700;
-  color: var(--text, #f5f8ff);
+  color: white;
 }
 
 .riq-guide-pill--ai {
-  border-color: rgba(130, 104, 255, 0.65);
-  background: rgba(34, 24, 72, 0.86);
-  color: #d7ccff;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
 }
 
 .riq-guide-hero-text h1 {
@@ -97,7 +98,7 @@ export const GUIDE_STYLES = `
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: var(--cyan, #69def5);
+  color: #c0f5e7;
   font-weight: 600;
   margin-bottom: 6px;
 }
@@ -125,9 +126,9 @@ export const GUIDE_STYLES = `
 /* Audio Player Card */
 .riq-player-card {
   border-radius: 20px;
-  background: linear-gradient(150deg, rgba(20, 31, 56, 0.96), rgba(12, 19, 36, 0.98));
-  border: 1px solid rgba(105, 222, 245, 0.26);
-  box-shadow: 0 14px 36px rgba(2, 6, 23, 0.6);
+  background: white;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
@@ -146,13 +147,13 @@ export const GUIDE_STYLES = `
   height: 52px;
   flex-shrink: 0;
   border-radius: 50%;
-  border: 2px solid rgba(184, 173, 255, 0.55);
-  background: linear-gradient(135deg, #8268ff, #5b3ef0);
+  border: 2px solid var(--accent);
+  background: var(--accent);
   color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 10px 26px rgba(130, 104, 255, 0.45);
+  box-shadow: 0 3px 9px #14574522;
   cursor: pointer;
 }
 
@@ -186,7 +187,7 @@ export const GUIDE_STYLES = `
 }
 
 .riq-track-credit--ai {
-  color: #cbbdff;
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -194,13 +195,13 @@ export const GUIDE_STYLES = `
   display: inline-flex;
   padding: 3px;
   border-radius: 12px;
-  background: rgba(9, 15, 30, 0.9);
+  background: var(--soft);
   border: 1px solid var(--line, #2b3952);
   gap: 4px;
 }
 
 .riq-lang-btn {
-  min-height: 38px;
+  min-height: 44px;
   padding: 6px 12px;
   border-radius: 9px;
   border: none;
@@ -212,7 +213,7 @@ export const GUIDE_STYLES = `
 }
 
 .riq-lang-btn[aria-pressed='true'] {
-  background: linear-gradient(135deg, #7459f7, #543cdb);
+  background: var(--accent);
   color: #ffffff;
 }
 
@@ -224,8 +225,8 @@ export const GUIDE_STYLES = `
 
 .riq-range {
   flex: 1;
-  accent-color: #8268ff;
-  height: 6px;
+  accent-color: var(--accent);
+  min-width:0; height: 20px;
   cursor: pointer;
 }
 
@@ -245,19 +246,19 @@ export const GUIDE_STYLES = `
   gap: 10px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: rgba(74, 42, 22, 0.72);
+  background: #fff6e4;
   border: 1px solid rgba(255, 202, 101, 0.5);
-  color: #ffe4a3;
+  color: var(--moderate);
   font-size: 13px;
 }
 
 .riq-retry-btn {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 14px;
   border-radius: 10px;
   border: 1px solid #ffca65;
   background: rgba(255, 202, 101, 0.16);
-  color: #fff3d1;
+  color: var(--moderate);
   font-weight: 700;
   cursor: pointer;
 }
@@ -293,7 +294,7 @@ export const GUIDE_STYLES = `
   margin: 0;
   font-size: 16px;
   line-height: 1.7;
-  color: #eef4ff;
+  color: var(--text);
 }
 
 .riq-transcript-text[lang='ml'] {
@@ -350,6 +351,7 @@ export const GUIDE_STYLES = `
 }
 
 .riq-story-year {
+  color:var(--accent);
   font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
@@ -426,7 +428,7 @@ export const GUIDE_STYLES = `
 .riq-about-card p {
   margin: 0;
   font-size: 14px;
-  color: #d6e2f7;
+  color: var(--text);
   line-height: 1.65;
 }
 
@@ -443,8 +445,8 @@ export const GUIDE_STYLES = `
 
 .riq-fact-card {
   border-radius: 18px;
-  background: linear-gradient(135deg, rgba(46, 33, 98, 0.72), rgba(18, 29, 53, 0.94));
-  border: 1px solid rgba(130, 104, 255, 0.45);
+  background: var(--tint);
+  border: 1px solid var(--line);
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -454,20 +456,20 @@ export const GUIDE_STYLES = `
 .riq-fact-label {
   font-size: 13px;
   font-weight: 800;
-  color: #cbbdff;
+  color: var(--accent);
 }
 
 .riq-fact-card p {
   margin: 0;
   font-size: 14px;
-  color: #edf2ff;
+  color: var(--text);
   line-height: 1.65;
 }
 
 /* Walking Route Footer & Next Stop */
 .riq-route-bar {
   border-radius: 20px;
-  background: rgba(14, 22, 42, 0.96);
+  background: white;
   border: 1px solid var(--line, #2b3952);
   padding: 14px 16px;
   display: flex;
@@ -485,11 +487,11 @@ export const GUIDE_STYLES = `
 }
 
 .riq-step-dot {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid var(--line, #2b3952);
-  background: rgba(25, 37, 60, 0.6);
+  background: var(--soft);
   color: var(--muted, #afbdd4);
   font-size: 12.5px;
   font-weight: 700;
@@ -497,8 +499,8 @@ export const GUIDE_STYLES = `
 }
 
 .riq-step-dot--active {
-  border-color: var(--violet, #8268ff);
-  background: rgba(130, 104, 255, 0.25);
+  border-color: var(--violet, var(--accent));
+  background: var(--accent);
   color: #ffffff;
 }
 
@@ -506,8 +508,8 @@ export const GUIDE_STYLES = `
   min-height: 46px;
   padding: 8px 16px;
   border-radius: 14px;
-  border: 1px solid rgba(130, 104, 255, 0.65);
-  background: linear-gradient(135deg, #7459f7, #543cdb);
+  border: 1px solid var(--accent);
+  background: var(--accent);
   color: #ffffff;
   font-weight: 750;
   font-size: 14px;
@@ -525,7 +527,7 @@ export const GUIDE_STYLES = `
   display: block;
   font-size: 11px;
   font-weight: 600;
-  color: #ddd6fe;
+  color: white;
   text-align: left;
 }
 `

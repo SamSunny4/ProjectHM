@@ -110,7 +110,7 @@ def pass_pairs(conn, day: str, eligible_only: bool = False) -> list[dict]:
         first = f"napier-{day}-{am}"
         second = f"gallery-{day}-{pm}"
         rows = conn.execute(
-            "SELECT id,place_id,capacity,blocked,day,ends_at FROM slots WHERE id IN (?,?)",
+            "SELECT id,place_id,capacity,blocked,day,starts_at,ends_at,wait_min FROM slots WHERE id IN (?,?)",
             (first, second),
         ).fetchall()
         if len(rows) != 2:
@@ -124,12 +124,16 @@ def pass_pairs(conn, day: str, eligible_only: bool = False) -> list[dict]:
         )
         if eligible_only and not eligible:
             continue
+        by_id = {r["id"]: r for r in rows}
+        wait_sum = int(by_id[first]["wait_min"]) + int(by_id[second]["wait_min"])
         pairs.append(
             {
                 "id": f"pass-{day}-{label}",
                 "day": day,
                 "label": label,
                 "slotIds": [first, second],
+                "startsAt": by_id[first]["starts_at"],
+                "waitMin": wait_sum,
                 "pricePaise": 13000,
                 "totalPaise": 13000,
                 "eligible": eligible,
@@ -148,15 +152,22 @@ def find_pair(conn, slot_ids: list[str]) -> dict | None:
     return None
 
 
-def _slot_row(conn, slot, now: datetime) -> dict:
+def _slot_row(conn, slot, now: datetime, live_ctx: dict[str, tuple[int, int]] | None = None) -> dict:
     alloc = allocated(conn, slot["id"])
-    place = conn.execute("SELECT price_paise,capacity FROM places WHERE id=?", (slot["place_id"],)).fetchone()
+    place = conn.execute("SELECT price_paise,capacity,baseline FROM places WHERE id=?", (slot["place_id"],)).fetchone()
+    if live_ctx and slot["place_id"] in live_ctx:
+        recent, base = live_ctx[slot["place_id"]]
+    else:
+        recent, base = int(place["baseline"]), int(place["baseline"])
     pred = forecast.predict_slot(
+        conn,
         slot["place_id"],
         slot["day"],
         int(slot["start_min"]),
         slot_id=slot["id"],
         starts_at=slot["starts_at"],
+        recent_occupancy=recent,
+        baseline=base,
     )
     return {
         "id": slot["id"],
@@ -191,7 +202,23 @@ def suggest_single(rows: list[dict]) -> dict | None:
     return {"slotId": best["id"], "placeId": best["placeId"], "waitMin": best["waitMin"]}
 
 
+def suggest_pass(pairs: list[dict]) -> dict | None:
+    # Eligible pass pairs; lowest combined wait then earliest start.
+    candidates = [p for p in pairs if p.get("eligible", True)]
+    if not candidates:
+        return None
+    best = min(candidates, key=lambda p: (p["waitMin"], p["startsAt"]))
+    return {
+        "id": best["id"],
+        "slotIds": best["slotIds"],
+        "waitMin": best["waitMin"],
+        "totalPaise": best["pricePaise"],
+    }
+
+
 def slots_snapshot(store, cache, day: str, now: datetime) -> dict:
+    forecast.history(store)
+
     def produce() -> dict:
         with store.read() as conn:
             rows = conn.execute(
@@ -199,14 +226,18 @@ def slots_snapshot(store, cache, day: str, now: datetime) -> dict:
                 "CASE place_id WHEN 'napier' THEN 0 WHEN 'gallery' THEN 1 ELSE 2 END, start_min",
                 (day,),
             ).fetchall()
-            items = [_slot_row(conn, r, now) for r in rows]
+            live_ctx = forecast._live_crowd_context(conn, now)
+            items = [_slot_row(conn, r, now, live_ctx) for r in rows]
+            eligible_pairs = pass_pairs(conn, day, eligible_only=True)
             return {
                 "date": day,
                 "demoNow": clock.utc_iso(now),
                 "slots": items,
-                "passPairs": pass_pairs(conn, day, eligible_only=True),
+                "passPairs": eligible_pairs,
                 "suggestion": suggest_single(items),
+                "passSuggestion": suggest_pass(eligible_pairs),
                 "agentRecommendation": forecast.agent_recommendation(items),
+                "agentPassRecommendation": forecast.agent_pass_recommendation(items, eligible_pairs),
             }
 
     return cache.get(f"slots:{day}", produce)

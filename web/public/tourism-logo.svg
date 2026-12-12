@@ -3,15 +3,15 @@
   <desc id="desc">Three domed towers above a flowing cyan wave, with a blue to violet gradient.</desc>
   <defs>
     <linearGradient id="monument" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
-      <stop offset="0" stop-color="#63D9F5"/>
-      <stop offset=".42" stop-color="#70AEF1"/>
-      <stop offset=".72" stop-color="#8979ED"/>
-      <stop offset="1" stop-color="#8754E7"/>
+      <stop offset="0" stop-color="#149882"/>
+      <stop offset=".42" stop-color="#077C6F"/>
+      <stop offset=".72" stop-color="#08675E"/>
+      <stop offset="1" stop-color="#074f49"/>
     </linearGradient>
     <linearGradient id="wave" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#369FD9"/>
-      <stop offset=".55" stop-color="#69D6F5"/>
-      <stop offset="1" stop-color="#6CB6F1"/>
+      <stop offset="0" stop-color="#0c655f"/>
+      <stop offset=".55" stop-color="#109983"/>
+      <stop offset="1" stop-color="#15917f"/>
     </linearGradient>
     <mask id="cutouts" maskUnits="userSpaceOnUse" x="0" y="0" width="680" height="620">
       <rect width="680" height="620" fill="white"/>

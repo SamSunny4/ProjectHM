@@ -1,16 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { miniature, stride } from './miniature'
 import type { Place } from '../contracts'
-import {
-  NAPIER_PARTS_GEOJSON,
-  buildCrowdGeoJSON,
-  crowdCountForLevel,
-  getQuieterAlternative,
-} from './data'
-import {
-  CITY_MONUMENTS_3D_GEOJSON,
-  TRIVANDRUM_SPOTS,
-  buildAllSpotsGeoJSON,
-} from './trivandrumSpots'
+import { crowdCountForLevel, getQuieterAlternative } from './data'
+import { CITY_MONUMENTS_3D_GEOJSON, TRIVANDRUM_SPOTS, buildAllSpotsGeoJSON } from './trivandrumSpots'
 
 const samplePlaces: Place[] = [
   {
@@ -54,17 +46,14 @@ describe('Explore map data and rules', () => {
     expect(crowdCountForLevel('Moderate')).toBe(7)
     expect(crowdCountForLevel('High')).toBe(12)
 
-    const geo = buildCrowdGeoJSON(samplePlaces)
-    expect(geo.features).toHaveLength(3 + 7 + 12)
-
-    // Simulate 74 -> 75 push moving Napier from Moderate (7) to High (12)
-    const updated = samplePlaces.map((p) =>
-      p.id === 'napier' ? { ...p, occupancy: 75, level: 'High' as const } : p,
-    )
-    const updatedGeo = buildCrowdGeoJSON(updated)
-    const napierPins = updatedGeo.features.filter((f) => f.properties?.placeId === 'napier')
-    expect(napierPins).toHaveLength(12)
-    expect(napierPins[0].properties?.icon).toBe('person-High')
+    for (const place of samplePlaces) {
+      const vertices = miniature(place.id, place.level, true)
+      const phases = new Set<number>()
+      for (let i = 0; i < vertices.length; i += stride) {
+        if (vertices[i + 6] > 0) phases.add(vertices[i + 6])
+      }
+      expect(phases.size).toBe(crowdCountForLevel(place.level))
+    }
   })
 
   it('suggests only bookable lower-occupancy alternatives', () => {
@@ -82,17 +71,19 @@ describe('Explore map data and rules', () => {
     expect(noSpace).toBeNull()
   })
 
-  it('includes layered Napier Museum 3D extrusions with terracotta roofs over cream walls', () => {
-    const napierParts = NAPIER_PARTS_GEOJSON.features.filter((f) =>
-      String(f.properties?.id).startsWith('napier-'),
-    )
-    expect(napierParts.length).toBeGreaterThanOrEqual(8)
-    const heights = napierParts.map((f) => Number(f.properties?.height ?? 0))
-    expect(Math.max(...heights)).toBeGreaterThan(25)
+  it('builds finite triangle meshes for all walk sites, including the tall museum lantern', () => {
+    for (const place of samplePlaces) {
+      const vertices = miniature(place.id, place.level)
+      expect(vertices.length % (3 * stride)).toBe(0)
+      expect(vertices.every(Number.isFinite)).toBe(true)
+      let peak = 0
+      for (let i = 2; i < vertices.length; i += stride) peak = Math.max(peak, vertices[i])
+      expect(peak).toBeGreaterThan(place.id === 'napier' ? 25 : 12)
+    }
   })
 
-  it('includes 24 verified Thiruvananthapuram spots and city-wide 3D landmarks', () => {
-    expect(TRIVANDRUM_SPOTS).toHaveLength(24)
+  it('includes 32 verified Thiruvananthapuram spots and city-wide 3D landmarks', () => {
+    expect(TRIVANDRUM_SPOTS).toHaveLength(32)
     const ids = new Set(TRIVANDRUM_SPOTS.map((s) => s.id))
     expect(ids.has('napier')).toBe(true)
     expect(ids.has('padmanabhaswamy')).toBe(true)
@@ -100,7 +91,7 @@ describe('Explore map data and rules', () => {
     expect(ids.has('planetarium')).toBe(true)
 
     const spotsGeo = buildAllSpotsGeoJSON()
-    expect(spotsGeo.features).toHaveLength(24)
+    expect(spotsGeo.features).toHaveLength(32)
     expect(CITY_MONUMENTS_3D_GEOJSON.features.length).toBeGreaterThan(20)
   })
 })

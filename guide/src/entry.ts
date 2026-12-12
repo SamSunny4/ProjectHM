@@ -288,15 +288,15 @@ export const mount: MountFn = (element, options) => {
       activeSourceMode === 'demo'
         ? 'AI narration · ElevenLabs'
         : isMl
-          ? '✨ മലയാളം ഗൈഡ്'
-          : '✨ AI Guide'
+          ? 'മലയാളം ഗൈഡ്'
+          : 'AI Guide'
 
     const creditText =
       activeSourceMode === 'demo'
         ? 'AI narration · ElevenLabs · elevenlabs.io'
         : isMl
           ? 'മലയാളം വിവരണം · ഓഫ്‌ലൈൻ പിന്തുണ'
-          : 'Offline Narration · Local Guide'
+          : 'Offline narration · Local guide'
 
     const heroPhotoUrl = `/map/${stop.id}-hero.jpg`
 
@@ -311,7 +311,7 @@ export const mount: MountFn = (element, options) => {
           />
           <div class="riq-guide-hero-scrim">
             <div class="riq-guide-topbar">
-              <span class="riq-guide-pill">🎧 Audio Stop · ${stopIdx + 1} of ${stops.length}</span>
+              <span class="riq-guide-pill">Audio stop · ${stopIdx + 1} of ${stops.length}</span>
               <span class="riq-guide-pill riq-guide-pill--ai" data-guide-badge>
                 ${escapeHtml(badgeText)}
               </span>
@@ -319,7 +319,7 @@ export const mount: MountFn = (element, options) => {
             <div class="riq-guide-hero-text">
               <h1>${escapeHtml(stop.name)}</h1>
               <div class="riq-guide-location" lang="${isMl ? 'ml' : 'en'}">
-                📍 ${escapeHtml(isMl ? story.locationMl : story.locationEn)}
+                ${escapeHtml(isMl ? story.locationMl : story.locationEn)}
               </div>
               <p class="riq-guide-summary" lang="${isMl ? 'ml' : 'en'}">
                 ${escapeHtml(isMl ? story.summaryMl : story.summaryEn)}
@@ -345,7 +345,7 @@ export const mount: MountFn = (element, options) => {
               </button>
               <div class="riq-track-meta">
                 <h2 class="riq-track-title" lang="${isMl ? 'ml' : 'en'}">
-                  <svg class="riq-wave-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8b70ff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                  <svg class="riq-wave-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
                     <line x1="4" y1="10" x2="4" y2="14"/><line x1="9" y1="6" x2="9" y2="18"/><line x1="14" y1="8" x2="14" y2="16"/><line x1="19" y1="11" x2="19" y2="13"/>
                   </svg>
                   ${escapeHtml(isMl ? story.trackTitleMl : story.trackTitleEn)}
@@ -423,7 +423,7 @@ export const mount: MountFn = (element, options) => {
                   <article class="riq-story-card">
                     <div class="riq-story-art">${c.svgIcon}</div>
                     <div class="riq-story-copy">
-                      <div class="riq-story-year" style="color:${escapeHtml(c.accent)}">${escapeHtml(c.year)}</div>
+                      <div class="riq-story-year">${escapeHtml(c.year)}</div>
                       <h3 class="riq-story-title" lang="${isMl ? 'ml' : 'en'}">${escapeHtml(isMl ? c.titleMl : c.titleEn)}</h3>
                       <p class="riq-story-caption" lang="${isMl ? 'ml' : 'en'}">${escapeHtml(isMl ? c.captionMl : c.captionEn)}</p>
                     </div>
@@ -452,7 +452,7 @@ export const mount: MountFn = (element, options) => {
             </article>
 
             <aside class="riq-fact-card">
-              <div class="riq-fact-label">💡 ${isMl ? 'നിങ്ങൾക്കറിയാമോ? · Did you know?' : 'Did you know?'}</div>
+              <div class="riq-fact-label">${isMl ? 'നിങ്ങൾക്കറിയാമോ? · Did you know?' : 'Did you know?'}</div>
               <p lang="${isMl ? 'ml' : 'en'}">${escapeHtml(isMl ? story.factMl : story.factEn)}</p>
             </aside>
           </section>

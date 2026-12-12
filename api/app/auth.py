@@ -62,6 +62,8 @@ def require(request: Request, role: str | None = None) -> dict:
         raise ApiError(401, "unauthorized", "a valid session is required")
     if role == "operator" and session["role"] != "operator":
         raise ApiError(403, "forbidden", "operator role required")
+    if role == "visitor" and session["role"] != "visitor":
+        raise ApiError(403, "forbidden", "visitor role required")
     _check_csrf(request, session)
     return session
 

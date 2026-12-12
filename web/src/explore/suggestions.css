@@ -1,0 +1,124 @@
+.suggestions {
+  width: min(94vw, 540px);
+  max-height: 90dvh;
+  border: 0;
+  color: var(--text);
+  background: white;
+  border-radius: 20px;
+  padding: clamp(16px, 4vw, 26px);
+  overscroll-behavior: contain;
+}
+.suggestions::backdrop {
+  background: #102e2e80;
+  backdrop-filter: blur(4px);
+}
+.suggestions h2 {
+  margin: 0;
+  letter-spacing: -0.04em;
+  font-size: 25px;
+}
+.suggestions :is(header, p, button, .suggestion-status, .suggest-facts, .suggest-vote) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.suggestions header,
+.suggestion-status,
+.suggest-spot {
+  justify-content: space-between;
+}
+.suggestions header {
+  position: sticky;
+  top: clamp(-26px, -4vw, -16px);
+  background: white;
+  padding-block: 10px;
+  z-index: 1;
+}
+.suggestions p,
+.suggestions footer,
+.suggest-vote {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 5px 0;
+}
+.suggestions button {
+  min-height: 40px;
+  justify-content: center;
+  min-width: 40px;
+  border-radius: 9px;
+}
+.suggestions button:hover,
+.suggestions button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--tint);
+}
+.suggestion-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 0;
+}
+.suggestion-filters label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.suggestion-filters select {
+  width: 100%;
+  min-width: 0;
+  border-radius: 9px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  padding: 8px;
+  min-height: 44px;
+  color: var(--text);
+  font-size: 14px;
+}
+.suggestion-status button {
+  font-size: 12px;
+  color: var(--accent);
+}
+.suggestions .learn-note {
+  margin: 0 0 14px;
+}
+.suggestions article {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.suggestions .suggest-spot {
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  font-size: 16px;
+}
+.suggest-spot svg,
+.suggest-facts b {
+  color: var(--accent);
+}
+.suggest-facts {
+  font-size: 13px;
+  flex-wrap: wrap;
+  font-weight: 700;
+  margin: 5px 0 9px;
+}
+.suggest-facts b {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--tint);
+}
+.suggest-facts span + span {
+  border-left: 1px solid var(--line);
+  padding-left: 9px;
+}
+.suggest-vote span {
+  margin-right: auto;
+}
+.suggest-vote button {
+  border: 1px solid var(--line);
+}
+.suggestions footer {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}

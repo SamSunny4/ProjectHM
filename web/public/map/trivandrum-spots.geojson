@@ -530,6 +530,198 @@
           8.38289
         ]
       }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "akkulam",
+        "name": "Akkulam Tourist Village",
+        "category": "Coast & Lakes",
+        "area": "Akkulam",
+        "era": "Lakeside park",
+        "summary": "Walk through the park beside Akkulam Lake, west of the city centre.",
+        "syntheticOccupancy": 44,
+        "syntheticLevel": "Moderate",
+        "syntheticWaitMin": 6,
+        "model3d": "pavilion",
+        "sourceTitle": "Akkulam Tourist Village",
+        "sourceUrl": "https://mapcarta.com/W401389954"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.90634,
+          8.52207
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "samudra",
+        "name": "Samudra Beach",
+        "category": "Coast & Lakes",
+        "area": "Kovalam",
+        "era": "Arabian Sea",
+        "summary": "Explore the rocky shoreline at the northern end of Kovalam.",
+        "syntheticOccupancy": 31,
+        "syntheticLevel": "Low",
+        "syntheticWaitMin": 0,
+        "model3d": "pavilion",
+        "sourceTitle": "Samudra Beach",
+        "sourceUrl": "https://mapcarta.com/N312999730"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.97321,
+          8.39623
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "magic-planet",
+        "name": "Magic Planet",
+        "category": "Heritage",
+        "area": "Kazhakkoottam",
+        "era": "Performing arts",
+        "summary": "A theme park devoted to stage magic and the history of illusion.",
+        "syntheticOccupancy": 68,
+        "syntheticLevel": "Moderate",
+        "syntheticWaitMin": 12,
+        "model3d": "pavilion",
+        "sourceTitle": "Magic Planet",
+        "sourceUrl": "https://mapcarta.com/N7833586035"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.8795,
+          8.58443
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "chithra-enclave",
+        "name": "Sri Chithra Enclave",
+        "category": "Museums & Science",
+        "area": "Museum Grounds",
+        "era": "Travancore history",
+        "summary": "Discover the life of Sree Chithira Thirunal through photographs and personal objects.",
+        "syntheticOccupancy": 21,
+        "syntheticLevel": "Low",
+        "syntheticWaitMin": 4,
+        "model3d": "gallery",
+        "sourceTitle": "Sri Chithra Enclave",
+        "sourceUrl": "https://mapcarta.com/W382855487"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.95644,
+          8.50941
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "vizhinjam-rock",
+        "name": "Vizhinjam Rock Temple",
+        "category": "Heritage",
+        "area": "Vizhinjam",
+        "era": "Rock-cut shrine",
+        "summary": "A small rock-cut sanctuary with relief carvings near Vizhinjam harbour.",
+        "syntheticOccupancy": 29,
+        "syntheticLevel": "Low",
+        "syntheticWaitMin": 3,
+        "model3d": "pavilion",
+        "sourceTitle": "Vizhinjam Rock Temple",
+        "sourceUrl": "https://mapcarta.com/N3984414354"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.99118,
+          8.38235
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "vettucaud",
+        "name": "Madre de Deus Church",
+        "category": "Sacred",
+        "area": "Vettucaud",
+        "era": "Coastal church",
+        "summary": "The Mother of God Church stands in the coastal parish of Vettucaud.",
+        "syntheticOccupancy": 48,
+        "syntheticLevel": "Moderate",
+        "syntheticWaitMin": 5,
+        "model3d": "cathedral",
+        "sourceTitle": "Madre de Deus Church",
+        "sourceUrl": "https://mapcarta.com/W806129342"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.90018,
+          8.49422
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "pazhavangadi",
+        "name": "Pazhavangadi Ganapathy Temple",
+        "category": "Sacred",
+        "area": "East Fort",
+        "era": "Ganesha shrine",
+        "summary": "A temple dedicated to Ganesha near the entrance to East Fort.",
+        "syntheticOccupancy": 78,
+        "syntheticLevel": "High",
+        "syntheticWaitMin": 14,
+        "model3d": "gopuram",
+        "sourceTitle": "Pazhavangadi Ganapathy Temple",
+        "sourceUrl": "https://mapcarta.com/W315271963"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.94729,
+          8.48454
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "azhimala",
+        "name": "Azhimala Cave Temple and Meditation Centre",
+        "category": "Sacred",
+        "area": "Azhimala",
+        "era": "Coastal shrine",
+        "summary": "A cave shrine and meditation centre by the rocky coast south of Kovalam.",
+        "syntheticOccupancy": 57,
+        "syntheticLevel": "Moderate",
+        "syntheticWaitMin": 8,
+        "model3d": "pavilion",
+        "sourceTitle": "Azhimala Cave Temple and Meditation Centre",
+        "sourceUrl": "https://mapcarta.com/W1544294049"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.01152,
+          8.35672
+        ]
+      }
     }
   ]
 }

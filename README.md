@@ -1,8 +1,24 @@
 # RoamIQ · Trivandrum
 
-A local city-pass demo for the Napier Museum area. Explore three stops, compare synthetic crowd levels, book timed entry, present signed QR tickets and save an English and Malayalam audio walk. The operator can pause sales, adjust capacity, cancel unused orders and validate entry and exit. No money changes hands. All ticket and occupancy data is synthetic.
+A local city-pass demo for the Napier Museum area. Explore 32 attractions, follow a three-stop museum walk, compare demo crowd levels, book timed entry, present signed QR tickets and save an English and Malayalam audio walk. The operator can pause sales, adjust capacity, cancel unused orders and validate entry and exit. No money changes hands. The public demo starts with synthetic ticket and occupancy data.
 
-[Demo and five-slide outline](docs/walkthrough.md) · [Release evidence](docs/verification.md) · [Shared fixtures](contracts/demo.json) · [API](api/README.md) · [Task board](TASKS.md)
+[On-device recommendations](docs/recommendations.md) · [Crowd counter](docs/crowd-counter.md) · [Forecast, event management and training history](docs/forecast.md) · [Demo and five-slide outline](docs/walkthrough.md) · [Release evidence](docs/verification.md) · [Shared fixtures](contracts/demo.json) · [API](api/README.md) · [Task board](TASKS.md)
+
+## Present RoamIQ
+
+Open the [presentation page](http://127.0.0.1:4173/demo). Use the top bar to switch between the map, YOLO, Forecast, scanning, admin and databases. YOLO starts the local clip. Scan the sample ticket twice to show duplicate detection. Pause entry or change capacity in Admin and return to Scan. Reset restores the local simulation. The database view reads public SQLite venue and TinyDB guide snapshots on demand. The full scanner and operator links use staff sign-in.
+
+## Zoo and indoor maps
+
+Open **Zoo map** in the [presentation](http://127.0.0.1:4173/demo) or **Zoo & Gardens** on Museum Walk. Choose a starting exhibit and select Tiger, then try a quieter alternative. **Keep this route** locks a suggestion while counts update. Mark arrival to exclude the stop from future recommendations. **Original map** hides overlays so you can read the supplied visitor board.
+
+The guide traces the supplied map in image coordinates. The blue start is manually selected. Path lengths are relative, with no GPS tracking. The browser simulates counts at 16 exhibits every five seconds. It ranks unvisited stops by occupancy percentage plus one point per 100 path pixels. These sample capacities and routes require on-site verification. They are independent of zoo-wide observations and training data. See the [zoo collection](https://www.museumandzoo.kerala.gov.in/eng/index.php/thiruvananthapuram-zoo).
+
+The Napier schematic follows the [published hall dimensions and north entrance](https://www.napiermuseum.org/explore). The [Sree Chithra collection](https://www.museumandzoo.kerala.gov.in/eng/index.php/institution/thiruvananthapuram/sree-chithra-art-gallery) informs the gallery labels. Room assignments and facility positions are illustrative.
+
+## Explore the miniatures
+
+On [Museum Walk](http://127.0.0.1:4173/), tap a building to select it. Open **Map layers → Orbit 3D view** for a close-up, or use **3D** on the stop card to rotate the building by dragging. Choose **Pause visitors** in map layers or **Pause motion** in the viewer for a still view. Reduced motion starts both views paused. Select **Park** for the camera and Wi-Fi split. The scattered figures represent outdoor estimates. The building viewer illustrates crowd bands. See [model sources and limitations](web/scripts/README.md#museum-walk-miniatures).
 
 ## Start on Windows
 
@@ -17,7 +33,7 @@ npm.cmd --prefix web ci
 .\.venv\Scripts\python.exe demo.py --build
 ```
 
-Open [the visitor app](http://127.0.0.1:4173/), [the operator console](http://127.0.0.1:4173/operator), and the standalone QR gate scanners (`/scanner`, `/scanner/entry`, `/scanner/exit`) in separate browser profiles. Visitor navigation contains no links or tabs to operator or scanner tools. The local demo login is `admin` with `admin`. Set `ROAMIQ_OPERATOR_USER` / `ROAMIQ_OPERATOR_PASSWORD` before startup to override it. Open [FastAPI docs](http://127.0.0.1:8173/docs) for the REST interface. In **Operator → Crowd Lab**, run sample garden video / webcam CV people counting (`zoo`), inspect Random Forest slot forecasts, and test open-space GPS geofencing (`palace`) alongside primary-source anti-double-counting diagnostics.
+Open [the visitor app](http://127.0.0.1:4173/), [the operator console](http://127.0.0.1:4173/operator), and the standalone QR gate scanners (`/scanner`, `/scanner/entry`, `/scanner/exit`) in separate browser profiles. Visitor navigation contains no links or tabs to operator or scanner tools. The local demo login is `admin` with `admin`. Set `ROAMIQ_OPERATOR_USER` / `ROAMIQ_OPERATOR_PASSWORD` before startup to override it. Open [FastAPI docs](http://127.0.0.1:8173/docs) for the REST interface. In **Operator → Crowd Lab**, select **Play YOLO demo** to count people in the bundled waterfront video without granting camera access. Change the zone capacity to see the density update. The [counter guide](docs/crowd-counter.md) covers optional live input, Wi-Fi calibration and limitations. The separate garden diagnostic uses the server and updates the Zoo & Gardens reading.
 
 To test across devices on your local network with live GPS, camera QR scanning (`jsQR` + `BarcodeDetector`), and Service Worker caching:
 
@@ -25,7 +41,7 @@ To test across devices on your local network with live GPS, camera QR scanning (
 .\.venv\Scripts\python.exe demo.py --lan --https --state-dir .local\lan-demo
 ```
 
-The launcher prints active Wi-Fi/LAN HTTP (`:4173`) and HTTPS (`:4443`) URLs (with a self-signed certificate in `.local/lan-certs/`, plus Windows Mobile Hotspot `192.168.137.1` allowed in CORS origins). Switch your Wi-Fi network profile to **Private** (or use USB `adb reverse tcp:4173 tcp:4173`) if a phone cannot reach LAN ports. On the landing map, use **Inside** (or the **Inside Building** tab inside **3D**) to view schematic indoor amenities (toilets, wastebins, drinking water, QR entry/exit gates, first aid, and ramps), tap **Locate** for live device GPS, and browse official Thiruvananthapuram museum timings and counter fees.
+The launcher prints active Wi-Fi/LAN HTTP (`:4173`) and HTTPS (`:4443`) URLs (with a self-signed certificate in `.local/lan-certs/`, plus Windows Mobile Hotspot `192.168.137.1` allowed in CORS origins). Switch your Wi-Fi network profile to **Private** (or use USB `adb reverse tcp:4173 tcp:4173`) if a phone cannot reach LAN ports. On the landing map, use **Inside** (or the **Inside Building** tab inside **3D**) to view schematic indoor amenities (toilets, wastebins, drinking water, QR entry/exit gates, first aid, and ramps), tap **Locate** for live device GPS, and browse the locally stored museum hours and counter fees.
 
 The launcher uses port 8173 and stores state under `.local/demo/` to isolate rehearsals from development. Stop both services with Ctrl+C. Restart with `.\.venv\Scripts\python.exe demo.py`. Add `--build` after source, asset or guide changes. For an intentional clean rehearsal, stop the servers, run `.\.venv\Scripts\python.exe demo.py --reset` and reload both profiles. Reset replaces demo reservations, ticket history and sessions in the configured databases, imports the guide, and sets the clock to 10:05 IST on the current local date in Kolkata. The morning pass is valid immediately at Napier. The gallery leg starts at 11:30.
 
@@ -40,12 +56,20 @@ Pop-Location
 
 For a rehearsal with installed Chrome, run `npm.cmd --prefix web run walkthrough` in another terminal. It opens temporary visitor and operator windows with separate cookies. After downloading the walk, press Enter in that terminal to take just the visitor offline. Press Enter again to reconnect. Closing both windows discards those temporary sessions.
 
+## Explore the map and find your next stop
+
+**Museum Walk** shows three numbered photo pins. Select a pin or stop tab to see the crowd level, estimated wait, audio guide and available booking actions. On a phone, use the chevron above the stop tabs to expand the details. Switch to **All Trivandrum** to search 32 places, filter by category or open a cluster. **Map layers** contains satellite and orbit controls. **2D** opens the simple map, which also works without WebGL.
+
+Select a starting place and open **For you**. Set an adult fare limit, distance, time to entry and interest. Rate suggestions with the thumbs buttons, then select a name to see it on the map. **Reset preferences** clears filters and ratings for this browser.
+
+Ranking and feedback run on the device using the existing map data. They add no API requests. The app still refreshes crowd data when online. Counter fares differ from simulated booking prices, and a price limit excludes places with unknown fares. See [how the model works](docs/recommendations.md) for an example, storage details and offline checks.
+
 ## Local development and offline playback
 
 - Run `python -m app.run` from `api/` with the environment activated. Build the guide with `npm run build` from `guide/`, or use its watch command `npm run dev`. From `web/`, run `npm run dev` for Vite on port 5173. The host proxies `/api/v1` and mounts the guide module at `/guide/entry.js`.
 - Test offline mode using the production preview on port 4173. Choose **Audio walk → Download walk** and wait for **Available offline**. Disconnect, reload and play or seek either language at any stop. A working download survives a failed update. Refresh the walk after rebuilding. Confirm availability online before using any ticket. Wallet responses and operator requests never enter the service worker cache.
 - On a phone, pass `--lan --https` to `demo.py` (or use `ngrok http 4173 --host-header=localhost:4173` with `ROAMIQ_ALLOWED_ORIGINS` set to the public `https://` origin for full Android WebAPK Home Screen installation; plain LAN HTTP or self-signed `:4443` supports **Add to home screen → Create shortcut**). Camera QR scanning (`BarcodeDetector` / `jsQR`) and live GPS require HTTPS or `localhost` (`adb reverse`); manual QR entry is always available. By default (without `--lan`), `demo.py` binds only to `127.0.0.1`.
-- The source copies of the PNG mockups and logo are references. The app uses local vector art, locally bundled fonts and a schematic route with approximate points. This route is an illustration, unsuitable for navigation.
+- The source copies of the PNG mockups and logo are references. The app includes local street, park and building data, photos and bundled fonts. The dashed walking loop and indoor layouts are illustrations, unsuitable for navigation. See [map data and credits](web/scripts/README.md).
 
 ## Test and scan
 

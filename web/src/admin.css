@@ -1,6 +1,6 @@
 .sign-in {
   max-width: 490px;
-  padding-top: 10vh;
+  padding-top: clamp(20px, 10vh, 100px);
 }
 .sign-in .box {
   padding: clamp(18px, 4vw, 36px);
@@ -89,7 +89,7 @@
 .console dialog {
   width: min(94vw, 450px);
   padding: 26px;
-  border: 1px solid #4d5980;
+  border: 1px solid var(--line);
   background: var(--panel);
   border-radius: 20px;
 }
@@ -98,8 +98,8 @@
   backdrop-filter: blur(4px);
 }
 .console .danger {
-  color: #ffa4b3;
-  border-color: #ab4956;
+  color: var(--high);
+  border-color: #dd9c9c;
 }
 .crowd-grid {
   display: grid;
@@ -125,15 +125,15 @@
 }
 .tag.measured {
   color: var(--low);
-  border-color: rgba(76, 230, 166, 0.45);
+  border-color: #b0dcc9;
 }
 .tag.estimated {
   color: var(--cyan);
-  border-color: rgba(105, 222, 245, 0.45);
+  border-color: #b7d4cf;
 }
 .tag.simulated {
   color: var(--moderate);
-  border-color: rgba(255, 202, 101, 0.45);
+  border-color: #edd19c;
 }
 .cv-preview {
   width: 100%;
@@ -169,4 +169,38 @@
   .slot-line .btn {
     flex: 0;
   }
+}
+.sign-in .box {
+  box-shadow: var(--shadow);
+  gap: 20px;
+}
+.sign-in h1 {
+  font-size: 28px;
+}
+.page label {
+  font-weight: 650;
+}
+.console nav button[aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+}
+.console .health b {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.console .health,
+.console .box {
+  box-shadow: 0 2px 8px #24383808;
+}
+.console .crowd-card[aria-pressed='true'] {
+  background: var(--tint);
+}
+.console :is(input, select, textarea):focus {
+  background: white;
+}
+.console .slot-line:last-child {
+  border: 0;
+}
+.console .tag {
+  font-weight: 700;
 }

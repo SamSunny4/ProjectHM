@@ -2,7 +2,27 @@
 
 **12 December 2026, Windows, Chrome, Node 22.22.0, Python 3.13.1.** These are local results. GitHub Actions is configured in [verify.yml](../.github/workflows/verify.yml). No remote run, publication, device certification or competition submission is claimed.
 
-## Two rehearsals from a clean source export
+## Museum Walk miniatures
+
+On 12 December 2026 the production web build, web lint, 16 unit tests and 12 browser scenarios passed locally. [Geometry tests](../web/src/explore/explore.test.ts) check for finite triangle data and independent visitor animation phases for each crowd band. [Chrome tests](../e2e/map.spec.ts) exercise the motion controls, orbit, reduced-motion defaults, wireframe and reset for the three walk stops. Screen checks include widths from 320 to 1366 pixels. The [building references](../web/scripts/README.md#museum-walk-miniatures) describe the limits of the model geometry.
+
+## Local crowd counter
+
+On 12 December 2026 web lint, the production build, 16 web unit tests and 11 Playwright scenarios passed. The [counter scenario](../e2e/counter.spec.ts) ran the bundled YOLOX model in Chrome on the CC0 clip, observed changing counts, changed capacity, tested separate Wi-Fi estimates and recorded no POSTs during those interactions. The file picker test used simulated hotspot data. The [unit checks](../web/src/counter/count.test.ts) cover decoding, duplicate suppression, capacity thresholds, calibration and unavailable readings.
+
+An additional local run used the clip poster as both an image and a simulated MediaStream. Each produced 12 detections at 48% of the example capacity. Stopping the camera ended the track. Windows PowerShell returned an off state and null client count on the test PC. No physical camera, active hotspot or ground-truth accuracy study was used. See the [counter guide](crowd-counter.md).
+
+## Map and recommendation update
+
+On 12 December 2026 the working checkout passed web lint, the TypeScript and Vite build, 12 web unit tests and 10 Playwright scenarios in Chrome. These results cover the updated frontend. The earlier clean-export runs below retain their original counts and measurements.
+
+- [Ranking tests](../web/src/explore/recommend.test.ts) cover fare, distance, time, closures, origin exclusion, interest matching and the effect of feedback on similar places.
+- [Browser tests](../e2e/map.spec.ts) check stop labels and booking actions across six viewports, search, category filtering, 2D clusters and selection. The recommendation scenario loads the map, takes the browser offline and intercepts requests. Ratings change the ranking and survive closing the panel. The fare filter and reset work with zero intercepted requests during those interactions.
+- The network check covers the loaded panel. Initial asset delivery, map navigation, online crowd refresh and ticket operations have separate network requirements. No recommendation accuracy study or server load benchmark was performed.
+
+See [on-device recommendations](recommendations.md) for reproduction steps.
+
+## Earlier rehearsals from a clean source export
 
 The export used a temporary Git index built from this checkout and the new non-ignored files. This exercises pending source files without staging or committing on the participant’s branch. Both frontend projects installed with `npm ci`. The guide was built first. A fresh Python environment used `api/requirements.txt`. Each Playwright invocation started a new FastAPI instance and a new pair of SQLite and TinyDB files, a production Vite preview, and separate browser contexts. The participant’s local demo data was untouched.
 

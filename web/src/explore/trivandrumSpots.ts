@@ -1,11 +1,6 @@
 import type { Level, StopId } from '../contracts'
 
-export type SpotCategory =
-  | 'Museum Walk'
-  | 'Heritage'
-  | 'Museums & Science'
-  | 'Coast & Lakes'
-  | 'Sacred'
+export type SpotCategory = 'Museum Walk' | 'Heritage' | 'Museums & Science' | 'Coast & Lakes' | 'Sacred'
 
 export type Monument3DKind =
   | 'napier'
@@ -28,11 +23,13 @@ export interface TrivandrumSpot {
   era: string
   summary: string
   syntheticOccupancy: number
+  capacity?: number
   syntheticLevel: Level
   syntheticWaitMin: number
   coreStopId?: StopId
   model3d: Monument3DKind
-  elevationM: number
+  elevationM?: number
+  sourceUrl?: string
   sourceTitle: string
   timings?: string
   closedDay?: string
@@ -53,7 +50,8 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     lat: 8.50893,
     area: 'Museum Rd',
     era: '1880 · Indo-Saracenic',
-    summary: 'Art and natural history museum designed by Robert Chisholm with Kerala roofs and Gothic arches.',
+    summary:
+      'Art and natural history museum designed by Robert Chisholm with Kerala roofs and Gothic arches.',
     syntheticOccupancy: 74,
     syntheticLevel: 'Moderate',
     syntheticWaitMin: 15,
@@ -91,11 +89,12 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     id: 'palace',
     name: 'Kanakakkunnu Palace grounds',
     category: 'Museum Walk',
-    lng: 76.95810,
+    lng: 76.9581,
     lat: 8.51068,
     area: 'Kanakakkunnu Hill',
     era: 'Travancore · Cultural Grounds',
-    summary: 'Brick palace grounds and Nishagandhi open-air venue hosting classical dance and cultural events.',
+    summary:
+      'Brick palace grounds and Nishagandhi open-air venue hosting classical dance and cultural events.',
     syntheticOccupancy: 81,
     syntheticLevel: 'High',
     syntheticWaitMin: 25,
@@ -112,8 +111,8 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     id: 'zoo',
     name: 'Thiruvananthapuram Zoo & Gardens',
     category: 'Museums & Science',
-    lng: 76.95500,
-    lat: 8.51200,
+    lng: 76.955,
+    lat: 8.512,
     area: 'Museum Compound',
     era: '1857 · Botanical Park',
     summary: 'One of India’s oldest zoological and botanical gardens nestled beside Napier Museum.',
@@ -149,7 +148,7 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     name: 'Trivandrum Observatory',
     category: 'Museums & Science',
     lng: 76.95832,
-    lat: 8.50850,
+    lat: 8.5085,
     area: 'Observatory Hill',
     era: '1837 · Hilltop Dome',
     summary: 'Historic astronomical and meteorological observatory perched on Observatory Hill.',
@@ -180,11 +179,12 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     id: 'niyamasabha',
     name: 'Niyamasabha Mandiram',
     category: 'Heritage',
-    lng: 76.94870,
-    lat: 8.50670,
+    lng: 76.9487,
+    lat: 8.5067,
     area: 'Vikas Bhavan / Palayam',
     era: '1998 · Kerala Classical',
-    summary: 'Seat of the Kerala Legislative Assembly featuring classical architecture, gardens, and grand assembly dome.',
+    summary:
+      'Seat of the Kerala Legislative Assembly featuring classical architecture, gardens, and grand assembly dome.',
     syntheticOccupancy: 41,
     syntheticLevel: 'Moderate',
     syntheticWaitMin: 10,
@@ -248,8 +248,8 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     id: 'secretariat',
     name: 'Kerala Government Secretariat',
     category: 'Heritage',
-    lng: 76.94950,
-    lat: 8.49720,
+    lng: 76.9495,
+    lat: 8.4972,
     area: 'Statue · MG Road',
     era: '1869 · Neoclassical',
     summary: '19th-century neoclassical Darbar Hall and clock-tower administrative complex on MG Road.',
@@ -265,10 +265,11 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     name: 'Sree Padmanabhaswamy Temple',
     category: 'Sacred',
     lng: 76.94389,
-    lat: 8.48270,
+    lat: 8.4827,
     area: 'East Fort',
     era: '7-Tier Dravidian Gopuram',
-    summary: 'Historic Vishnu temple in East Fort famed for its towering seven-tiered gilded gopuram and Padmatheertham.',
+    summary:
+      'Historic Vishnu temple in East Fort famed for its towering seven-tiered gilded gopuram and Padmatheertham.',
     syntheticOccupancy: 86,
     syntheticLevel: 'High',
     syntheticWaitMin: 30,
@@ -304,11 +305,12 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     id: 'attukal',
     name: 'Attukal Bhagavathy Temple',
     category: 'Sacred',
-    lng: 76.95550,
+    lng: 76.9555,
     lat: 8.46986,
     area: 'Attukal',
     era: 'Pongala Heritage Shrine',
-    summary: 'Revered shrine two kilometres south of East Fort famous for the annual Attukal Pongala festival.',
+    summary:
+      'Revered shrine two kilometres south of East Fort famous for the annual Attukal Pongala festival.',
     syntheticOccupancy: 67,
     syntheticLevel: 'Moderate',
     syntheticWaitMin: 18,
@@ -324,7 +326,8 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     lat: 8.52401,
     area: 'Kowdiar Square',
     era: '1934 · Travancore Royal',
-    summary: 'Regal residence completed in 1934 by Maharaja Chithira Thirunal at the northern end of Kowdiar Avenue.',
+    summary:
+      'Regal residence completed in 1934 by Maharaja Chithira Thirunal at the northern end of Kowdiar Avenue.',
     syntheticOccupancy: 28,
     syntheticLevel: 'Low',
     syntheticWaitMin: 5,
@@ -340,7 +343,8 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     lat: 8.48113,
     area: 'Western Coast',
     era: 'Sunset Coastline',
-    summary: 'Expansive sunset shore beside the airport featuring Kanayi Kunhiraman’s Matsya Kanyaka sculpture.',
+    summary:
+      'Expansive sunset shore beside the airport featuring Kanayi Kunhiraman’s Matsya Kanyaka sculpture.',
     syntheticOccupancy: 77,
     syntheticLevel: 'High',
     syntheticWaitMin: 15,
@@ -356,7 +360,8 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     lat: 8.50976,
     area: 'Veli Lagoon',
     era: 'Floating Bridge & Lake',
-    summary: 'Scenic backwater lagoon meeting the Arabian Sea with sculptures, gardens, and a floating bridge.',
+    summary:
+      'Scenic backwater lagoon meeting the Arabian Sea with sculptures, gardens, and a floating bridge.',
     syntheticOccupancy: 38,
     syntheticLevel: 'Low',
     syntheticWaitMin: 5,
@@ -369,7 +374,7 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     name: 'Vikram Sarabhai Space Centre · Thumba',
     category: 'Museums & Science',
     lng: 76.87167,
-    lat: 8.53000,
+    lat: 8.53,
     area: 'Thumba Coast',
     era: '1963 · Space Heritage',
     summary: 'Birthplace of India’s space programme on the geomagnetic equator; home to the Space Museum.',
@@ -384,11 +389,12 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     id: 'technopark',
     name: 'Technopark Phase 1 (Travancore Hall)',
     category: 'Heritage',
-    lng: 76.88100,
-    lat: 8.55800,
+    lng: 76.881,
+    lat: 8.558,
     area: 'Kazhakootam',
     era: '1990 · Tech Campus',
-    summary: 'India’s pioneering IT campus in Kazhakootam featuring Travancore Hall and lush landscaped grounds.',
+    summary:
+      'India’s pioneering IT campus in Kazhakootam featuring Travancore Hall and lush landscaped grounds.',
     syntheticOccupancy: 44,
     syntheticLevel: 'Moderate',
     syntheticWaitMin: 8,
@@ -432,8 +438,8 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     id: 'kovalam-beach',
     name: 'Kovalam Crescent Beaches',
     category: 'Coast & Lakes',
-    lng: 76.97870,
-    lat: 8.40040,
+    lng: 76.9787,
+    lat: 8.4004,
     area: 'Kovalam',
     era: 'Coastal Bay',
     summary: 'Iconic three-bay Arabian Sea coastline 13 km south of Trivandrum center.',
@@ -452,7 +458,8 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     lat: 8.38289,
     area: 'Kurumkal Hill · Kovalam',
     era: '1972 · 36m Beacon Tower',
-    summary: 'Red-and-white banded 36-metre headland lighthouse overlooking Lighthouse Beach and Vizhinjam bay.',
+    summary:
+      'Red-and-white banded 36-metre headland lighthouse overlooking Lighthouse Beach and Vizhinjam bay.',
     syntheticOccupancy: 64,
     syntheticLevel: 'Moderate',
     syntheticWaitMin: 14,
@@ -464,16 +471,146 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     officialFee: 'Counter fee: ₹10 Adult · ₹3 Child (3–12) · ₹25 Foreign',
     transit: 'Kurumkal Hill, Kovalam · ~14 km from Thampanoor Central',
   },
+  {
+    id: 'akkulam',
+    name: 'Akkulam Tourist Village',
+    category: 'Coast & Lakes',
+    lng: 76.90634,
+    lat: 8.52207,
+    area: 'Akkulam',
+    era: 'Lakeside park',
+    summary: 'Walk through the park beside Akkulam Lake, west of the city centre.',
+    syntheticOccupancy: 44,
+    syntheticLevel: 'Moderate',
+    syntheticWaitMin: 6,
+    model3d: 'pavilion',
+    sourceTitle: 'Akkulam Tourist Village',
+    sourceUrl: 'https://mapcarta.com/W401389954',
+  },
+  {
+    id: 'samudra',
+    name: 'Samudra Beach',
+    category: 'Coast & Lakes',
+    lng: 76.97321,
+    lat: 8.39623,
+    area: 'Kovalam',
+    era: 'Arabian Sea',
+    summary: 'Explore the rocky shoreline at the northern end of Kovalam.',
+    syntheticOccupancy: 31,
+    syntheticLevel: 'Low',
+    syntheticWaitMin: 0,
+    model3d: 'pavilion',
+    sourceTitle: 'Samudra Beach',
+    sourceUrl: 'https://mapcarta.com/N312999730',
+  },
+  {
+    id: 'magic-planet',
+    name: 'Magic Planet',
+    category: 'Heritage',
+    lng: 76.8795,
+    lat: 8.58443,
+    area: 'Kazhakkoottam',
+    era: 'Performing arts',
+    summary: 'A theme park devoted to stage magic and the history of illusion.',
+    syntheticOccupancy: 68,
+    syntheticLevel: 'Moderate',
+    syntheticWaitMin: 12,
+    model3d: 'pavilion',
+    sourceTitle: 'Magic Planet',
+    sourceUrl: 'https://mapcarta.com/N7833586035',
+  },
+  {
+    id: 'chithra-enclave',
+    name: 'Sri Chithra Enclave',
+    category: 'Museums & Science',
+    lng: 76.95644,
+    lat: 8.50941,
+    area: 'Museum Grounds',
+    era: 'Travancore history',
+    summary: 'Discover the life of Sree Chithira Thirunal through photographs and personal objects.',
+    syntheticOccupancy: 21,
+    syntheticLevel: 'Low',
+    syntheticWaitMin: 4,
+    model3d: 'gallery',
+    sourceTitle: 'Sri Chithra Enclave',
+    sourceUrl: 'https://mapcarta.com/W382855487',
+  },
+  {
+    id: 'vizhinjam-rock',
+    name: 'Vizhinjam Rock Temple',
+    category: 'Heritage',
+    lng: 76.99118,
+    lat: 8.38235,
+    area: 'Vizhinjam',
+    era: 'Rock-cut shrine',
+    summary: 'A small rock-cut sanctuary with relief carvings near Vizhinjam harbour.',
+    syntheticOccupancy: 29,
+    syntheticLevel: 'Low',
+    syntheticWaitMin: 3,
+    model3d: 'pavilion',
+    sourceTitle: 'Vizhinjam Rock Temple',
+    sourceUrl: 'https://mapcarta.com/N3984414354',
+  },
+  {
+    id: 'vettucaud',
+    name: 'Madre de Deus Church',
+    category: 'Sacred',
+    lng: 76.90018,
+    lat: 8.49422,
+    area: 'Vettucaud',
+    era: 'Coastal church',
+    summary: 'The Mother of God Church stands in the coastal parish of Vettucaud.',
+    syntheticOccupancy: 48,
+    syntheticLevel: 'Moderate',
+    syntheticWaitMin: 5,
+    model3d: 'cathedral',
+    sourceTitle: 'Madre de Deus Church',
+    sourceUrl: 'https://mapcarta.com/W806129342',
+  },
+  {
+    id: 'pazhavangadi',
+    name: 'Pazhavangadi Ganapathy Temple',
+    category: 'Sacred',
+    lng: 76.94729,
+    lat: 8.48454,
+    area: 'East Fort',
+    era: 'Ganesha shrine',
+    summary: 'A temple dedicated to Ganesha near the entrance to East Fort.',
+    syntheticOccupancy: 78,
+    syntheticLevel: 'High',
+    syntheticWaitMin: 14,
+    model3d: 'gopuram',
+    sourceTitle: 'Pazhavangadi Ganapathy Temple',
+    sourceUrl: 'https://mapcarta.com/W315271963',
+  },
+  {
+    id: 'azhimala',
+    name: 'Azhimala Cave Temple and Meditation Centre',
+    category: 'Sacred',
+    lng: 77.01152,
+    lat: 8.35672,
+    area: 'Azhimala',
+    era: 'Coastal shrine',
+    summary: 'A cave shrine and meditation centre by the rocky coast south of Kovalam.',
+    syntheticOccupancy: 57,
+    syntheticLevel: 'Moderate',
+    syntheticWaitMin: 8,
+    model3d: 'pavilion',
+    sourceTitle: 'Azhimala Cave Temple and Meditation Centre',
+    sourceUrl: 'https://mapcarta.com/W1544294049',
+  },
 ]
 
 function rectPoly(cx: number, cy: number, halfW: number, halfH: number): number[][][] {
-  return [[
-    [cx - halfW, cy - halfH],
-    [cx + halfW, cy - halfH],
-    [cx + halfW, cy + halfH],
-    [cx - halfW, cy + halfH],
-    [cx - halfW, cy - halfH],
-  ]]
+  return [
+    [
+      [cx - halfW, cy - halfH],
+      [cx + halfW, cy - halfH],
+      [cx + halfW, cy + halfH],
+      [cx - halfW, cy + halfH],
+      [cx - halfW, cy - halfH],
+    ],
+  ]
 }
 
 /**
@@ -492,32 +629,32 @@ export const CITY_MONUMENTS_3D_GEOJSON: GeoJSON.FeatureCollection<GeoJSON.Polygo
     {
       type: 'Feature',
       properties: { id: 'padmanabha-courtyard', base: 0, height: 6, color: '#9c7d56' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.94345, 8.48270, 0.00048, 0.00034) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.94345, 8.4827, 0.00048, 0.00034) },
     },
     {
       type: 'Feature',
       properties: { id: 'padmanabha-gopuram-1', base: 0, height: 12, color: '#b48a4c' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.94392, 8.48270, 0.00018, 0.00022) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.94392, 8.4827, 0.00018, 0.00022) },
     },
     {
       type: 'Feature',
       properties: { id: 'padmanabha-gopuram-2', base: 12, height: 19, color: '#c99b4f' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.94392, 8.48270, 0.00014, 0.00018) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.94392, 8.4827, 0.00014, 0.00018) },
     },
     {
       type: 'Feature',
       properties: { id: 'padmanabha-gopuram-3', base: 19, height: 26, color: '#d8ab4c' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.94392, 8.48270, 0.00010, 0.00014) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.94392, 8.4827, 0.0001, 0.00014) },
     },
     {
       type: 'Feature',
       properties: { id: 'padmanabha-gopuram-4', base: 26, height: 33, color: '#e5bc4f' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.94392, 8.48270, 0.00007, 0.00010) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.94392, 8.4827, 0.00007, 0.0001) },
     },
     {
       type: 'Feature',
       properties: { id: 'padmanabha-gopuram-crown', base: 33, height: 40, color: '#facc15' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.94392, 8.48270, 0.00004, 0.00006) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.94392, 8.4827, 0.00004, 0.00006) },
     },
 
     // Kuthiramalika Palace Museum (East Fort)
@@ -529,48 +666,48 @@ export const CITY_MONUMENTS_3D_GEOJSON: GeoJSON.FeatureCollection<GeoJSON.Polygo
     {
       type: 'Feature',
       properties: { id: 'kuthiramalika-roof', base: 9, height: 14, color: '#9c3f31' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.94545, 8.48234, 0.00030, 0.00020) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.94545, 8.48234, 0.0003, 0.0002) },
     },
 
     // Kerala Government Secretariat (MG Road)
     {
       type: 'Feature',
       properties: { id: 'secretariat-wing', base: 0, height: 14, color: '#e8e4da' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.94950, 8.49720, 0.00045, 0.00022) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.9495, 8.4972, 0.00045, 0.00022) },
     },
     {
       type: 'Feature',
       properties: { id: 'secretariat-tower', base: 14, height: 25, color: '#f1ede4' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.94950, 8.49720, 0.00012, 0.00012) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.9495, 8.4972, 0.00012, 0.00012) },
     },
     {
       type: 'Feature',
       properties: { id: 'secretariat-spire', base: 25, height: 32, color: '#b44a3a' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.94950, 8.49720, 0.00006, 0.00006) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.9495, 8.4972, 0.00006, 0.00006) },
     },
 
     // Niyamasabha Mandiram (Kerala Assembly)
     {
       type: 'Feature',
       properties: { id: 'niyamasabha-base', base: 0, height: 14, color: '#e5dfd3' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.94870, 8.50670, 0.00042, 0.00028) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.9487, 8.5067, 0.00042, 0.00028) },
     },
     {
       type: 'Feature',
       properties: { id: 'niyamasabha-dome-1', base: 14, height: 22, color: '#c45b43' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.94870, 8.50670, 0.00020, 0.00018) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.9487, 8.5067, 0.0002, 0.00018) },
     },
     {
       type: 'Feature',
       properties: { id: 'niyamasabha-dome-2', base: 22, height: 28, color: '#fbbf24' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.94870, 8.50670, 0.00008, 0.00008) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.9487, 8.5067, 0.00008, 0.00008) },
     },
 
     // Priyadarsini Planetarium Dome
     {
       type: 'Feature',
       properties: { id: 'planetarium-hall', base: 0, height: 9, color: '#cbd5e1' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.94658, 8.50968, 0.00030, 0.00024) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.94658, 8.50968, 0.0003, 0.00024) },
     },
     {
       type: 'Feature',
@@ -609,7 +746,7 @@ export const CITY_MONUMENTS_3D_GEOJSON: GeoJSON.FeatureCollection<GeoJSON.Polygo
     {
       type: 'Feature',
       properties: { id: 'kowdiar-roof', base: 11, height: 18, color: '#a83c2e' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.96322, 8.52401, 0.00040, 0.00026) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.96322, 8.52401, 0.0004, 0.00026) },
     },
 
     // Vizhinjam (Kovalam) Lighthouse — iconic red/white tower + glowing beacon
@@ -643,12 +780,14 @@ export const CITY_MONUMENTS_3D_GEOJSON: GeoJSON.FeatureCollection<GeoJSON.Polygo
     {
       type: 'Feature',
       properties: { id: 'halcyon-roof', base: 10, height: 15, color: '#9c3f31' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.97236, 8.39299, 0.00030, 0.00020) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.97236, 8.39299, 0.0003, 0.0002) },
     },
   ],
 }
 
-export function buildAllSpotsGeoJSON(spots: TrivandrumSpot[] = TRIVANDRUM_SPOTS): GeoJSON.FeatureCollection<GeoJSON.Point> {
+export function buildAllSpotsGeoJSON(
+  spots: TrivandrumSpot[] = TRIVANDRUM_SPOTS,
+): GeoJSON.FeatureCollection<GeoJSON.Point> {
   return {
     type: 'FeatureCollection',
     features: spots.map((s) => ({

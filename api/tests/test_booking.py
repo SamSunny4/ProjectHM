@@ -31,8 +31,8 @@ def test_single_booking_and_wallet(env):
     ticket = data["tickets"][0]
     assert ticket["qrToken"].count(".") >= 1
     assert ticket["status"] == "issued"
-    assert ticket["startsAt"] == "2026-12-12T04:30:00Z"
-    assert ticket["endsAt"] == "2026-12-12T05:00:00Z"
+    assert ticket["startsAt"] == f"{env.day1}T04:30:00Z"
+    assert ticket["endsAt"] == f"{env.day1}T05:00:00Z"
 
     wallet = visitor.get("/api/v1/me/bookings").json()["bookings"]
     assert [b["ref"] for b in wallet] == [data["ref"]]
