@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -40,3 +40,32 @@ class ScanRequest(BaseModel):
     token: str = Field(min_length=1)
     placeId: str = Field(min_length=1)
     direction: Literal["entry", "exit"]
+
+
+class CrowdIngestRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    placeId: str = Field(min_length=1, max_length=64)
+    count: int = Field(ge=0, le=50000)
+    capacity: int | None = Field(default=None, ge=1, le=50000)
+    source: Literal["computer_vision", "geofencing", "prediction", "simulation"]
+    confidence: float = Field(default=0.85, ge=0.0, le=1.0)
+    estimated: bool = True
+    details: dict[str, Any] | None = None
+
+
+class YoloSampleRequest(BaseModel):
+    placeId: str = Field(default="zoo", min_length=1, max_length=64)
+
+
+class YoloFrameRequest(BaseModel):
+    placeId: str = Field(default="zoo", min_length=1, max_length=64)
+    imageBase64: str = Field(min_length=16, max_length=8_000_000)
+
+
+class GeofencePingRequest(BaseModel):
+    placeId: str = Field(default="palace", min_length=1, max_length=64)
+    optIn: bool = True
+    lng: float | None = Field(default=None, ge=-180.0, le=180.0)
+    lat: float | None = Field(default=None, ge=-90.0, le=90.0)
+    simulatedVisitors: int | None = Field(default=None, ge=0, le=500)

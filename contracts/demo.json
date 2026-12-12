@@ -439,6 +439,64 @@
     "alert": false,
     "cacheHits": 0
   },
+  "crowd": {
+    "asOf": "2026-12-12T04:35:00Z",
+    "demoNow": "2026-12-12T04:35:00Z",
+    "records": [
+      {
+        "placeId": "napier",
+        "name": "Napier Museum",
+        "locationType": "museum",
+        "count": 74,
+        "capacity": 100,
+        "occupancyPercent": 74,
+        "source": "qr_scan",
+        "confidence": 1.0,
+        "estimated": false,
+        "dataClass": "measured",
+        "timestamp": "2026-12-12T04:35:00Z"
+      },
+      {
+        "placeId": "gallery",
+        "name": "Sree Chithra Art Gallery",
+        "locationType": "museum",
+        "count": 18,
+        "capacity": 100,
+        "occupancyPercent": 18,
+        "source": "qr_scan",
+        "confidence": 1.0,
+        "estimated": false,
+        "dataClass": "measured",
+        "timestamp": "2026-12-12T04:35:00Z"
+      },
+      {
+        "placeId": "zoo",
+        "name": "Thiruvananthapuram Zoo & Gardens",
+        "locationType": "garden",
+        "count": 52,
+        "capacity": 100,
+        "occupancyPercent": 52,
+        "source": "simulation",
+        "confidence": 0.5,
+        "estimated": true,
+        "dataClass": "simulated",
+        "timestamp": "2026-12-12T04:35:00Z"
+      },
+      {
+        "placeId": "palace",
+        "name": "Kanakakkunnu Palace grounds",
+        "locationType": "open_space",
+        "count": 81,
+        "capacity": 100,
+        "occupancyPercent": 81,
+        "source": "simulation",
+        "confidence": 0.5,
+        "estimated": true,
+        "dataClass": "simulated",
+        "timestamp": "2026-12-12T04:35:00Z"
+      }
+    ]
+  },
   "walk": {
     "version": "demo-1",
     "routeUrl": "/map/walk.geojson",

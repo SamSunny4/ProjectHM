@@ -119,12 +119,62 @@ CREATE TABLE IF NOT EXISTS change_log (
     published    INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS attraction_sources (
+    place_id       TEXT PRIMARY KEY,
+    name           TEXT NOT NULL,
+    location_type  TEXT NOT NULL,
+    primary_source TEXT NOT NULL,
+    capacity       INTEGER NOT NULL,
+    baseline       INTEGER NOT NULL DEFAULT 0,
+    updated_at     TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS crowd_observations (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    place_id          TEXT NOT NULL,
+    count             INTEGER NOT NULL,
+    capacity          INTEGER NOT NULL,
+    occupancy_percent INTEGER NOT NULL,
+    source            TEXT NOT NULL,
+    confidence        REAL NOT NULL,
+    estimated         INTEGER NOT NULL,
+    observed_at       TEXT NOT NULL,
+    details_json      TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_crowd_place_source
+    ON crowd_observations(place_id, source, observed_at DESC, id DESC);
+
+CREATE TABLE IF NOT EXISTS geofence_pings (
+    session_hash TEXT NOT NULL,
+    place_id     TEXT NOT NULL,
+    inside       INTEGER NOT NULL,
+    simulated    INTEGER NOT NULL DEFAULT 0,
+    pinged_at    TEXT NOT NULL,
+    PRIMARY KEY (session_hash, place_id)
+);
+
+CREATE TABLE IF NOT EXISTS crowd_change_log (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    obs_id       INTEGER NOT NULL,
+    place_id     TEXT NOT NULL,
+    source       TEXT NOT NULL,
+    committed_at TEXT NOT NULL,
+    published    INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TRIGGER IF NOT EXISTS accepted_scan_cdc
 AFTER INSERT ON scan_ledger
 WHEN NEW.result = 'accepted'
 BEGIN
     INSERT INTO change_log(scan_id, place_id, direction, committed_at, published)
     VALUES (NEW.id, NEW.place_id, NEW.direction, NEW.scanned_at, 0);
+END;
+
+CREATE TRIGGER IF NOT EXISTS crowd_observation_cdc
+AFTER INSERT ON crowd_observations
+BEGIN
+    INSERT INTO crowd_change_log(obs_id, place_id, source, committed_at, published)
+    VALUES (NEW.id, NEW.place_id, NEW.source, NEW.observed_at, 0);
 END;
 """
 

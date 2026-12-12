@@ -4,6 +4,7 @@ import { Copy, WalletCards, LogOut, ScanQrCode } from 'lucide-react'
 import { useFeed, refresh } from './data'
 import { dateLabel, istDay, price, time } from './domain'
 import type { Booking, Place, Session, Ticket } from './contracts'
+import { SkeletonCard } from './Skeleton'
 function Leg({ ticket, name }: { ticket: Ticket; name: string }) {
   const [copy, set] = useState('')
   const token = ticket.qrToken
@@ -91,7 +92,10 @@ export function Wallet({
       {session?.role === 'operator' ? (
         <p>Use a separate visitor profile for tickets.</p>
       ) : !data && !order && online && !error ? (
-        <p>Checking tickets…</p>
+        <div className="stack">
+          <SkeletonCard rows={3} hasAction label="Checking tickets…" />
+          <SkeletonCard rows={2} label="Checking bookings" />
+        </div>
       ) : null}
       {bookings.map((b) => (
         <article className="pass-card stack" key={b.ref}>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { istDay, options, quieter, recommended } from './domain'
+import { istDay, options, quieter, randomUuid, recommended } from './domain'
 import fixture from '../../contracts/demo.json'
 import type { Place, Schedule } from './contracts'
 const [today, tomorrow] = fixture.slots as Schedule[]
@@ -47,6 +47,19 @@ describe('shared visitor rules', () => {
       expect(w.stops.flatMap((s) => Object.values(s.tracks)).filter((t) => 'demoUrl' in t)).toHaveLength(
         w === fixture.walk ? 0 : 1,
       )
+    }
+  })
+  it('generates valid unique UUIDs even when crypto.randomUUID is unavailable on HTTP LAN', () => {
+    const orig = Object.getOwnPropertyDescriptor(globalThis.crypto, 'randomUUID')
+    Object.defineProperty(globalThis.crypto, 'randomUUID', { value: undefined, configurable: true })
+    try {
+      const a = randomUuid()
+      const b = randomUuid()
+      expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+      expect(b).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+      expect(a).not.toBe(b)
+    } finally {
+      if (orig) Object.defineProperty(globalThis.crypto, 'randomUUID', orig)
     }
   })
 })

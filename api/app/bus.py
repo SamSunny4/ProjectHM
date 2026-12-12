@@ -91,5 +91,27 @@ class EventBus:
             log.warning(json.dumps({"event": "nats_publish_failed", "reason": type(exc).__name__}))
             return False
 
+    def publish_crowd_cdc(self, row: dict) -> bool:
+        """Publish a committed crowd observation CDC row to JetStream."""
+        if self._jetstream is None:
+            return False
+        payload = json.dumps(
+            {
+                "type": "crowd_observation_changed",
+                "obsId": row["obs_id"],
+                "placeId": row["place_id"],
+                "source": row["source"],
+                "committedAt": row["committed_at"],
+            },
+            separators=(",", ":"),
+        )
+        try:
+            self._jetstream.publish(self.subject, payload.encode("utf-8"))
+            self.published += 1
+            return True
+        except Exception as exc:
+            log.warning(json.dumps({"event": "nats_publish_failed", "reason": type(exc).__name__}))
+            return False
+
     def status(self) -> dict:
         return {"mode": self.mode, "published": self.published, "subject": self.subject}

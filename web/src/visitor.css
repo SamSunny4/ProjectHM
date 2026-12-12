@@ -39,7 +39,63 @@
 .scene .sub {
   gap: 6px;
   margin-top: 6px;
-  color: #d2dbea;
+  color: #e4ecfb;
+}
+.hero-meta {
+  font-size: 12px;
+  opacity: 0.92;
+  flex-wrap: wrap;
+}
+.date-tile {
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px;
+}
+.date-tile b {
+  font-size: 20px;
+  line-height: 1.1;
+}
+.date-tile small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.date-tile[aria-pressed='true'] {
+  background: linear-gradient(145deg, #8b70ff, #5b3ef0) !important;
+  color: #ffffff;
+}
+.date-tile[aria-pressed='true'] small {
+  color: #ede9fe;
+}
+.radio-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.radio-dot.on {
+  background: #7c5dfa;
+  border-color: #9e87ff;
+  color: #ffffff;
+}
+.summary-meta {
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+}
+.summary-total {
+  border-left: 1px solid rgba(148, 163, 184, 0.25);
+  padding-left: 14px;
+  text-align: right;
+  flex-shrink: 0;
+}
+.summary-total small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
 }
 .now {
   font-size: 13px;
@@ -111,16 +167,31 @@
   box-shadow: 0 0 0 1px #8564ff;
 }
 .product {
-  padding: 12px 8px;
-  line-height: 1.5;
+  padding: 11px 10px;
+  gap: 8px;
+  line-height: 1.38;
   text-align: left;
+  font-size: 13.5px;
 }
 .product small {
   display: block;
-  font-size: 12px;
+  font-size: 11.5px;
+  margin-top: 2px;
 }
 .product svg {
   color: var(--accent);
+  flex-shrink: 0;
+}
+.save-pill {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.22);
+  color: #34d399;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .times {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -189,6 +260,25 @@
   min-height: 44px;
   color: var(--accent);
   padding: 0;
+}
+.ml-hint {
+  color: var(--cyan);
+  font-size: 11px !important;
+  opacity: 0.9;
+}
+.agent-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(130, 104, 255, 0.52);
+  background: linear-gradient(135deg, rgba(46, 33, 98, 0.72), rgba(20, 31, 60, 0.88));
+  color: #d7ccff;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: left;
+  max-width: 100%;
 }
 .summary {
   display: grid;

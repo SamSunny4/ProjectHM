@@ -30,7 +30,7 @@ export default defineConfig({
         ROAMIQ_DB_PATH: resolve(state, 'db.sqlite3'),
         ROAMIQ_GUIDE_DB: resolve(state, 'walk.json'),
         ROAMIQ_SIGNING_SECRET: randomUUID(),
-        ROAMIQ_OPERATOR_USER: 'operator',
+        ROAMIQ_OPERATOR_USER: 'admin',
         ROAMIQ_OPERATOR_PASSWORD: password,
         ROAMIQ_ALLOWED_ORIGINS: baseURL,
         ROAMIQ_NATS_URL: '',

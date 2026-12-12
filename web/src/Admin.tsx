@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, type FormEvent } from 'react'
+import jsQR from 'jsqr'
 import {
+  Activity,
   CalendarClock,
   ClipboardList,
   ScanLine,
@@ -8,10 +10,27 @@ import {
   ChevronRight,
   TriangleAlert,
   ArrowRight,
+  MapPin,
+  Sparkles,
+  Video,
 } from 'lucide-react'
-import type { Booking, Metrics, Place, ScanResult, Session, Schedule, Slot } from './contracts'
+import type {
+  Booking,
+  CrowdDiagnostics,
+  CrowdForecastResponse,
+  CrowdRecord,
+  GeofencePingResult,
+  Metrics,
+  Place,
+  ScanResult,
+  Session,
+  Schedule,
+  Slot,
+  YoloRunResponse,
+} from './contracts'
 import { api, ApiError, explain, refresh, useFeed } from './data'
 import { dateLabel, istDay, time, price } from './domain'
+import { SkeletonCard, SkeletonMetrics } from './Skeleton'
 import './admin.css'
 
 interface Props {
@@ -20,6 +39,7 @@ interface Props {
   online: boolean
   places: Place[]
   days: string[]
+  crowdRecords?: CrowdRecord[]
 }
 type Staff = Omit<Props, 'session'> & { session: Session }
 type Action = {
@@ -30,7 +50,13 @@ type Action = {
   changes?: Record<string, unknown>
   resize?: Slot
 }
-function SignIn({ session, setSession, online }: Props) {
+function SignIn({
+  session,
+  setSession,
+  online,
+  heading = 'Operator sign in',
+  scanner = false,
+}: Props & { heading?: string; scanner?: boolean }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function signIn(e: FormEvent<HTMLFormElement>) {
@@ -51,11 +77,15 @@ function SignIn({ session, setSession, online }: Props) {
   return (
     <section className="page sign-in">
       <form className="stack box" onSubmit={signIn}>
-        <ShieldCheck size={36} color="var(--cyan)" />
-        <h1>Operator sign in</h1>
+        {scanner ? (
+          <ScanLine size={36} color="var(--cyan)" />
+        ) : (
+          <ShieldCheck size={36} color="var(--cyan)" />
+        )}
+        <h1>{heading}</h1>
         <p className="sub">
           {session
-            ? 'Signing in replaces this visitor session. Open /admin in a separate browser profile to keep your wallet.'
+            ? 'Signing in replaces this visitor session. Open this URL in a separate browser profile to keep your wallet.'
             : 'Use a separate browser profile for visitor tickets.'}
         </p>
         <label>
@@ -79,6 +109,14 @@ function SignIn({ session, setSession, online }: Props) {
     </section>
   )
 }
+function useOperatorMetrics(setSession: (s: Session | null) => void) {
+  const metrics = useFeed<Metrics>('/admin/metrics')
+  const expired = metrics.error instanceof ApiError && [401, 403].includes(metrics.error.status)
+  useEffect(() => {
+    if (expired) setSession(null)
+  }, [expired, setSession])
+  return metrics
+}
 export function Admin(props: Props) {
   return props.session?.role === 'operator' ? (
     <Console {...props} session={props.session} />
@@ -86,19 +124,28 @@ export function Admin(props: Props) {
     <SignIn {...props} />
   )
 }
+export function Scanner(props: Props & { lockedDirection?: 'entry' | 'exit' }) {
+  const heading =
+    props.lockedDirection === 'entry'
+      ? 'Entry QR scanner sign in'
+      : props.lockedDirection === 'exit'
+        ? 'Exit QR scanner sign in'
+        : 'QR scanner sign in'
+  return props.session?.role === 'operator' ? (
+    <ScannerConsole {...props} session={props.session} />
+  ) : (
+    <SignIn {...props} heading={heading} scanner />
+  )
+}
 function Console(props: Staff) {
-  const { session, setSession, days, places, online } = props
+  const { session, setSession, days, places, online, crowdRecords } = props
   const [tab, setTab] = useState('Bookings')
   const [venue, pickVenue] = useState('napier')
   const [date, pickDate] = useState(days[0])
   const [action, confirm] = useState<Action>()
   const [note, notify] = useState('')
-  const metrics = useFeed<Metrics>('/admin/metrics')
+  const metrics = useOperatorMetrics(setSession)
   const schedule = useFeed<Schedule>(tab === 'Slots' ? '/slots?date=' + date : null)
-  const expired = metrics.error instanceof ApiError && [401, 403].includes(metrics.error.status)
-  useEffect(() => {
-    if (expired) setSession(null)
-  }, [expired, setSession])
   const stale = !!metrics.error || !online
   const slots = schedule.data?.slots.filter((s) => s.placeId === venue) ?? []
   const place = places.find((p) => p.id === venue)!
@@ -115,18 +162,18 @@ function Console(props: Staff) {
               : 'Connecting'}
         </span>
       </div>
-      {metrics.data && <Monitor metrics={metrics.data} />}
+      {metrics.data ? <Monitor metrics={metrics.data} /> : !stale ? <SkeletonMetrics /> : null}
       {stale && (
         <p className="error" role="alert">
           Updates paused. Connect to manage entry and sales.
         </p>
       )}
-      <nav className="row" aria-label="Operations">
+      <nav className="row wrap" aria-label="Operations">
         {(
           [
             ['Bookings', ClipboardList],
             ['Slots', CalendarClock],
-            ['Gate', ScanLine],
+            ['Crowd Lab', Activity],
           ] as const
         ).map(([t, Icon]) => (
           <button
@@ -150,6 +197,15 @@ function Console(props: Staff) {
       )}
       {tab === 'Bookings' ? (
         <Orders days={days} places={opts} confirm={confirm} disabled={stale} />
+      ) : tab === 'Crowd Lab' ? (
+        <CrowdLab
+          days={days}
+          date={date}
+          pickDate={pickDate}
+          session={session}
+          disabled={stale}
+          records={crowdRecords ?? []}
+        />
       ) : (
         <div className="ops-grid">
           <aside className="stack box">
@@ -169,24 +225,22 @@ function Console(props: Staff) {
                 ))}
               </select>
             </label>
-            {tab === 'Slots' && (
-              <label>
-                Visit date
-                <select
-                  value={date}
-                  onChange={(e) => {
-                    pickDate(e.target.value)
-                    notify('')
-                  }}
-                >
-                  {days.map((d) => (
-                    <option value={d} key={d}>
-                      {dateLabel(d)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            <label>
+              Visit date
+              <select
+                value={date}
+                onChange={(e) => {
+                  pickDate(e.target.value)
+                  notify('')
+                }}
+              >
+                {days.map((d) => (
+                  <option value={d} key={d}>
+                    {dateLabel(d)}
+                  </option>
+                ))}
+              </select>
+            </label>
             <div>
               <span className="sub">Current occupancy</span>
               <h2 className={place.level}>
@@ -194,9 +248,7 @@ function Console(props: Staff) {
               </h2>
             </div>
           </aside>
-          {tab === 'Gate' ? (
-            <Gate key={venue} venue={venue} session={session} disabled={stale} />
-          ) : schedule.error ? (
+          {schedule.error ? (
             <p className="error">
               Could not load times.{' '}
               <button className="btn" onClick={refresh}>
@@ -206,7 +258,7 @@ function Console(props: Staff) {
           ) : slots.length > 0 ? (
             <Inventory {...{ slots, date, place, confirm }} disabled={stale} />
           ) : (
-            <p>Checking inventory…</p>
+            <SkeletonCard rows={4} label="Checking inventory…" />
           )}
         </div>
       )}
@@ -223,6 +275,66 @@ function Console(props: Staff) {
           }}
         />
       )}
+    </section>
+  )
+}
+function ScannerConsole({
+  session,
+  setSession,
+  places,
+  online,
+  lockedDirection,
+}: Staff & { lockedDirection?: 'entry' | 'exit' }) {
+  const [venue, pickVenue] = useState('napier')
+  const metrics = useOperatorMetrics(setSession)
+  const stale = !!metrics.error || !online
+  const place = places.find((p) => p.id === venue)!
+  const opts = places.filter((p) => p.bookable)
+  const title =
+    lockedDirection === 'entry'
+      ? 'Entry QR scanner'
+      : lockedDirection === 'exit'
+        ? 'Exit QR scanner'
+        : 'QR scanner'
+  return (
+    <section className="page console stack">
+      <div className="row apart wrap">
+        <h1>{title}</h1>
+        <span className="sub">
+          {stale
+            ? 'Last known'
+            : metrics.received
+              ? 'Updated ' + new Date(metrics.received).toLocaleTimeString('en-IN')
+              : 'Connecting'}
+        </span>
+      </div>
+      {metrics.data ? <Monitor metrics={metrics.data} /> : !stale ? <SkeletonMetrics /> : null}
+      {stale && (
+        <p className="error" role="alert">
+          Updates paused. Connect to validate entry and exit.
+        </p>
+      )}
+      <div className="ops-grid">
+        <aside className="stack box">
+          <label>
+            Venue
+            <select value={venue} onChange={(e) => pickVenue(e.target.value)}>
+              {opts.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div>
+            <span className="sub">Current occupancy</span>
+            <h2 className={place.level}>
+              {place.occupancy}/{place.capacity} · {place.level}
+            </h2>
+          </div>
+        </aside>
+        <Gate key={venue} venue={venue} session={session} disabled={stale} lockedDirection={lockedDirection} />
+      </div>
     </section>
   )
 }
@@ -248,6 +360,14 @@ function Monitor({ metrics: m }: { metrics: Metrics }) {
         Last event {Math.round(m.feedAgeSec)}s ago
         {m.events && ' · ' + (m.events.mode === 'memory-only' ? 'Local event stream' : m.events.mode)}
         {m.cdc && ' · ' + m.cdc.committed + ' accepted scan records'}
+        {m.crowdSources &&
+          ' · Sources: ' +
+            (m.crowdSources.byDataClass.measured ?? 0) +
+            ' measured / ' +
+            (m.crowdSources.byDataClass.estimated ?? 0) +
+            ' est / ' +
+            (m.crowdSources.byDataClass.simulated ?? 0) +
+            ' sim'}
       </div>
       {m.alert && (
         <p role="alert" className="error row">
@@ -418,6 +538,7 @@ function Orders({
       )}
       <div className="ops-grid orders">
         <div className="list">
+          {!list.data && !list.error && <SkeletonCard rows={3} label="Loading bookings…" />}
           {list.data?.bookings.length === 0 && <p>No matching bookings.</p>}
           {list.data?.bookings.map((row) => (
             <button
@@ -494,8 +615,10 @@ function Orders({
                 <p className="sub">Used bookings cannot be cancelled.</p>
               ))}
           </article>
+        ) : ref && !details.error ? (
+          <SkeletonCard rows={3} label="Loading…" />
         ) : (
-          <p className="sub">{ref ? 'Loading…' : 'Select a booking to view its tickets and history.'}</p>
+          <p className="sub">Select a booking to view its tickets and history.</p>
         )}
       </div>
     </div>
@@ -590,8 +713,18 @@ type Detector = new (options: { formats: string[] }) => {
   detect: (video: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>
 }
 const Reader = (window as Window & { BarcodeDetector?: Detector }).BarcodeDetector
-function Gate({ venue, session, disabled }: { venue: string; session: Session; disabled: boolean }) {
-  const [direction, set] = useState('entry')
+function Gate({
+  venue,
+  session,
+  disabled,
+  lockedDirection,
+}: {
+  venue: string
+  session: Session
+  disabled: boolean
+  lockedDirection?: 'entry' | 'exit'
+}) {
+  const [direction, set] = useState<'entry' | 'exit'>(lockedDirection ?? 'entry')
   const [token, input] = useState('')
   const [scanning, scan] = useState(false)
   const [busy, wait] = useState(false)
@@ -599,13 +732,20 @@ function Gate({ venue, session, disabled }: { venue: string; session: Session; d
   const [result, show] = useState<ScanResult>()
   const camera = useRef<HTMLVideoElement>(null)
   useEffect(() => {
-    if (!scanning || !Reader || disabled) return
+    if (!scanning || disabled) return
+    if (!navigator.mediaDevices?.getUserMedia) {
+      report('Camera requires HTTPS or localhost. Paste the code instead.')
+      scan(false)
+      return
+    }
     let stopped = false,
       stream: MediaStream | undefined
     const stop = () => stream?.getTracks().forEach((t) => t.stop())
     async function start() {
       try {
-        const reader = new Reader!({ formats: ['qr_code'] })
+        const reader = Reader ? new Reader({ formats: ['qr_code'] }) : null
+        const canvas = reader ? null : document.createElement('canvas')
+        const ctx = canvas?.getContext('2d', { willReadFrequently: true }) ?? null
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
         if (stopped || !camera.current) {
           stop()
@@ -615,17 +755,32 @@ function Gate({ venue, session, disabled }: { venue: string; session: Session; d
         video.srcObject = stream
         await video.play()
         while (!stopped) {
-          const [code] = await reader.detect(video)
-          if (code && !stopped) {
-            input(code.rawValue)
+          let raw: string | undefined
+          if (reader) {
+            const [code] = await reader.detect(video)
+            raw = code?.rawValue
+          } else if (canvas && ctx && video.videoWidth > 0 && video.videoHeight > 0) {
+            canvas.width = video.videoWidth
+            canvas.height = video.videoHeight
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+            const img = ctx.getImageData(0, 0, canvas.width, canvas.height)
+            raw = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' })?.data
+          }
+          if (raw && !stopped) {
+            input(raw)
             scan(false)
             break
           }
           await new Promise((r) => setTimeout(r, 180))
         }
-      } catch {
+      } catch (err) {
         if (!stopped) {
-          report('Camera unavailable. Paste the code instead.')
+          const denied = err instanceof DOMException && err.name === 'NotAllowedError'
+          report(
+            denied
+              ? 'Camera permission denied. Allow camera access or paste the code.'
+              : 'Camera unavailable. Paste the code instead.',
+          )
           scan(false)
         }
       }
@@ -660,30 +815,38 @@ function Gate({ venue, session, disabled }: { venue: string; session: Session; d
   }
   return (
     <form className="stack box" onSubmit={validate}>
-      <h2>Validate ticket</h2>
-      <div className="duo">
-        {['entry', 'exit'].map((d) => (
-          <button
-            type="button"
-            className="btn"
-            key={d}
-            disabled={busy}
-            aria-pressed={direction === d}
-            onClick={() => {
-              set(d)
-              show(undefined)
-            }}
-          >
-            {d === 'entry' ? 'Entry' : 'Exit'}
-          </button>
-        ))}
-      </div>
-      {Reader && navigator.mediaDevices && (
-        <button className="btn" disabled={disabled || busy} type="button" onClick={() => scan(!scanning)}>
-          <Camera size={18} />
-          {scanning ? 'Stop camera' : 'Scan with camera'}
-        </button>
+      <h2>{lockedDirection ? `Validate ${lockedDirection}` : 'Validate ticket'}</h2>
+      {!lockedDirection && (
+        <div className="duo">
+          {(['entry', 'exit'] as const).map((d) => (
+            <button
+              type="button"
+              className="btn"
+              key={d}
+              disabled={busy}
+              aria-pressed={direction === d}
+              onClick={() => {
+                set(d)
+                show(undefined)
+              }}
+            >
+              {d === 'entry' ? 'Entry' : 'Exit'}
+            </button>
+          ))}
+        </div>
       )}
+      <button
+        className="btn"
+        disabled={disabled || busy}
+        type="button"
+        onClick={() => {
+          report('')
+          scan(!scanning)
+        }}
+      >
+        <Camera size={18} />
+        {scanning ? 'Stop camera' : 'Scan with camera'}
+      </button>
       {scanning && <video ref={camera} muted playsInline />}
       <label>
         QR code
@@ -714,5 +877,350 @@ function Gate({ venue, session, disabled }: { venue: string; session: Session; d
         </h2>
       )}
     </form>
+  )
+}
+function CrowdLab({
+  days,
+  date,
+  pickDate,
+  session,
+  disabled,
+  records,
+}: {
+  days: string[]
+  date: string
+  pickDate: (d: string) => void
+  session: Session
+  disabled: boolean
+  records: CrowdRecord[]
+}) {
+  const [diagId, setDiagId] = useState('napier')
+  const [diag, setDiag] = useState<CrowdDiagnostics>()
+  const [yoloBusy, setYoloBusy] = useState(false)
+  const [yoloRes, setYoloRes] = useState<YoloRunResponse>()
+  const [webcamOn, setWebcamOn] = useState(false)
+  const [geoSim, setGeoSim] = useState(78)
+  const [geoRes, setGeoRes] = useState<GeofencePingResult>()
+  const [labErr, setLabErr] = useState('')
+  const webcamRef = useRef<HTMLVideoElement>(null)
+  const forecast = useFeed<CrowdForecastResponse>('/crowd/forecast?date=' + date)
+
+  useEffect(() => {
+    let dead = false
+    api<CrowdDiagnostics>('/crowd/' + encodeURIComponent(diagId))
+      .then((d) => {
+        if (!dead) setDiag(d)
+      })
+      .catch(() => {})
+    return () => {
+      dead = true
+    }
+  }, [diagId, records])
+
+  useEffect(() => {
+    if (!webcamOn || disabled) return
+    let stopped = false
+    let stream: MediaStream | undefined
+    const stop = () => stream?.getTracks().forEach((t) => t.stop())
+    async function startCam() {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error('no-camera')
+        }
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+        if (stopped || !webcamRef.current) {
+          stop()
+          return
+        }
+        webcamRef.current.srcObject = stream
+        await webcamRef.current.play()
+      } catch {
+        if (!stopped) {
+          setLabErr('Webcam unavailable. Use sample garden video or image upload.')
+          setWebcamOn(false)
+        }
+      }
+    }
+    void startCam()
+    return () => {
+      stopped = true
+      stop()
+    }
+  }, [webcamOn, disabled])
+
+  async function runSampleYolo() {
+    setYoloBusy(true)
+    setLabErr('')
+    try {
+      const res = await api<YoloRunResponse>('/crowd/yolo/sample', 'POST', { placeId: 'zoo' }, session)
+      setYoloRes(res)
+      refresh()
+    } catch (e) {
+      setLabErr(explain(e))
+    } finally {
+      setYoloBusy(false)
+    }
+  }
+
+  async function captureWebcamFrame() {
+    const video = webcamRef.current
+    if (!video || !video.videoWidth || !video.videoHeight) {
+      setLabErr('Webcam stream is not ready yet.')
+      return
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = video.videoWidth
+    canvas.height = video.videoHeight
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85)
+    setYoloBusy(true)
+    setLabErr('')
+    try {
+      const res = await api<YoloRunResponse>(
+        '/crowd/yolo/frame',
+        'POST',
+        { placeId: 'zoo', imageBase64: dataUrl },
+        session,
+      )
+      setYoloRes(res)
+      refresh()
+    } catch (e) {
+      setLabErr(explain(e))
+    } finally {
+      setYoloBusy(false)
+    }
+  }
+
+  async function uploadFrame(file: File | undefined) {
+    if (!file) return
+    setYoloBusy(true)
+    setLabErr('')
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result))
+        reader.onerror = () => reject(new Error('Read failed'))
+        reader.readAsDataURL(file)
+      })
+      const res = await api<YoloRunResponse>(
+        '/crowd/yolo/frame',
+        'POST',
+        { placeId: 'zoo', imageBase64: dataUrl },
+        session,
+      )
+      setYoloRes(res)
+      refresh()
+    } catch (e) {
+      setLabErr(explain(e))
+    } finally {
+      setYoloBusy(false)
+    }
+  }
+
+  async function updateGeofence(optIn: boolean) {
+    setLabErr('')
+    try {
+      const res = await api<GeofencePingResult>(
+        '/crowd/geofence/ping',
+        'POST',
+        {
+          placeId: 'palace',
+          optIn,
+          lng: 76.9581,
+          lat: 8.51068,
+          simulatedVisitors: geoSim,
+        },
+        session,
+      )
+      setGeoRes(res)
+      refresh()
+    } catch (e) {
+      setLabErr(explain(e))
+    }
+  }
+
+  return (
+    <div className="stack">
+      {labErr && (
+        <p role="alert" className="error">
+          {labErr}
+        </p>
+      )}
+      <article className="box stack">
+        <div className="row apart wrap">
+          <h2>Unified Crowd Engine · Primary-Source Provenance</h2>
+          <span className="sub">Counts are never summed across overlapping sensors</span>
+        </div>
+        <div className="crowd-grid">
+          {records.map((rec) => (
+            <button
+              key={rec.placeId}
+              type="button"
+              className="crowd-card"
+              aria-pressed={diagId === rec.placeId}
+              onClick={() => setDiagId(rec.placeId)}
+            >
+              <div className="row apart">
+                <strong>{rec.name ?? rec.placeId}</strong>
+                <span className={'tag ' + (rec.dataClass ?? 'simulated')}>{rec.dataClass}</span>
+              </div>
+              <div className="row apart sub">
+                <span>
+                  {rec.count}/{rec.capacity} ({rec.occupancyPercent}%)
+                </span>
+                <span>
+                  {rec.source} · {Math.round(rec.confidence * 100)}%
+                </span>
+              </div>
+            </button>
+          ))}
+        </div>
+        {diag && (
+          <div className="sub">
+            <b>{diag.name}</b> primary source: <code>{diag.primarySource}</code> · anti-double-counting:{' '}
+            {String(diag.antiDoubleCounting)} · auxiliary feeds stored:{' '}
+            {Object.entries(diag.observationsBySource)
+              .map(([src, obs]) => `${src}=${obs.count}`)
+              .join(', ')}
+          </div>
+        )}
+      </article>
+
+      <div className="ops-grid">
+        <article className="box stack">
+          <h3 className="row">
+            <Video size={17} />
+            P1 · YOLO Garden Counting (`zoo`)
+          </h3>
+          <p className="sub">
+            Processes sample garden video or an uploaded camera frame without adding into museum QR totals.
+          </p>
+          <button type="button" className="btn primary" disabled={disabled || yoloBusy} onClick={runSampleYolo}>
+            {yoloBusy ? 'Analyzing…' : 'Run YOLO on sample garden video'}
+          </button>
+          <div className="row wrap">
+            <button
+              type="button"
+              className="btn"
+              disabled={disabled || yoloBusy}
+              onClick={() => setWebcamOn((v) => !v)}
+            >
+              <Camera size={16} />
+              {webcamOn ? 'Stop webcam' : 'Start webcam'}
+            </button>
+            {webcamOn && (
+              <button
+                type="button"
+                className="btn"
+                disabled={disabled || yoloBusy}
+                onClick={captureWebcamFrame}
+              >
+                Capture & count frame
+              </button>
+            )}
+          </div>
+          {webcamOn && <video ref={webcamRef} muted playsInline className="cv-preview" />}
+          <label className="sub">
+            Or analyze local image
+            <input
+              type="file"
+              accept="image/*"
+              disabled={disabled || yoloBusy}
+              onChange={(e) => uploadFrame(e.target.files?.[0])}
+            />
+          </label>
+          {yoloRes && (
+            <div className="stack">
+              <div className="success">
+                {yoloRes.detector} · {yoloRes.rawDetections} people detected across {yoloRes.framesAnalyzed} frames →{' '}
+                {yoloRes.estimatedCount}/100 ({Math.round(yoloRes.confidence * 100)}% conf)
+              </div>
+              {yoloRes.annotatedImageBase64 && (
+                <img
+                  src={yoloRes.annotatedImageBase64}
+                  alt="Annotated pedestrian detection preview"
+                  className="cv-preview"
+                />
+              )}
+            </div>
+          )}
+        </article>
+
+        <article className="box stack">
+          <h3 className="row">
+            <MapPin size={17} />
+            P2 · GPS Geofencing (`palace`)
+          </h3>
+          <p className="sub">Opt-in tracking combined with simulated open-space visitors.</p>
+          <label>
+            Simulated open-space visitors ({geoSim})
+            <input
+              type="range"
+              min={10}
+              max={95}
+              value={geoSim}
+              onChange={(e) => setGeoSim(Number(e.target.value))}
+            />
+          </label>
+          <div className="row wrap">
+            <button type="button" className="btn" disabled={disabled} onClick={() => updateGeofence(true)}>
+              Publish opt-in + simulated geofence
+            </button>
+            <button type="button" className="btn" disabled={disabled} onClick={() => updateGeofence(false)}>
+              Clear opt-in ping
+            </button>
+          </div>
+          {geoRes && (
+            <div className="success">
+              {geoRes.count}/100 ({geoRes.optInVisitors} opt-in + {geoRes.simulatedVisitors} simulated ·{' '}
+              {geoRes.distanceMeters}m from center)
+            </div>
+          )}
+        </article>
+      </div>
+
+      <article className="box stack">
+        <div className="row apart wrap">
+          <h3 className="row">
+            <Sparkles size={17} />
+            P1 · Random Forest Crowd Forecast
+          </h3>
+          <select value={date} onChange={(e) => pickDate(e.target.value)}>
+            {days.map((d) => (
+              <option value={d} key={d}>
+                {dateLabel(d)}
+              </option>
+            ))}
+          </select>
+        </div>
+        {forecast.data ? (
+          <>
+            <p className="sub">
+              {forecast.data.model.algorithm} ({forecast.data.model.trees} trees · {forecast.data.model.trainingSamples}{' '}
+              synthetic rows · validation MAE {forecast.data.model.mae} visitors)
+            </p>
+            <div className="crowd-grid">
+              {forecast.data.forecasts.slice(0, 8).map((f, idx) => (
+                <div key={f.slotId ?? `${f.placeId}-${idx}`} className="crowd-card">
+                  <div className="row apart">
+                    <b>
+                      {f.placeId} · {f.startsAt ? time(f.startsAt) : ''}
+                    </b>
+                    <span className={f.level}>{f.occupancyPercent}%</span>
+                  </div>
+                  <div className="sub">
+                    ~{f.predictedWaitMin}m wait · conf {Math.round(f.confidence * 100)}% · {f.source}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : !forecast.error ? (
+          <SkeletonCard rows={2} label="Loading forecast…" />
+        ) : null}
+      </article>
+    </div>
   )
 }

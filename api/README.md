@@ -16,10 +16,11 @@ python -m app.run                 # http://127.0.0.1:8000
 - Health: `http://127.0.0.1:8000/health`
 - Advance simulated clock: `python -m scripts.advance_clock --minutes 90`
 - Live smoke: `python -m scripts.smoke`
+- Garden CV worker: `python -m scripts.yolo_worker --source sample --place zoo` (or `--source webcam`)
 
 State lives in `api/var/` (gitignored): `roamiq.sqlite3`, `guide.json` and `signing.key`.
 Set `ROAMIQ_SIGNING_SECRET`, `ROAMIQ_OPERATOR_USER` and `ROAMIQ_OPERATOR_PASSWORD` to override
-defaults. Demo operator: `operator` / `demo-pass`.
+defaults. Demo operator: `admin` / `admin`.
 
 ## Contract
 
@@ -43,6 +44,13 @@ Source of truth: `contracts/demo.json` and `web/src/contracts.ts` (owned by Code
   feedAgeSec, alert, cacheHits, ...diagnostics}`.
 - `GET /walk` serves the Antigravity manifest unchanged; six base tracks, optional Napier Malayalam
   `demoUrl`. No speech-generation endpoint exists.
+- `GET /crowd` → `{asOf, demoNow, records[]}` returning one primary normalized `CrowdRecord` per
+  attraction (`qr_scan`, `computer_vision`, `geofencing`, `prediction`, `simulation`) without summing
+  overlapping sources.
+- `GET /crowd/{placeId}` → primary record plus auxiliary non-summed source diagnostics.
+- `GET /crowd/forecast?date=YYYY-MM-DD` → Random Forest (`prediction`) future-slot crowd forecasts.
+- `POST /crowd/ingest`, `POST /crowd/yolo/sample`, `POST /crowd/yolo/frame` (operator-only) and
+  `POST /crowd/geofence/ping` (session opt-in/simulated) feed `crowd_observations` and `crowd_change_log`.
 
 Errors are `{code, message}`; 401/403 for access, 409 for conflicts (`slot_blocked` when paused),
 422 for invalid input. Money is integer paise, dates are IST `YYYY-MM-DD`, timestamps are ISO 8601

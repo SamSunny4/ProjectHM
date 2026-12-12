@@ -10,6 +10,9 @@ dependencies = [
     "tinydb>=4.9,<5",
     "itsdangerous>=2.2,<3",
     "httpx>=0.28,<1",
+    "numpy>=2.2,<3",
+    "scikit-learn>=1.8,<2",
+    "opencv-python>=4.11,<5",
 ]
 
 [project.optional-dependencies]

@@ -20,10 +20,15 @@ def main() -> None:
         results["health"] = http.get("/health").json()
         places = http.get("/api/v1/places").json()
         results["occupancy"] = {p["id"]: p["occupancy"] for p in places["places"]}
+        crowd = http.get("/api/v1/crowd").json()
+        results["crowd"] = {r["placeId"]: {"count": r["count"], "source": r["source"]} for r in crowd["records"]}
         day1 = results["health"]["demoNow"][:10]
         slots = http.get("/api/v1/slots", params={"date": day1}).json()
         results["slots"] = len(slots["slots"])
         results["pairs"] = len(slots["passPairs"])
+        forecast = http.get("/api/v1/crowd/forecast", params={"date": day1}).json()
+        results["forecastModel"] = forecast["model"]["algorithm"]
+        results["forecastCount"] = len(forecast["forecasts"])
 
         visitor = http.post("/api/v1/session", json={"role": "visitor"}).json()
         csrf = visitor["csrfToken"]

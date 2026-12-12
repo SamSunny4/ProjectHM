@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from .. import clock
+from . import crowd, forecast
 
 
 def allocated(conn, slot_id: str) -> int:
@@ -62,9 +63,10 @@ def slot_status(conn, slot, now: datetime) -> str:
     return "open"
 
 
-def _place_row(conn, place) -> dict:
-    occ = occupancy(conn, place["id"])
-    return {
+def _place_row(conn, place, now: datetime) -> dict:
+    primary = crowd.resolve_primary_record(conn, place["id"], now)
+    occ = primary["count"] if primary is not None else occupancy(conn, place["id"])
+    row = {
         "id": place["id"],
         "name": place["name"],
         "lng": place["lng"],
@@ -75,6 +77,18 @@ def _place_row(conn, place) -> dict:
         "waitMin": place["wait_min"],
         "bookable": bool(place["bookable"]),
     }
+    if primary is not None:
+        row.update(
+            {
+                "occupancyPercent": primary["occupancyPercent"],
+                "source": primary["source"],
+                "confidence": primary["confidence"],
+                "estimated": primary["estimated"],
+                "dataClass": primary["dataClass"],
+                "timestamp": primary["timestamp"],
+            }
+        )
+    return row
 
 
 def places_snapshot(store, cache, now: datetime) -> dict:
@@ -84,7 +98,7 @@ def places_snapshot(store, cache, now: datetime) -> dict:
             return {
                 "asOf": clock.wall_iso(),
                 "demoNow": clock.utc_iso(now),
-                "places": [_place_row(conn, p) for p in places],
+                "places": [_place_row(conn, p, now) for p in places],
             }
 
     return cache.get("places", produce)
@@ -137,6 +151,13 @@ def find_pair(conn, slot_ids: list[str]) -> dict | None:
 def _slot_row(conn, slot, now: datetime) -> dict:
     alloc = allocated(conn, slot["id"])
     place = conn.execute("SELECT price_paise,capacity FROM places WHERE id=?", (slot["place_id"],)).fetchone()
+    pred = forecast.predict_slot(
+        slot["place_id"],
+        slot["day"],
+        int(slot["start_min"]),
+        slot_id=slot["id"],
+        starts_at=slot["starts_at"],
+    )
     return {
         "id": slot["id"],
         "placeId": slot["place_id"],
@@ -152,6 +173,12 @@ def _slot_row(conn, slot, now: datetime) -> dict:
         "waitMin": slot["wait_min"],
         "level": wait_level(slot["wait_min"]),
         "pricePaise": place["price_paise"],
+        "forecastCount": pred["count"],
+        "forecastOccupancyPercent": pred["occupancyPercent"],
+        "forecastWaitMin": pred["predictedWaitMin"],
+        "forecastLevel": pred["level"],
+        "forecastConfidence": pred["confidence"],
+        "forecastSource": "prediction",
     }
 
 
@@ -179,6 +206,7 @@ def slots_snapshot(store, cache, day: str, now: datetime) -> dict:
                 "slots": items,
                 "passPairs": pass_pairs(conn, day, eligible_only=True),
                 "suggestion": suggest_single(items),
+                "agentRecommendation": forecast.agent_recommendation(items),
             }
 
     return cache.get(f"slots:{day}", produce)

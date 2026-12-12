@@ -79,7 +79,10 @@ test("six complete tracks, offline reload, seeking, transcript, memory, atomic u
   ).not.toBeEnabled();
   await page.getByRole("button", { name: "Explore", exact: true }).click();
   await expect(page.locator(".riq-card-main")).toBeVisible();
-  await page.getByRole("button", { name: "Operator" }).click();
+  await expect(page.getByRole("button", { name: /Operator|QR scanner|Gate/i })).toHaveCount(0);
+  await page.goto("/operator");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeDisabled();
+  await page.goto("/scanner");
   await expect(page.getByRole("button", { name: "Sign in" })).toBeDisabled();
 });
 test("optional test clip, then offline decode error falls back once to Malayalam", async ({

@@ -24,9 +24,14 @@ test("separate visitor and operator profiles · sales controls, atomic pass, gat
     baseURL,
     viewport: { width: 1280, height: 800 },
   });
+  const scanner = await browser.newPage({
+    baseURL,
+    viewport: { width: 1280, height: 800 },
+  });
   const errors: string[] = [];
-  for (const p of [page, ops]) p.on("pageerror", (e) => errors.push(e.message));
+  for (const p of [page, ops, scanner]) p.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
+  await expect(page.getByRole("button", { name: /Operator|QR scanner|Gate/i })).toHaveCount(0);
   await expect(page.locator(".riq-card-main")).toContainText("74/100");
   await expect(page.locator(".riq-quieter-box")).toContainText("Gallery");
   await page.getByRole("tab", { name: /Kanakakkunnu/ }).click();
@@ -64,14 +69,15 @@ test("separate visitor and operator profiles · sales controls, atomic pass, gat
   expect((await again.json()).ref).toBe(order.ref);
   await page.reload();
   await expect(page.locator(".qr")).toHaveCount(2);
-  await ops.goto("/admin");
-  await ops.getByLabel("Username").fill("operator");
+  await ops.goto("/operator");
+  await ops.getByLabel("Username").fill("admin");
   await ops.getByLabel("Password").fill(process.env.ROAMIQ_E2E_PASSWORD!);
   const signin = ops.waitForResponse(
     (r) => r.url().endsWith("/session") && r.request().method() === "POST",
   );
   await btn(ops, "Sign in").click();
   const staff = { "X-CSRF-Token": (await (await signin).json()).csrfToken };
+  await expect(btn(ops, "Gate")).toHaveCount(0);
   await ops.getByLabel("Reference").fill(order.ref);
   await ops.locator(".list button").click();
   await expect(ops.locator(".orders article")).toContainText("Napier Museum");
@@ -116,11 +122,18 @@ test("separate visitor and operator profiles · sales controls, atomic pass, gat
   expect([409, 422]).toContain(capacity.status());
   await page.getByRole("button", { name: "Explore", exact: true }).click();
   await expect(page.locator(".riq-card-main")).toContainText("74/100");
-  await btn(ops, "Gate").click();
+  await scanner.goto("/scanner/entry");
+  await expect(scanner.getByRole("heading", { name: "Entry QR scanner sign in" })).toBeVisible();
+  await scanner.getByLabel("Username").fill("admin");
+  await scanner.getByLabel("Password").fill(process.env.ROAMIQ_E2E_PASSWORD!);
+  await btn(scanner, "Sign in").click();
+  await expect(scanner.getByRole("heading", { name: "Entry QR scanner" })).toBeVisible();
+  await expect(btn(scanner, "Exit")).toHaveCount(0);
+  await expect(scanner.getByRole("navigation")).toHaveCount(0);
   async function scan(token: string, result: string) {
-    await ops.getByLabel("QR code").fill(token);
-    await btn(ops, /Validate (entry|exit)/).click();
-    await expect(ops.getByRole("status")).toContainText(result);
+    await scanner.getByLabel("QR code").fill(token);
+    await btn(scanner, /Validate (entry|exit)/).click();
+    await expect(scanner.getByRole("status")).toContainText(result);
   }
   const start = Date.now();
   await scan(napier, "Accepted");
@@ -130,11 +143,13 @@ test("separate visitor and operator profiles · sales controls, atomic pass, gat
   const elapsed = Date.now() - start;
   expect(elapsed).toBeLessThan(4000);
   await scan(napier, "Rejected");
-  await expect(ops.getByRole("status")).toContainText("75");
-  await ops.getByLabel("Venue").selectOption("gallery");
+  await expect(scanner.getByRole("status")).toContainText("75");
+  await scanner.getByLabel("Venue").selectOption("gallery");
   await scan(gallery, "Rejected");
-  await ops.getByLabel("Venue").selectOption("napier");
-  await btn(ops, "Exit").click();
+  await scanner.goto("/scanner/exit");
+  await expect(scanner.getByRole("heading", { name: "Exit QR scanner" })).toBeVisible();
+  await expect(btn(scanner, "Entry")).toHaveCount(0);
+  await scanner.getByLabel("Venue").selectOption("napier");
   await scan(napier, "Accepted");
   await expect(page.locator(".riq-card-main")).toContainText("74/100", {
     timeout: 4000,
@@ -180,11 +195,10 @@ test("separate visitor and operator profiles · sales controls, atomic pass, gat
       })
     ).status(),
   ).toBe(403);
-  await btn(ops, "Gate").click();
-  await ops.getByLabel("Venue").selectOption("gallery");
+  await scanner.getByLabel("Venue").selectOption("gallery");
   await scan(code, "Rejected");
-  await expect(ops.getByRole("alert")).toContainText("rejected");
-  await snapshot(ops, "gate");
+  await expect(scanner.getByRole("alert")).toContainText("rejected");
+  await snapshot(scanner, "gate");
   const day =
     order.tickets[0].startsAt?.slice(0, 10) ??
     (await (await request.get(path + "/places")).json()).demoNow.slice(0, 10);
@@ -230,6 +244,8 @@ test("separate visitor and operator profiles · sales controls, atomic pass, gat
     );
   await btn(ops, "Sign out").click();
   await expect(btn(ops, "Sign in")).toBeVisible();
+  await btn(scanner, "Sign out").click();
+  await expect(btn(scanner, "Sign in")).toBeVisible();
   expect(errors).toEqual([]);
-  await ops.close();
+  await Promise.all([ops.close(), scanner.close()]);
 });

@@ -7,11 +7,18 @@ self.addEventListener('fetch', (event) => {
   if (new URL(request.url).searchParams.has('save')) return
   if (request.method !== 'GET' || origin !== self.location.origin || pathname.startsWith('/api/')) return
   const navigation =
-    request.mode === 'navigate' && /^\/(book(\/[\w-]+)?|walk|wallet|admin)?\/?$/.test(pathname)
+    request.mode === 'navigate' &&
+    /^\/(book(\/[\w-]+)?|walk|wallet|operator|scanner(\/(entry|exit))?)?\/?$/.test(pathname)
   if (
     !navigation &&
     !/^\/(guide|map|assets)\//.test(pathname) &&
-    !['/manifest.webmanifest', '/tourism-logo.svg'].includes(pathname)
+    ![
+      '/manifest.webmanifest',
+      '/tourism-logo.svg',
+      '/icon-192.png',
+      '/icon-512.png',
+      '/apple-touch-icon.png',
+    ].includes(pathname)
   )
     return
   event.respondWith(serve(request, navigation ? '/index.html' : pathname))

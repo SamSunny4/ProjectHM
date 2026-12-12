@@ -27,8 +27,8 @@ class Settings:
         self.walk_source = Path(os.getenv("ROAMIQ_WALK_SOURCE", str(repo_root / "guide" / "content" / "walk.json")))
         # No predictable secret in source: env override or a local gitignored key.
         self.signing_secret = os.getenv("ROAMIQ_SIGNING_SECRET") or self._local_secret()
-        self.operator_user = os.getenv("ROAMIQ_OPERATOR_USER", "operator")
-        self.operator_password = os.getenv("ROAMIQ_OPERATOR_PASSWORD", "demo-pass")
+        self.operator_user = os.getenv("ROAMIQ_OPERATOR_USER", "admin")
+        self.operator_password = os.getenv("ROAMIQ_OPERATOR_PASSWORD", "admin")
         self.allowed_origins = [
             o.strip()
             for o in os.getenv(

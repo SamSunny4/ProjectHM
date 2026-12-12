@@ -44,7 +44,7 @@ def _login_response(env, password: str):
     c = TestClient(env.app)
     return c.post(
         "/api/v1/session",
-        json={"role": "operator", "username": "operator", "password": password},
+        json={"role": "operator", "username": "admin", "password": password},
     )
 
 

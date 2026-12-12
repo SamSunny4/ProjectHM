@@ -39,7 +39,7 @@ def env(tmp_path, monkeypatch):
     )
 
 
-def role_client(env, role: str = "visitor", username: str = "operator", password: str = "demo-pass"):
+def role_client(env, role: str = "visitor", username: str = "admin", password: str = "admin"):
     client = TestClient(env.app)
     body = {"role": role}
     if role == "operator":

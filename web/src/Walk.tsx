@@ -3,6 +3,7 @@ import { CheckCircle2, Download, RefreshCw } from 'lucide-react'
 import type { Mount, Walk } from './contracts'
 import { api } from './data'
 import { download, savedWalk } from './offline'
+import { SkeletonCard } from './Skeleton'
 
 export function AudioWalk({ online }: { online: boolean }) {
   const [walk, setWalk] = useState<Walk>()
@@ -101,6 +102,11 @@ export function AudioWalk({ online }: { online: boolean }) {
           </p>
         )}
       </section>
+      {!walk && !error && (
+        <section className="page">
+          <SkeletonCard rows={3} hasAction label="Loading walk…" />
+        </section>
+      )}
       <div ref={container} />
     </>
   )

@@ -1,0 +1,535 @@
+{
+  "type": "FeatureCollection",
+  "name": "thiruvananthapuram-tourist-spots",
+  "attribution": "Coordinates sourced from Wikipedia / OpenStreetMap Nominatim; crowd numbers synthetic.",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "napier",
+        "name": "Napier Museum",
+        "category": "Museum Walk",
+        "area": "Museum Rd",
+        "era": "1880 · Indo-Saracenic",
+        "summary": "Art and natural history museum designed by Robert Chisholm with Kerala roofs and Gothic arches.",
+        "syntheticOccupancy": 74,
+        "syntheticLevel": "Moderate",
+        "syntheticWaitMin": 15,
+        "model3d": "napier"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.95515,
+          8.50893
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "gallery",
+        "name": "Sree Chithra Art Gallery",
+        "category": "Museum Walk",
+        "area": "Museum Grounds",
+        "era": "1935 · Royal Collection",
+        "summary": "Established in 1935 on the northern museum grounds; renowned for Raja Ravi Varma paintings.",
+        "syntheticOccupancy": 18,
+        "syntheticLevel": "Low",
+        "syntheticWaitMin": 5,
+        "model3d": "gallery"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.95513,
+          8.51105
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "palace",
+        "name": "Kanakakkunnu Palace grounds",
+        "category": "Museum Walk",
+        "area": "Kanakakkunnu Hill",
+        "era": "Travancore · Cultural Grounds",
+        "summary": "Brick palace grounds and Nishagandhi open-air venue hosting classical dance and cultural events.",
+        "syntheticOccupancy": 81,
+        "syntheticLevel": "High",
+        "syntheticWaitMin": 25,
+        "model3d": "palace"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.9581,
+          8.51068
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zoo",
+        "name": "Thiruvananthapuram Zoo & Gardens",
+        "category": "Museums & Science",
+        "area": "Museum Compound",
+        "era": "1857 · Botanical Park",
+        "summary": "One of India’s oldest zoological and botanical gardens nestled beside Napier Museum.",
+        "syntheticOccupancy": 52,
+        "syntheticLevel": "Moderate",
+        "syntheticWaitMin": 10,
+        "model3d": "pavilion"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.955,
+          8.512
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "keralam-museum",
+        "name": "Keralam · Museum of History & Heritage",
+        "category": "Museums & Science",
+        "area": "Park View",
+        "era": "3000+ Years Heritage",
+        "summary": "Documents over 3,000 years of Kerala’s archaeological and cultural history.",
+        "syntheticOccupancy": 24,
+        "syntheticLevel": "Low",
+        "syntheticWaitMin": 5,
+        "model3d": "pavilion"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.95381,
+          8.50818
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "observatory",
+        "name": "Trivandrum Observatory",
+        "category": "Museums & Science",
+        "area": "Observatory Hill",
+        "era": "1837 · Hilltop Dome",
+        "summary": "Historic astronomical and meteorological observatory perched on Observatory Hill.",
+        "syntheticOccupancy": 22,
+        "syntheticLevel": "Low",
+        "syntheticWaitMin": 5,
+        "model3d": "dome"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.95832,
+          8.5085
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "state-library",
+        "name": "State Central Library",
+        "category": "Heritage",
+        "area": "Palayam",
+        "era": "1829 · Gothic Brick",
+        "summary": "Historic red-brick Trivandrum Public Library dating back to Maharaja Swathi Thirunal.",
+        "syntheticOccupancy": 34,
+        "syntheticLevel": "Low",
+        "syntheticWaitMin": 5,
+        "model3d": "napier"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.95224,
+          8.50639
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "niyamasabha",
+        "name": "Niyamasabha Mandiram",
+        "category": "Heritage",
+        "area": "Vikas Bhavan / Palayam",
+        "era": "1998 · Kerala Classical",
+        "summary": "Seat of the Kerala Legislative Assembly featuring classical architecture, gardens, and grand assembly dome.",
+        "syntheticOccupancy": 41,
+        "syntheticLevel": "Moderate",
+        "syntheticWaitMin": 10,
+        "model3d": "dome"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.9487,
+          8.5067
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "planetarium",
+        "name": "Priyadarsini Planetarium & Science Museum",
+        "category": "Museums & Science",
+        "area": "PMG Junction",
+        "era": "1984 · Sky Theatre",
+        "summary": "Kerala Science & Technology Museum and tilted-dome planetarium in the heart of Trivandrum.",
+        "syntheticOccupancy": 48,
+        "syntheticLevel": "Moderate",
+        "syntheticWaitMin": 12,
+        "model3d": "dome"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.94658,
+          8.50968
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "palayam-cathedral",
+        "name": "St. Joseph's Metropolitan Cathedral",
+        "category": "Sacred",
+        "area": "Palayam",
+        "era": "1873 · Twin Spires",
+        "summary": "Historic twin-spired Gothic cathedral (Palayam Palli) facing Palayam Juma Mosque.",
+        "syntheticOccupancy": 29,
+        "syntheticLevel": "Low",
+        "syntheticWaitMin": 5,
+        "model3d": "cathedral"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.95157,
+          8.50431
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "palayam-mosque",
+        "name": "Palayam Juma Masjid",
+        "category": "Sacred",
+        "area": "Palayam",
+        "era": "Landmark Harmony Hub",
+        "summary": "Iconic Juma Masjid in Palayam standing beside St. Joseph’s Cathedral and Ganapathi Temple.",
+        "syntheticOccupancy": 36,
+        "syntheticLevel": "Low",
+        "syntheticWaitMin": 5,
+        "model3d": "dome"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.95056,
+          8.50361
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "secretariat",
+        "name": "Kerala Government Secretariat",
+        "category": "Heritage",
+        "area": "Statue · MG Road",
+        "era": "1869 · Neoclassical",
+        "summary": "19th-century neoclassical Darbar Hall and clock-tower administrative complex on MG Road.",
+        "syntheticOccupancy": 58,
+        "syntheticLevel": "Moderate",
+        "syntheticWaitMin": 12,
+        "model3d": "secretariat"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.9495,
+          8.4972
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "padmanabhaswamy",
+        "name": "Sree Padmanabhaswamy Temple",
+        "category": "Sacred",
+        "area": "East Fort",
+        "era": "7-Tier Dravidian Gopuram",
+        "summary": "Historic Vishnu temple in East Fort famed for its towering seven-tiered gilded gopuram and Padmatheertham.",
+        "syntheticOccupancy": 86,
+        "syntheticLevel": "High",
+        "syntheticWaitMin": 30,
+        "model3d": "gopuram"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.94389,
+          8.4827
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "kuthiramalika",
+        "name": "Kuthiramalika Palace Museum",
+        "category": "Heritage",
+        "area": "East Fort",
+        "era": "1840s · Mansion of Horses",
+        "summary": "Travancore palace built by Swathi Thirunal featuring 122 hand-carved wooden horse brackets.",
+        "syntheticOccupancy": 31,
+        "syntheticLevel": "Low",
+        "syntheticWaitMin": 6,
+        "model3d": "palace"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.94545,
+          8.48234
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "attukal",
+        "name": "Attukal Bhagavathy Temple",
+        "category": "Sacred",
+        "area": "Attukal",
+        "era": "Pongala Heritage Shrine",
+        "summary": "Revered shrine two kilometres south of East Fort famous for the annual Attukal Pongala festival.",
+        "syntheticOccupancy": 67,
+        "syntheticLevel": "Moderate",
+        "syntheticWaitMin": 18,
+        "model3d": "gopuram"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.9555,
+          8.46986
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "kowdiar",
+        "name": "Kowdiar Palace",
+        "category": "Heritage",
+        "area": "Kowdiar Square",
+        "era": "1934 · Travancore Royal",
+        "summary": "Regal residence completed in 1934 by Maharaja Chithira Thirunal at the northern end of Kowdiar Avenue.",
+        "syntheticOccupancy": 28,
+        "syntheticLevel": "Low",
+        "syntheticWaitMin": 5,
+        "model3d": "palace"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.96322,
+          8.52401
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "shankumugham",
+        "name": "Shankumugham Beach",
+        "category": "Coast & Lakes",
+        "area": "Western Coast",
+        "era": "Sunset Coastline",
+        "summary": "Expansive sunset shore beside the airport featuring Kanayi Kunhiraman’s Matsya Kanyaka sculpture.",
+        "syntheticOccupancy": 77,
+        "syntheticLevel": "High",
+        "syntheticWaitMin": 15,
+        "model3d": "pavilion"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.91237,
+          8.48113
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "veli",
+        "name": "Veli Lake & Tourist Village",
+        "category": "Coast & Lakes",
+        "area": "Veli Lagoon",
+        "era": "Floating Bridge & Lake",
+        "summary": "Scenic backwater lagoon meeting the Arabian Sea with sculptures, gardens, and a floating bridge.",
+        "syntheticOccupancy": 38,
+        "syntheticLevel": "Low",
+        "syntheticWaitMin": 5,
+        "model3d": "pavilion"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.88829,
+          8.50976
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "vssc-thumba",
+        "name": "Vikram Sarabhai Space Centre · Thumba",
+        "category": "Museums & Science",
+        "area": "Thumba Coast",
+        "era": "1963 · Space Heritage",
+        "summary": "Birthplace of India’s space programme on the geomagnetic equator; home to the Space Museum.",
+        "syntheticOccupancy": 26,
+        "syntheticLevel": "Low",
+        "syntheticWaitMin": 5,
+        "model3d": "lighthouse"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.87167,
+          8.53
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "technopark",
+        "name": "Technopark Phase 1 (Travancore Hall)",
+        "category": "Heritage",
+        "area": "Kazhakootam",
+        "era": "1990 · Tech Campus",
+        "summary": "India’s pioneering IT campus in Kazhakootam featuring Travancore Hall and lush landscaped grounds.",
+        "syntheticOccupancy": 44,
+        "syntheticLevel": "Moderate",
+        "syntheticWaitMin": 8,
+        "model3d": "secretariat"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.881,
+          8.558
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "vellayani",
+        "name": "Vellayani Freshwater Lake",
+        "category": "Coast & Lakes",
+        "area": "Vellayani",
+        "era": "Freshwater Lake",
+        "summary": "Tranquil southern freshwater lake framed by coconut groves and calm cycling causeways.",
+        "syntheticOccupancy": 16,
+        "syntheticLevel": "Low",
+        "syntheticWaitMin": 4,
+        "model3d": "pavilion"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.99383,
+          8.43263
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "halcyon",
+        "name": "Halcyon Castle (Kovalam Palace)",
+        "category": "Heritage",
+        "area": "Kovalam Cliff",
+        "era": "1932 · Coastal Retreat",
+        "summary": "1932 Travancore coastal retreat perched above Kovalam’s crescent bays.",
+        "syntheticOccupancy": 33,
+        "syntheticLevel": "Low",
+        "syntheticWaitMin": 5,
+        "model3d": "palace"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.97236,
+          8.39299
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "kovalam-beach",
+        "name": "Kovalam Crescent Beaches",
+        "category": "Coast & Lakes",
+        "area": "Kovalam",
+        "era": "Coastal Bay",
+        "summary": "Iconic three-bay Arabian Sea coastline 13 km south of Trivandrum center.",
+        "syntheticOccupancy": 79,
+        "syntheticLevel": "High",
+        "syntheticWaitMin": 20,
+        "model3d": "pavilion"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.9787,
+          8.4004
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "vizhinjam-lighthouse",
+        "name": "Vizhinjam (Kovalam) Lighthouse",
+        "category": "Coast & Lakes",
+        "area": "Kurumkal Hill · Kovalam",
+        "era": "1972 · 36m Beacon Tower",
+        "summary": "Red-and-white banded 36-metre headland lighthouse overlooking Lighthouse Beach and Vizhinjam bay.",
+        "syntheticOccupancy": 64,
+        "syntheticLevel": "Moderate",
+        "syntheticWaitMin": 14,
+        "model3d": "lighthouse"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.97965,
+          8.38289
+        ]
+      }
+    }
+  ]
+}

@@ -20,7 +20,7 @@ from .cache import MemoryCache
 from .config import Settings
 from .db import Store
 from .metrics import Metrics
-from .routes import admin, bookings, events, places, session, walk
+from .routes import admin, bookings, crowd, events, places, session, walk
 from .security import TicketSigner
 
 log = logging.getLogger("roamiq")
@@ -32,6 +32,8 @@ def _seed_if_missing(settings: Settings, store: Store) -> None:
         row = conn.execute("SELECT value FROM meta WHERE key='day1'").fetchone()
     if row is None:
         seed.reset(settings, store)
+    else:
+        seed.ensure_attraction_sources(store)
 
 
 async def _cdc_loop(app: FastAPI) -> None:
@@ -51,6 +53,18 @@ async def _cdc_loop(app: FastAPI) -> None:
                 if bus.publish_cdc(row):
                     with store.write() as (conn, _):
                         conn.execute("UPDATE change_log SET published=1 WHERE id=?", (row["id"],))
+            with store.read() as conn:
+                crowd_rows = [
+                    dict(r)
+                    for r in conn.execute(
+                        "SELECT id,obs_id,place_id,source,committed_at FROM crowd_change_log "
+                        "WHERE published=0 ORDER BY id LIMIT 50"
+                    ).fetchall()
+                ]
+            for crow in crowd_rows:
+                if bus.publish_crowd_cdc(crow):
+                    with store.write() as (conn, _):
+                        conn.execute("UPDATE crowd_change_log SET published=1 WHERE id=?", (crow["id"],))
         except Exception as exc:  # keep the demo alive; polling remains the fallback
             log.warning(json.dumps({"event": "cdc_loop_error", "reason": type(exc).__name__}))
         await asyncio.sleep(0.5)
@@ -138,6 +152,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api = "/api/v1"
     app.include_router(session.router, prefix=api)
     app.include_router(places.router, prefix=api)
+    app.include_router(crowd.router, prefix=api)
     app.include_router(bookings.router, prefix=api)
     app.include_router(walk.router, prefix=api)
     app.include_router(admin.router, prefix=api)

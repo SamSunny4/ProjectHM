@@ -6,6 +6,7 @@ import json
 
 from .. import clock
 from ..errors import ApiError
+from . import crowd, forecast
 from .places import allocated, occupancy
 
 
@@ -272,6 +273,8 @@ def metrics_snapshot(store, cache, bus, metrics, now) -> dict:
         scan_counts = {r["result"]: r["n"] for r in ledger}
         committed = conn.execute("SELECT COUNT(*) AS n FROM change_log").fetchone()["n"]
         unpublished = conn.execute("SELECT COUNT(*) AS n FROM change_log WHERE published=0").fetchone()["n"]
+        crowd_committed = conn.execute("SELECT COUNT(*) AS n FROM crowd_change_log").fetchone()["n"]
+        crowd_unpublished = conn.execute("SELECT COUNT(*) AS n FROM crowd_change_log WHERE published=0").fetchone()["n"]
     snapshot = metrics.snapshot()
     cache_stats = cache.stats()
     accepted = scan_counts.get("accepted", 0)
@@ -305,4 +308,7 @@ def metrics_snapshot(store, cache, bus, metrics, now) -> dict:
         "cache": cache_stats,
         "events": bus.status(),
         "cdc": {"committed": committed, "unpublished": unpublished},
+        "crowdCdc": {"committed": crowd_committed, "unpublished": crowd_unpublished},
+        "crowdSources": crowd.summary_by_class(store, now),
+        "forecastModel": forecast.model_metadata(),
     }

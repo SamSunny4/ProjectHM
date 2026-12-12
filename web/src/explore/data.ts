@@ -87,6 +87,15 @@ function rectPoly(cx: number, cy: number, halfW: number, halfH: number): number[
   ]]
 }
 
+function circlePoly(cx: number, cy: number, rx: number, ry: number, sides = 10): number[][][] {
+  const ring: number[][] = []
+  for (let i = 0; i <= sides; i++) {
+    const theta = (i % sides) * ((Math.PI * 2) / sides)
+    ring.push([cx + Math.cos(theta) * rx, cy + Math.sin(theta) * ry])
+  }
+  return [ring]
+}
+
 /** Local dark-navy park grounds, lawns, and ponds. */
 export const PARK_ZONES_GEOJSON: GeoJSON.FeatureCollection<GeoJSON.Polygon> = {
   type: 'FeatureCollection',
@@ -314,21 +323,35 @@ const TREE_CENTERS: ReadonlyArray<[number, number, number]> = [
   [76.9588, 8.5094, 6.4],
 ]
 
-/** Volumetric 3D tree canopy clusters inside park zones. */
+/** Volumetric multi-tier rounded 3D tree canopy clusters inside park zones. */
 export const TREE_CANOPIES_GEOJSON: GeoJSON.FeatureCollection<GeoJSON.Polygon> = {
   type: 'FeatureCollection',
-  features: TREE_CENTERS.map(([cx, cy, h], i) => ({
-    type: 'Feature',
-    properties: {
-      base: 1.5,
-      height: h,
-      color: i % 2 === 0 ? '#12463d' : '#185449',
+  features: TREE_CENTERS.flatMap(([cx, cy, h], i) => [
+    {
+      type: 'Feature' as const,
+      properties: {
+        base: 1.4,
+        height: Number((h * 0.72).toFixed(2)),
+        color: i % 2 === 0 ? '#124f42' : '#165a4b',
+      },
+      geometry: {
+        type: 'Polygon' as const,
+        coordinates: circlePoly(cx, cy, 0.00013, 0.00011, 10),
+      },
     },
-    geometry: {
-      type: 'Polygon',
-      coordinates: rectPoly(cx, cy, 0.00010, 0.00009),
+    {
+      type: 'Feature' as const,
+      properties: {
+        base: Number((h * 0.62).toFixed(2)),
+        height: Number((h * 1.08).toFixed(2)),
+        color: i % 2 === 0 ? '#1b6d59' : '#217c66',
+      },
+      geometry: {
+        type: 'Polygon' as const,
+        coordinates: circlePoly(cx, cy, 0.000085, 0.000072, 10),
+      },
     },
-  })),
+  ]),
 }
 
 export const CONTEXT_BLOCKS_GEOJSON: GeoJSON.FeatureCollection<GeoJSON.Polygon> = {
@@ -374,96 +397,121 @@ export const NAPIER_PARTS_GEOJSON: GeoJSON.FeatureCollection<GeoJSON.Polygon> = 
     {
       type: 'Feature',
       properties: { id: 'napier-plinth', base: 0, height: 2.5, color: '#6b5b4e' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95515, 8.50893, 0.00044, 0.00019) },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95515, 8.50893, 0.00048, 0.00021) },
     },
     {
       type: 'Feature',
-      properties: { id: 'napier-west-wall', base: 2.5, height: 11, color: '#eadcc3' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95484, 8.50893, 0.00011, 0.00014) },
+      properties: { id: 'napier-west-wall', base: 2.5, height: 11, color: '#f3e3c3' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95484, 8.50893, 0.000115, 0.000145) },
     },
     {
       type: 'Feature',
-      properties: { id: 'napier-west-roof-1', base: 11, height: 14.2, color: '#b54535' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95484, 8.50893, 0.00013, 0.00016) },
+      properties: { id: 'napier-west-glow', base: 4.5, height: 7.4, color: '#fbcf74' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95484, 8.50893, 0.00012, 0.00015) },
     },
     {
       type: 'Feature',
-      properties: { id: 'napier-west-roof-2', base: 14.2, height: 16.8, color: '#9c3428' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95484, 8.50893, 0.00007, 0.00010) },
+      properties: { id: 'napier-west-roof-1', base: 11, height: 14.5, color: '#c44b3b' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95484, 8.50893, 0.000135, 0.000165) },
     },
     {
       type: 'Feature',
-      properties: { id: 'napier-east-wall', base: 2.5, height: 11, color: '#eadcc3' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95546, 8.50893, 0.00011, 0.00014) },
+      properties: { id: 'napier-west-roof-2', base: 14.5, height: 17.2, color: '#a23629' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95484, 8.50893, 0.000075, 0.000105) },
     },
     {
       type: 'Feature',
-      properties: { id: 'napier-east-roof-1', base: 11, height: 14.2, color: '#b54535' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95546, 8.50893, 0.00013, 0.00016) },
+      properties: { id: 'napier-east-wall', base: 2.5, height: 11, color: '#f3e3c3' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95546, 8.50893, 0.000115, 0.000145) },
     },
     {
       type: 'Feature',
-      properties: { id: 'napier-east-roof-2', base: 14.2, height: 16.8, color: '#9c3428' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95546, 8.50893, 0.00007, 0.00010) },
+      properties: { id: 'napier-east-glow', base: 4.5, height: 7.4, color: '#fbcf74' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95546, 8.50893, 0.00012, 0.00015) },
     },
     {
       type: 'Feature',
-      properties: { id: 'napier-center-wall', base: 2.5, height: 15.5, color: '#f5ead6' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95515, 8.50893, 0.00018, 0.00016) },
+      properties: { id: 'napier-east-roof-1', base: 11, height: 14.5, color: '#c44b3b' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95546, 8.50893, 0.000135, 0.000165) },
     },
     {
       type: 'Feature',
-      properties: { id: 'napier-center-band', base: 10.5, height: 11.6, color: '#992d22' },
+      properties: { id: 'napier-east-roof-2', base: 14.5, height: 17.2, color: '#a23629' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95546, 8.50893, 0.000075, 0.000105) },
+    },
+    {
+      type: 'Feature',
+      properties: { id: 'napier-center-wall', base: 2.5, height: 16, color: '#fbf0d9' },
       geometry: { type: 'Polygon', coordinates: rectPoly(76.95515, 8.50893, 0.000185, 0.000165) },
     },
     {
       type: 'Feature',
-      properties: { id: 'napier-center-roof-1', base: 15.5, height: 20, color: '#c44b3b' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95515, 8.50893, 0.00021, 0.00018) },
+      properties: { id: 'napier-center-glow', base: 4.5, height: 8.5, color: '#ffd984' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95515, 8.50893, 0.00019, 0.00017) },
     },
     {
       type: 'Feature',
-      properties: { id: 'napier-center-roof-2', base: 20, height: 24.2, color: '#a9382a' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95515, 8.50893, 0.00014, 0.00012) },
+      properties: { id: 'napier-center-band', base: 10.5, height: 11.8, color: '#992d22' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95515, 8.50893, 0.000192, 0.000172) },
     },
     {
       type: 'Feature',
-      properties: { id: 'napier-center-lantern', base: 24.2, height: 28.5, color: '#df5c45' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95515, 8.50893, 0.000075, 0.000075) },
+      properties: { id: 'napier-center-roof-1', base: 16, height: 20.5, color: '#cd5140' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95515, 8.50893, 0.000215, 0.000185) },
     },
     {
       type: 'Feature',
-      properties: { id: 'napier-spire', base: 28.5, height: 32, color: '#fbbf24' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95515, 8.50893, 0.000025, 0.000025) },
+      properties: { id: 'napier-center-roof-2', base: 20.5, height: 24.8, color: '#b03c2e' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95515, 8.50893, 0.000145, 0.000125) },
+    },
+    {
+      type: 'Feature',
+      properties: { id: 'napier-center-lantern', base: 24.8, height: 29.2, color: '#e66048' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95515, 8.50893, 0.00008, 0.00008) },
+    },
+    {
+      type: 'Feature',
+      properties: { id: 'napier-spire', base: 29.2, height: 33, color: '#fbbf24' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95515, 8.50893, 0.000028, 0.000028) },
     },
 
     // --- SREE CHITHRA ART GALLERY ([76.95513, 8.51105]) ---
     {
       type: 'Feature',
-      properties: { id: 'gallery-walls', base: 0, height: 8.5, color: '#e6dbc4' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95513, 8.51105, 0.00022, 0.00012) },
+      properties: { id: 'gallery-walls', base: 0, height: 8.8, color: '#efe3ca' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95513, 8.51105, 0.00023, 0.00013) },
     },
     {
       type: 'Feature',
-      properties: { id: 'gallery-roof', base: 8.5, height: 12.5, color: '#9c3f31' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95513, 8.51105, 0.00024, 0.00014) },
+      properties: { id: 'gallery-glow', base: 2.5, height: 5.5, color: '#fde68a' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95513, 8.51105, 0.000235, 0.000135) },
+    },
+    {
+      type: 'Feature',
+      properties: { id: 'gallery-roof', base: 8.8, height: 13.0, color: '#a84435' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95513, 8.51105, 0.00025, 0.00015) },
     },
 
     // --- KANAKAKKUNNU PALACE ([76.95810, 8.51068]) ---
     {
       type: 'Feature',
-      properties: { id: 'palace-walls', base: 0, height: 9.5, color: '#ad4236' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95810, 8.51068, 0.00028, 0.00014) },
+      properties: { id: 'palace-walls', base: 0, height: 9.8, color: '#b9493d' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95810, 8.51068, 0.00029, 0.000145) },
     },
     {
       type: 'Feature',
-      properties: { id: 'palace-portico', base: 0, height: 10.5, color: '#e5d5bc' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95810, 8.51053, 0.00009, 0.00006) },
+      properties: { id: 'palace-glow', base: 2.4, height: 5.8, color: '#fcd378' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95810, 8.51068, 0.000295, 0.00015) },
     },
     {
       type: 'Feature',
-      properties: { id: 'palace-roof', base: 9.5, height: 14, color: '#7b2c22' },
-      geometry: { type: 'Polygon', coordinates: rectPoly(76.95810, 8.51068, 0.00030, 0.00015) },
+      properties: { id: 'palace-portico', base: 0, height: 11.0, color: '#efe0c7' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95810, 8.51052, 0.000095, 0.000065) },
+    },
+    {
+      type: 'Feature',
+      properties: { id: 'palace-roof', base: 9.8, height: 14.6, color: '#832f24' },
+      geometry: { type: 'Polygon', coordinates: rectPoly(76.95810, 8.51068, 0.00031, 0.00016) },
     },
   ],
 }

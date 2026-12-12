@@ -1,6 +1,90 @@
 export type StopId = 'napier' | 'gallery' | 'palace'
 export type Level = 'Low' | 'Moderate' | 'High'
 export type Locale = 'en-IN' | 'ml-IN'
+export type CrowdSource = 'qr_scan' | 'computer_vision' | 'geofencing' | 'prediction' | 'simulation'
+export type CrowdDataClass = 'measured' | 'estimated' | 'simulated'
+export interface CrowdRecord {
+  placeId: string
+  name?: string
+  locationType?: string
+  count: number
+  capacity: number
+  occupancyPercent: number
+  source: CrowdSource
+  confidence: number
+  estimated: boolean
+  dataClass?: CrowdDataClass
+  timestamp: string
+}
+export interface CrowdSnapshot {
+  asOf: string
+  demoNow: string
+  records: CrowdRecord[]
+}
+export interface CrowdDiagnostics {
+  placeId: string
+  name: string
+  locationType: string
+  primarySource: CrowdSource
+  antiDoubleCounting: boolean
+  primary: CrowdRecord
+  observationsBySource: Record<string, CrowdRecord>
+}
+export interface CrowdForecastItem {
+  placeId: string
+  slotId?: string
+  startsAt?: string
+  endsAt?: string
+  count: number
+  capacity: number
+  occupancyPercent: number
+  predictedWaitMin: number
+  level: Level
+  source: 'prediction'
+  confidence: number
+  estimated: true
+  timestamp: string
+}
+export interface CrowdForecastResponse {
+  asOf: string
+  demoNow: string
+  date: string
+  model: {
+    algorithm: string
+    trees: number
+    trainingSamples: number
+    validationSamples: number
+    mae: number
+    trainedOn: string
+  }
+  forecasts: CrowdForecastItem[]
+}
+export interface YoloRunResponse {
+  accepted: boolean
+  detector: string
+  framesAnalyzed: number
+  rawDetections: number
+  zoneScale: number
+  estimatedCount: number
+  confidence: number
+  videoSource?: string
+  boxes?: Array<{ x: number; y: number; w: number; h: number }>
+  annotatedImageBase64?: string
+  primary: CrowdRecord
+}
+export interface GeofencePingResult {
+  placeId: string
+  optIn: boolean
+  inside: boolean
+  distanceMeters: number
+  optInVisitors: number
+  simulatedVisitors: number
+  count: number
+  source: 'geofencing'
+  confidence: number
+  estimated: boolean
+  primary: CrowdRecord
+}
 export interface Place {
   id: StopId
   name: string
@@ -11,11 +95,24 @@ export interface Place {
   level: Level
   waitMin: number
   bookable: boolean
+  occupancyPercent?: number
+  source?: CrowdSource
+  confidence?: number
+  estimated?: boolean
+  dataClass?: CrowdDataClass
+  timestamp?: string
 }
 export interface ExploreProps {
   asOf?: string
   isStale?: boolean
   availableIds?: StopId[]
+  crowdRecords?: CrowdRecord[]
+  onGeofencePing?: (payload: {
+    placeId: string
+    optIn: boolean
+    lng?: number
+    lat?: number
+  }) => Promise<GeofencePingResult | void>
   places: Place[]
   onBook: (id: StopId) => void
   onListen: (id: StopId) => void
@@ -54,11 +151,29 @@ export interface Slot {
   waitMin: number
   level: Level
   pricePaise: number
+  forecastCount?: number
+  forecastOccupancyPercent?: number
+  forecastWaitMin?: number
+  forecastLevel?: Level
+  forecastConfidence?: number
+  forecastSource?: 'prediction'
+}
+export interface AgentRecommendation {
+  slotId: string
+  placeId: StopId
+  startsAt: string
+  predictedOccupancyPercent: number
+  predictedWaitMin: number
+  confidence: number
+  source: 'prediction'
+  estimated: true
+  reason: string
 }
 export interface Schedule {
   date: string
   slots: Slot[]
   passPairs: Array<{ slotIds: string[]; pricePaise: number }>
+  agentRecommendation?: AgentRecommendation | null
 }
 export interface Ticket extends Pick<Slot, 'placeId' | 'startsAt' | 'endsAt'> {
   slotId: string
@@ -88,6 +203,20 @@ export interface Session {
 export interface Metrics {
   events?: { mode: string }
   cdc?: { committed: number; unpublished: number }
+  crowdCdc?: { committed: number; unpublished: number }
+  crowdSources?: {
+    attractions: number
+    byDataClass: Record<string, number>
+    sources: Record<string, { source: CrowdSource; dataClass: CrowdDataClass; confidence: number }>
+  }
+  forecastModel?: {
+    algorithm: string
+    trees: number
+    trainingSamples: number
+    validationSamples: number
+    mae: number
+    trainedOn: string
+  }
   bookings: number
   pausedSlots: number
   acceptedScans: number

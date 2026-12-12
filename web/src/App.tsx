@@ -1,19 +1,28 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Map, MapPin, Headphones, Ticket, WalletCards, ShieldCheck, LogOut, WifiOff } from 'lucide-react'
+import { Map, MapPin, Headphones, Ticket, WalletCards, LogOut, WifiOff } from 'lucide-react'
 import { api, ApiError, explain, refresh, sample, useNetwork, useFeed } from './data'
-import type { Booking, Schedule, ExploreProps, Session, Snapshot, StopId } from './contracts'
+import type {
+  Booking,
+  CrowdSnapshot,
+  ExploreProps,
+  GeofencePingResult,
+  Schedule,
+  Session,
+  Snapshot,
+  StopId,
+} from './contracts'
 import { time, istDay, dateLabel, available } from './domain'
 import { BookingScreen } from './Booking'
 import { Wallet } from './Wallet'
-import { Admin } from './Admin'
+import { Admin, Scanner } from './Admin'
 import { AudioWalk } from './Walk'
+import { LoadingStage } from './Skeleton'
 
 const routes = [
   ['/', 'Explore', Map],
   ['/book', 'Book', Ticket],
   ['/walk', 'Audio walk', Headphones],
   ['/wallet', 'Wallet', WalletCards],
-  ['/admin', 'Operator', ShieldCheck],
 ] as const
 function Directory({ places, onBook, onListen }: ExploreProps) {
   return (
@@ -60,6 +69,7 @@ async function restore(operator: boolean) {
   }
 }
 const last = localStorage.getItem('roamiq.places')
+const lastCrowd = localStorage.getItem('roamiq.crowd')
 export function App() {
   const [path, setPath] = useState(location.pathname)
   const [day, setDay] = useState(0)
@@ -68,9 +78,15 @@ export function App() {
   const [problem, setProblem] = useState('')
   const [attempt, retry] = useState(0)
   const online = useNetwork()
-  const admin = path === '/admin'
+  const isOperator = path === '/operator'
+  const scannerDirection: 'entry' | 'exit' | undefined =
+    path === '/scanner/entry' ? 'entry' : path === '/scanner/exit' ? 'exit' : undefined
+  const isScanner = path === '/scanner' || !!scannerDirection
+  const staffMode = isOperator ? 'operator' : isScanner ? 'scanner' : null
   const feed = useFeed<Snapshot>('/places', last ? JSON.parse(last) : sample.places)
+  const crowdFeed = useFeed<CrowdSnapshot>('/crowd', lastCrowd ? JSON.parse(lastCrowd) : sample.crowd)
   const snapshot = feed.data ?? sample.places
+  const crowdRecords = crowdFeed.data?.records ?? sample.crowd.records
   const { places, demoNow } = snapshot
   const id = path.split('/')[2] as StopId
   const place = places.find((p) => p.id === id && p.bookable) ?? places[0]
@@ -87,6 +103,11 @@ export function App() {
     if (feed.received) localStorage.setItem('roamiq.places', JSON.stringify(snapshot))
   }, [snapshot, feed.received])
   useEffect(() => {
+    if (crowdFeed.received && crowdFeed.data?.records) {
+      localStorage.setItem('roamiq.crowd', JSON.stringify(crowdFeed.data))
+    }
+  }, [crowdFeed.data, crowdFeed.received])
+  useEffect(() => {
     function navigate() {
       setPath(location.pathname)
       window.scrollTo(0, 0)
@@ -97,7 +118,7 @@ export function App() {
   useEffect(() => {
     if (!online) return
     let dead = false
-    restore(admin)
+    restore(!!staffMode)
       .then((s) => {
         if (!dead) {
           setSession(s)
@@ -110,7 +131,7 @@ export function App() {
     return () => {
       dead = true
     }
-  }, [online, admin, attempt])
+  }, [online, staffMode, attempt])
   async function logout() {
     try {
       if (session) await api('/session', 'DELETE', undefined, session)
@@ -118,7 +139,7 @@ export function App() {
       setOrder(undefined)
       setSession(null)
       setProblem('')
-      go(session?.role === 'operator' ? '/admin' : '/')
+      go(isScanner ? path : isOperator ? '/operator' : '/')
       retry((a) => a + 1)
     } catch (e) {
       setProblem(explain(e))
@@ -131,25 +152,40 @@ export function App() {
     localStorage.setItem('roamiq.stopId', stop)
     go('/walk')
   }
+  async function pingGeofence(payload: { placeId: string; optIn: boolean; lng?: number; lat?: number }) {
+    if (!session || !online) return
+    const res = await api<GeofencePingResult>('/crowd/geofence/ping', 'POST', payload, session)
+    refresh()
+    return res
+  }
   return (
     <div className={'host ' + (path === '/' ? 'on-map' : '')}>
       <header className="top">
-        <button className="brand" onClick={() => go('/')}>
-          <img src="/tourism-logo.svg" alt="" />
-          Roam<span>IQ</span>
-        </button>
-        <nav aria-label="Main">
-          {routes.map(([url, label, Icon]) => (
-            <button
-              key={url}
-              aria-current={(url === '/' ? path === '/' : path.startsWith(url)) ? 'page' : undefined}
-              onClick={() => go(url)}
-            >
-              <Icon size={20} />
-              {label}
-            </button>
-          ))}
-        </nav>
+        {staffMode ? (
+          <div className="brand">
+            <img src="/tourism-logo.svg" alt="" />
+            Roam<span>IQ</span>
+          </div>
+        ) : (
+          <button className="brand" onClick={() => go('/')}>
+            <img src="/tourism-logo.svg" alt="" />
+            Roam<span>IQ</span>
+          </button>
+        )}
+        {!staffMode && (
+          <nav aria-label="Main">
+            {routes.map(([url, label, Icon]) => (
+              <button
+                key={url}
+                aria-current={(url === '/' ? path === '/' : path.startsWith(url)) ? 'page' : undefined}
+                onClick={() => go(url)}
+              >
+                <Icon size={20} />
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
         <div className="clock">
           <b>
             {!online ? <WifiOff size={13} /> : <i className={live ? 'live' : ''} />}
@@ -188,18 +224,29 @@ export function App() {
             <h1>Museum Quarter</h1>
           </div>
         )}
-        <Suspense fallback={<div className="loading" />}>
+        <Suspense fallback={<LoadingStage map={path === '/'} />}>
           {path === '/' ? (
             <Explore
               places={places}
+              crowdRecords={crowdRecords}
+              onGeofencePing={session ? pingGeofence : undefined}
               isStale={!live}
               asOf={snapshot.asOf}
               availableIds={mapDay.data?.slots.filter(available).map((s) => s.placeId)}
               onBook={book}
               onListen={listen}
             />
-          ) : admin ? (
-            <Admin {...{ session, setSession, places, days, online }} />
+          ) : isOperator ? (
+            <Admin
+              {...{ session, setSession, places, days, online }}
+              crowdRecords={crowdRecords}
+            />
+          ) : isScanner ? (
+            <Scanner
+              key={scannerDirection ?? 'both'}
+              {...{ session, setSession, places, days, online }}
+              lockedDirection={scannerDirection}
+            />
           ) : path === '/walk' ? (
             <AudioWalk online={online} />
           ) : path.startsWith('/book') ? (

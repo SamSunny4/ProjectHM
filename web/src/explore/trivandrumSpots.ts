@@ -34,6 +34,10 @@ export interface TrivandrumSpot {
   model3d: Monument3DKind
   elevationM: number
   sourceTitle: string
+  timings?: string
+  closedDay?: string
+  officialFee?: string
+  transit?: string
 }
 
 /**
@@ -57,6 +61,10 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     model3d: 'napier',
     elevationM: 32,
     sourceTitle: 'Napier Museum',
+    timings: 'Tue–Sun 10:00 AM – 4:45 PM (Wed 1:00 PM – 4:45 PM · Counter closes 4:30 PM)',
+    closedDay: 'Closed Mondays & major holidays',
+    officialFee: 'Counter fee: ₹30 Adult · ₹15 Child (5–12) · ₹70 Family · ₹200 Foreign',
+    transit: 'Museum Compound · ~3.1 km from Thampanoor Central',
   },
   {
     id: 'gallery',
@@ -74,6 +82,10 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     model3d: 'gallery',
     elevationM: 14,
     sourceTitle: 'Sree Chitra Art Gallery',
+    timings: 'Tue–Sun 10:00 AM – 4:45 PM (Wed 1:00 PM – 4:45 PM · Counter closes 4:30 PM)',
+    closedDay: 'Closed Mondays',
+    officialFee: 'Counter fee: ₹20 Adult · ₹5 Child (5–12) · ₹40 Family',
+    transit: 'Museum Grounds · ~3.3 km from Thampanoor Central',
   },
   {
     id: 'palace',
@@ -91,6 +103,10 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     model3d: 'palace',
     elevationM: 16,
     sourceTitle: 'Kanakakkunnu Palace',
+    timings: '10:00 AM – 5:00 PM (Grounds open daily)',
+    closedDay: 'Palace interiors closed Mondays',
+    officialFee: 'Free grounds entry (cultural events ticketed separately)',
+    transit: 'Kanakakkunnu Hill · ~3.4 km from Thampanoor Central',
   },
   {
     id: 'zoo',
@@ -107,6 +123,10 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     model3d: 'pavilion',
     elevationM: 10,
     sourceTitle: 'Thiruvananthapuram Zoo',
+    timings: 'Tue–Sun 9:00 AM – 5:15 PM (Counter closes 4:30 PM)',
+    closedDay: 'Closed Mondays',
+    officialFee: 'Counter fee: ₹40 Adult · ₹15 Child (5–12) · ₹100 Family · Free <15 Sun',
+    transit: 'Museum Compound · ~3.4 km from Thampanoor Central',
   },
   {
     id: 'keralam-museum',
@@ -187,6 +207,10 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     model3d: 'dome',
     elevationM: 22,
     sourceTitle: 'Kerala Science and Technology Museum',
+    timings: 'Tue–Sun 10:00 AM – 5:00 PM · Shows 10:30, 12:00 (EN), 15:00, 17:00',
+    closedDay: 'Closed Mondays',
+    officialFee: 'Planetarium: ₹90 Adult · ₹50 Child (3–10) · Galleries ₹50/₹30',
+    transit: 'PMG Junction · ~2.9 km from Thampanoor Central',
   },
   {
     id: 'palayam-cathedral',
@@ -251,6 +275,10 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     model3d: 'gopuram',
     elevationM: 40,
     sourceTitle: 'Padmanabhaswamy Temple',
+    timings: 'Darshan: 3:30–4:45, 6:30–7:00, 8:30–10:00, 10:30–11:10 AM · 5:00–6:15, 6:45–7:20 PM',
+    closedDay: 'Open daily (traditional dress code strictly enforced)',
+    officialFee: 'Free general darshan',
+    transit: 'East Fort · ~1.2 km from Thampanoor Central',
   },
   {
     id: 'kuthiramalika',
@@ -267,6 +295,10 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     model3d: 'palace',
     elevationM: 14,
     sourceTitle: 'Kuthiramalika',
+    timings: 'Tue–Sun 8:30 AM – 12:30 PM & 3:00 PM – 5:00 PM',
+    closedDay: 'Closed Mondays',
+    officialFee: 'Counter fee: ₹70 Adult · ₹20 Foreign (camera extra)',
+    transit: 'East Fort · ~1.1 km from Thampanoor Central',
   },
   {
     id: 'attukal',
@@ -427,6 +459,10 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     model3d: 'lighthouse',
     elevationM: 38,
     sourceTitle: 'Vizhinjam Lighthouse',
+    timings: 'Tue–Sun 10:00 AM – 12:30 PM & 2:00 PM – 5:00 PM',
+    closedDay: 'Closed Mondays',
+    officialFee: 'Counter fee: ₹10 Adult · ₹3 Child (3–12) · ₹25 Foreign',
+    transit: 'Kurumkal Hill, Kovalam · ~14 km from Thampanoor Central',
   },
 ]
 

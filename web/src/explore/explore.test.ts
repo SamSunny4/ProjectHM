@@ -6,6 +6,11 @@ import {
   crowdCountForLevel,
   getQuieterAlternative,
 } from './data'
+import {
+  CITY_MONUMENTS_3D_GEOJSON,
+  TRIVANDRUM_SPOTS,
+  buildAllSpotsGeoJSON,
+} from './trivandrumSpots'
 
 const samplePlaces: Place[] = [
   {
@@ -84,5 +89,18 @@ describe('Explore map data and rules', () => {
     expect(napierParts.length).toBeGreaterThanOrEqual(8)
     const heights = napierParts.map((f) => Number(f.properties?.height ?? 0))
     expect(Math.max(...heights)).toBeGreaterThan(25)
+  })
+
+  it('includes 24 verified Thiruvananthapuram spots and city-wide 3D landmarks', () => {
+    expect(TRIVANDRUM_SPOTS).toHaveLength(24)
+    const ids = new Set(TRIVANDRUM_SPOTS.map((s) => s.id))
+    expect(ids.has('napier')).toBe(true)
+    expect(ids.has('padmanabhaswamy')).toBe(true)
+    expect(ids.has('vizhinjam-lighthouse')).toBe(true)
+    expect(ids.has('planetarium')).toBe(true)
+
+    const spotsGeo = buildAllSpotsGeoJSON()
+    expect(spotsGeo.features).toHaveLength(24)
+    expect(CITY_MONUMENTS_3D_GEOJSON.features.length).toBeGreaterThan(20)
   })
 })

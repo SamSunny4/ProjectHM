@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import samples from '../../contracts/demo.json'
-import type { Session, Snapshot, Schedule } from './contracts'
-export const sample = samples as unknown as { places: Snapshot; slots: Schedule[] }
+import type { CrowdSnapshot, Session, Snapshot, Schedule } from './contracts'
+export const sample = samples as unknown as { places: Snapshot; slots: Schedule[]; crowd: CrowdSnapshot }
 export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) {

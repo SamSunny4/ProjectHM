@@ -17,7 +17,15 @@ npm.cmd --prefix web ci
 .\.venv\Scripts\python.exe demo.py --build
 ```
 
-Open [the visitor app](http://127.0.0.1:4173/) and [the operator console](http://127.0.0.1:4173/admin) in separate profiles. The local demo login is `operator` with `demo-pass`. Set `ROAMIQ_OPERATOR_PASSWORD` before startup to override it. Open [FastAPI docs](http://127.0.0.1:8173/docs) for the REST interface.
+Open [the visitor app](http://127.0.0.1:4173/), [the operator console](http://127.0.0.1:4173/operator), and the standalone QR gate scanners (`/scanner`, `/scanner/entry`, `/scanner/exit`) in separate browser profiles. Visitor navigation contains no links or tabs to operator or scanner tools. The local demo login is `admin` with `admin`. Set `ROAMIQ_OPERATOR_USER` / `ROAMIQ_OPERATOR_PASSWORD` before startup to override it. Open [FastAPI docs](http://127.0.0.1:8173/docs) for the REST interface. In **Operator → Crowd Lab**, run sample garden video / webcam CV people counting (`zoo`), inspect Random Forest slot forecasts, and test open-space GPS geofencing (`palace`) alongside primary-source anti-double-counting diagnostics.
+
+To test across devices on your local network with live GPS, camera QR scanning (`jsQR` + `BarcodeDetector`), and Service Worker caching:
+
+```powershell
+.\.venv\Scripts\python.exe demo.py --lan --https --state-dir .local\lan-demo
+```
+
+The launcher prints active Wi-Fi/LAN HTTP (`:4173`) and HTTPS (`:4443`) URLs (with a self-signed certificate in `.local/lan-certs/`, plus Windows Mobile Hotspot `192.168.137.1` allowed in CORS origins). Switch your Wi-Fi network profile to **Private** (or use USB `adb reverse tcp:4173 tcp:4173`) if a phone cannot reach LAN ports. On the landing map, use **Inside** (or the **Inside Building** tab inside **3D**) to view schematic indoor amenities (toilets, wastebins, drinking water, QR entry/exit gates, first aid, and ramps), tap **Locate** for live device GPS, and browse official Thiruvananthapuram museum timings and counter fees.
 
 The launcher uses port 8173 and stores state under `.local/demo/` to isolate rehearsals from development. Stop both services with Ctrl+C. Restart with `.\.venv\Scripts\python.exe demo.py`. Add `--build` after source, asset or guide changes. For an intentional clean rehearsal, stop the servers, run `.\.venv\Scripts\python.exe demo.py --reset` and reload both profiles. Reset replaces demo reservations, ticket history and sessions in the configured databases, imports the guide, and sets the clock to 10:05 IST on the current local date in Kolkata. The morning pass is valid immediately at Napier. The gallery leg starts at 11:30.
 
@@ -36,7 +44,7 @@ For a rehearsal with installed Chrome, run `npm.cmd --prefix web run walkthrough
 
 - Run `python -m app.run` from `api/` with the environment activated. Build the guide with `npm run build` from `guide/`, or use its watch command `npm run dev`. From `web/`, run `npm run dev` for Vite on port 5173. The host proxies `/api/v1` and mounts the guide module at `/guide/entry.js`.
 - Test offline mode using the production preview on port 4173. Choose **Audio walk → Download walk** and wait for **Available offline**. Disconnect, reload and play or seek either language at any stop. A working download survives a failed update. Refresh the walk after rebuilding. Confirm availability online before using any ticket. Wallet responses and operator requests never enter the service worker cache.
-- On a phone use an HTTPS origin trusted by the device. Configure `HTTPS_CERT` and `HTTPS_KEY` as paths to local certificate files. Include the exact origin in the backend's `ROAMIQ_ALLOWED_ORIGINS`, override the operator password and start the API on loopback. In `web/` run `npm run preview -- --host <LAN-IP> --port 4173 --strictPort` on a private network. The launcher binds only to this computer. Camera controls appear on supported devices. Manual QR entry is always available.
+- On a phone, pass `--lan --https` to `demo.py` (or use `ngrok http 4173 --host-header=localhost:4173` with `ROAMIQ_ALLOWED_ORIGINS` set to the public `https://` origin for full Android WebAPK Home Screen installation; plain LAN HTTP or self-signed `:4443` supports **Add to home screen → Create shortcut**). Camera QR scanning (`BarcodeDetector` / `jsQR`) and live GPS require HTTPS or `localhost` (`adb reverse`); manual QR entry is always available. By default (without `--lan`), `demo.py` binds only to `127.0.0.1`.
 - The source copies of the PNG mockups and logo are references. The app uses local vector art, locally bundled fonts and a schematic route with approximate points. This route is an illustration, unsuitable for navigation.
 
 ## Test and scan

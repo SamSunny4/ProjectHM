@@ -21,10 +21,14 @@
   gap: 6px;
 }
 .console nav button {
-  flex: 1;
+  flex: 1 1 auto;
   padding: 9px;
   gap: 5px;
   font-size: 13px;
+}
+.console .box {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .ops-grid {
   display: grid;
@@ -97,12 +101,57 @@
   color: #ffa4b3;
   border-color: #ab4956;
 }
+.crowd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 10px;
+}
+.crowd-card {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  text-align: left;
+}
+.crowd-card[aria-pressed='true'] {
+  border-color: var(--cyan);
+}
+.tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  text-transform: capitalize;
+  border: 1px solid var(--line);
+}
+.tag.measured {
+  color: var(--low);
+  border-color: rgba(76, 230, 166, 0.45);
+}
+.tag.estimated {
+  color: var(--cyan);
+  border-color: rgba(105, 222, 245, 0.45);
+}
+.tag.simulated {
+  color: var(--moderate);
+  border-color: rgba(255, 202, 101, 0.45);
+}
+.cv-preview {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #070d1b;
+}
+.console input[type='file'] {
+  max-width: 100%;
+}
 @media (min-width: 780px) {
   .console .health {
     grid-template-columns: repeat(6, 1fr);
   }
   .console nav {
-    width: 420px;
+    width: min(100%, 520px);
   }
   .ops-grid {
     grid-template-columns: minmax(260px, 1fr) 1.85fr;

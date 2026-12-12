@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { Box, Pause, Play, RotateCcw } from 'lucide-react'
+import { Box, Building2, Pause, Play, RotateCcw } from 'lucide-react'
 import type { Monument3DKind } from './trivandrumSpots'
+import { AMENITY_META, getIndoorPlan, type AmenityKind } from './indoorLayout'
 
 interface Monument3DViewerProps {
+  spotId?: string
   kind: Monument3DKind
   title: string
   subtitle: string
+  initialTab?: '3d' | 'inside'
   onClose?: () => void
 }
 
@@ -253,8 +256,18 @@ function normalize(v: Vec3): Vec3 {
   return [v[0] / len, v[1] / len, v[2] / len]
 }
 
-export function Monument3DViewer({ kind, title, subtitle, onClose }: Monument3DViewerProps) {
+export function Monument3DViewer({
+  spotId = 'napier',
+  kind,
+  title,
+  subtitle,
+  initialTab = '3d',
+  onClose,
+}: Monument3DViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const [tab, setTab] = useState<'3d' | 'inside'>(initialTab)
+  const [filter, setFilter] = useState<'all' | 'toilet' | 'wastebin' | 'water' | 'gates'>('all')
+  const [selectedAmenityId, setSelectedAmenityId] = useState<string>('')
   const [autoSpin, setAutoSpin] = useState(true)
   const [wireframe, setWireframe] = useState(false)
   const yawRef = useRef(0.62)
@@ -262,7 +275,21 @@ export function Monument3DViewer({ kind, title, subtitle, onClose }: Monument3DV
   const zoomRef = useRef(1.0)
   const dragRef = useRef<{ active: boolean; x: number; y: number }>({ active: false, x: 0, y: 0 })
 
+  const plan = getIndoorPlan(spotId, title)
+  const visibleAmenities = plan.amenities.filter((a) => {
+    if (filter === 'all') return true
+    if (filter === 'gates') return a.kind === 'entry' || a.kind === 'exit' || a.kind === 'ramp' || a.kind === 'firstaid'
+    return a.kind === filter
+  })
+  const activeAmenity =
+    visibleAmenities.find((a) => a.id === selectedAmenityId) ?? visibleAmenities[0] ?? plan.amenities[0]
+
   useEffect(() => {
+    setTab(initialTab)
+  }, [initialTab, spotId])
+
+  useEffect(() => {
+    if (tab !== '3d') return
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
@@ -364,81 +391,194 @@ export function Monument3DViewer({ kind, title, subtitle, onClose }: Monument3DV
 
     rafId = requestAnimationFrame(renderFrame)
     return () => cancelAnimationFrame(rafId)
-  }, [kind, autoSpin, wireframe])
+  }, [kind, autoSpin, wireframe, tab])
 
   return (
-    <div className="riq-3d-modal" role="dialog" aria-label={`Interactive 3D architectural model of ${title}`}>
+    <div className="riq-3d-modal" role="dialog" aria-label={`Interactive 3D and indoor view of ${title}`}>
       <div className="riq-3d-header">
         <div>
-          <div className="riq-3d-eyebrow">Interactive 3D Architectural Model · Drag to Orbit</div>
+          <div className="riq-3d-eyebrow">
+            {tab === '3d' ? 'Interactive 3D Model · Drag to Orbit' : plan.levelLabel}
+          </div>
           <h3 className="riq-3d-title">{title}</h3>
           <div className="riq-3d-sub">{subtitle}</div>
         </div>
         {onClose && (
-          <button type="button" className="riq-ctrl-btn" aria-label="Close 3D model" onClick={onClose}>
+          <button type="button" className="riq-ctrl-btn" aria-label="Close building viewer" onClick={onClose}>
             ✕
           </button>
         )}
       </div>
 
-      <canvas
-        ref={canvasRef}
-        className="riq-3d-canvas"
-        onPointerDown={(e) => {
-          dragRef.current = { active: true, x: e.clientX, y: e.clientY }
-          ;(e.currentTarget as HTMLCanvasElement).setPointerCapture(e.pointerId)
-        }}
-        onPointerMove={(e) => {
-          if (!dragRef.current.active) return
-          const dx = e.clientX - dragRef.current.x
-          const dy = e.clientY - dragRef.current.y
-          dragRef.current.x = e.clientX
-          dragRef.current.y = e.clientY
-          yawRef.current += dx * 0.012
-          pitchRef.current = Math.max(0.08, Math.min(1.15, pitchRef.current + dy * 0.009))
-        }}
-        onPointerUp={() => {
-          dragRef.current.active = false
-        }}
-        onPointerCancel={() => {
-          dragRef.current.active = false
-        }}
-        onWheel={(e) => {
-          e.preventDefault()
-          zoomRef.current = Math.max(0.65, Math.min(1.65, zoomRef.current - e.deltaY * 0.001))
-        }}
-      />
-
-      <div className="riq-3d-controls">
+      <div className="riq-3d-tabs" role="tablist" aria-label="Building view mode">
         <button
           type="button"
-          className="riq-chip"
-          onClick={() => setAutoSpin((s) => !s)}
+          role="tab"
+          aria-selected={tab === '3d'}
+          className={`riq-stop-tab ${tab === '3d' ? 'riq-stop-tab--active' : ''}`}
+          onClick={() => setTab('3d')}
         >
-          {autoSpin ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
-          {autoSpin ? 'Pause Spin' : 'Auto Orbit'}
+          <Box size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} aria-hidden="true" />
+          Exterior 3D
         </button>
         <button
           type="button"
-          className={`riq-chip ${wireframe ? 'riq-chip--cyan' : ''}`}
-          onClick={() => setWireframe((w) => !w)}
+          role="tab"
+          aria-selected={tab === 'inside'}
+          className={`riq-stop-tab ${tab === 'inside' ? 'riq-stop-tab--active' : ''}`}
+          onClick={() => setTab('inside')}
         >
-          <Box size={13} aria-hidden="true" />
-          {wireframe ? 'Solid View' : 'Wireframe'}
-        </button>
-        <button
-          type="button"
-          className="riq-chip"
-          onClick={() => {
-            yawRef.current = 0.62
-            pitchRef.current = 0.42
-            zoomRef.current = 1.0
-          }}
-        >
-          <RotateCcw size={13} aria-hidden="true" />
-          Reset
+          <Building2 size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} aria-hidden="true" />
+          Inside Building
         </button>
       </div>
+
+      {tab === '3d' ? (
+        <>
+          <canvas
+            ref={canvasRef}
+            className="riq-3d-canvas"
+            onPointerDown={(e) => {
+              dragRef.current = { active: true, x: e.clientX, y: e.clientY }
+              ;(e.currentTarget as HTMLCanvasElement).setPointerCapture(e.pointerId)
+            }}
+            onPointerMove={(e) => {
+              if (!dragRef.current.active) return
+              const dx = e.clientX - dragRef.current.x
+              const dy = e.clientY - dragRef.current.y
+              dragRef.current.x = e.clientX
+              dragRef.current.y = e.clientY
+              yawRef.current += dx * 0.012
+              pitchRef.current = Math.max(0.08, Math.min(1.15, pitchRef.current + dy * 0.009))
+            }}
+            onPointerUp={() => {
+              dragRef.current.active = false
+            }}
+            onPointerCancel={() => {
+              dragRef.current.active = false
+            }}
+            onWheel={(e) => {
+              e.preventDefault()
+              zoomRef.current = Math.max(0.65, Math.min(1.65, zoomRef.current - e.deltaY * 0.001))
+            }}
+          />
+
+          <div className="riq-3d-controls">
+            <button type="button" className="riq-chip" onClick={() => setAutoSpin((s) => !s)}>
+              {autoSpin ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
+              {autoSpin ? 'Pause Spin' : 'Auto Orbit'}
+            </button>
+            <button
+              type="button"
+              className={`riq-chip ${wireframe ? 'riq-chip--cyan' : ''}`}
+              onClick={() => setWireframe((w) => !w)}
+            >
+              <Box size={13} aria-hidden="true" />
+              {wireframe ? 'Solid View' : 'Wireframe'}
+            </button>
+            <button
+              type="button"
+              className="riq-chip"
+              onClick={() => {
+                yawRef.current = 0.62
+                pitchRef.current = 0.42
+                zoomRef.current = 1.0
+              }}
+            >
+              <RotateCcw size={13} aria-hidden="true" />
+              Reset
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="riq-indoor-wrap">
+          <div className="riq-cat-strip" role="group" aria-label="Inside facility filters">
+            {(
+              [
+                ['all', 'All'],
+                ['toilet', 'Toilets'],
+                ['wastebin', 'Wastebins'],
+                ['water', 'Water'],
+                ['gates', 'Gates & Access'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`riq-cat-pill ${filter === key ? 'riq-cat-pill--active' : ''}`}
+                onClick={() => setFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <svg viewBox="0 0 320 210" className="riq-indoor-svg" role="img" aria-label={`Inside floorplan of ${title}`}>
+            <rect x="6" y="10" width="308" height="192" rx="12" fill="#091326" stroke="#2c446b" strokeWidth="1.5" />
+            {plan.rooms.map((r) => (
+              <g key={r.label}>
+                <rect
+                  x={r.x}
+                  y={r.y}
+                  width={r.w}
+                  height={r.h}
+                  rx="8"
+                  fill="#101f3d"
+                  stroke="#36517d"
+                  strokeWidth="1.1"
+                />
+                <text
+                  x={r.x + r.w / 2}
+                  y={r.y + 14}
+                  textAnchor="middle"
+                  fill="#93a8ce"
+                  fontSize="7.5"
+                  fontWeight="700"
+                >
+                  {r.label}
+                </text>
+              </g>
+            ))}
+            {visibleAmenities.map((item) => {
+              const meta = AMENITY_META[item.kind as AmenityKind]
+              const selected = activeAmenity?.id === item.id
+              return (
+                <g
+                  key={item.id}
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => setSelectedAmenityId(item.id)}
+                  aria-label={`${item.label} (${item.zone})`}
+                >
+                  {selected && (
+                    <circle cx={item.x} cy={item.y} r="15" fill="none" stroke="#ffffff" strokeWidth="1.4" opacity="0.7" />
+                  )}
+                  <circle cx={item.x} cy={item.y} r="10.5" fill={meta.color} stroke="#081020" strokeWidth="1.5" />
+                  <text
+                    x={item.x}
+                    y={item.y + 3}
+                    textAnchor="middle"
+                    fill="#06101e"
+                    fontSize="6.6"
+                    fontWeight="800"
+                  >
+                    {item.short}
+                  </text>
+                </g>
+              )
+            })}
+          </svg>
+
+          {activeAmenity && (
+            <div className="riq-indoor-detail">
+              <div className="row apart">
+                <b>{activeAmenity.label}</b>
+                <span className="riq-quieter-tag">{activeAmenity.zone}</span>
+              </div>
+              <small>{activeAmenity.note} · Schematic facility layout (verify signage on site)</small>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

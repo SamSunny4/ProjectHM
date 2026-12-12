@@ -1,5 +1,6 @@
 import type { Walk } from './contracts'
 import { api } from './data'
+import { randomUuid } from './domain'
 const index = 'roamiq-index'
 const marker = '/_roamiq/active'
 interface Saved {
@@ -25,7 +26,14 @@ function checkPath(path: string) {
     u.origin !== location.origin ||
     u.pathname !== path ||
     (!/^\/(assets|map|guide)\//.test(path) &&
-      !['/index.html', '/manifest.webmanifest', '/tourism-logo.svg'].includes(path))
+      ![
+        '/index.html',
+        '/manifest.webmanifest',
+        '/tourism-logo.svg',
+        '/icon-192.png',
+        '/icon-512.png',
+        '/apple-touch-icon.png',
+      ].includes(path))
   )
     throw Error('Unexpected path in walk.')
 }
@@ -95,7 +103,7 @@ export async function download(progress: (text: string) => void) {
       files.add(track.baseUrl)
     }
   }
-  const name = 'roamiq-walk-' + crypto.randomUUID()
+  const name = 'roamiq-walk-' + randomUuid()
   const cache = await caches.open(name)
   let count = 0
   try {

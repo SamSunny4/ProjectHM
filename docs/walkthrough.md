@@ -61,10 +61,10 @@ This is a proposed adapter. Export aggregate counts only. Exclude exits, rejecte
 
 ## Recording sequence
 
-1. Start from the [reset procedure](../README.md). In separate profiles open the visitor map and operator sign-in. Allow the map to finish loading. Show all three stops and the 2D route. Point out the demo clock.
-2. Book the morning city pass. Show its two QR cards and server total. Keep the Napier code available. Search the same reference in Bookings.
-3. Open a second checkout at Napier 10:00. Pause that slot in Slots with a reason. The visitor sees the selected time become unavailable. The automated test holds a submit in flight to demonstrate the server conflict without racing the UI. Reopen the day after pausing it and show the separate slot pause survives.
-4. At Gate, select Napier and Entry. Paste the original code. Show 74 → 75, reject a replay and an early gallery entry, then switch back to Napier for Exit. Show 74 and the used-pass restriction.
+1. Start from the [reset procedure](../README.md) (or add `--lan --https` for multi-device testing). In separate browser profiles open the visitor map (`/`), operator console (`/operator`), and entry/exit QR scanners (`/scanner/entry`, `/scanner/exit`). Allow the map to finish loading. Show all three stops, real Trivandrum timings/fees, live GPS locate, **Inside Building** amenities (toilets, wastebins, gates), and the 2D route. Point out the demo clock.
+2. Book the morning city pass. Show its two QR cards and server total. Keep the Napier code available. Search the same reference in **Operator → Bookings**.
+3. Open a second checkout at Napier 10:00. Pause that slot in **Operator → Slots** with a reason. The visitor sees the selected time become unavailable. The automated test holds a submit in flight to demonstrate the server conflict without racing the UI. Reopen the day after pausing it and show the separate slot pause survives.
+4. On `/scanner/entry` (or `/scanner`), select Napier and paste or scan with the camera the original code. Show 74 → 75, reject a replay and an early gallery entry, then switch to `/scanner/exit` for Napier Exit. Show 74 and the used-pass restriction.
 5. Choose the quieter gallery, book a single at 10:00 and copy its code before cancellation. Cancel the entire unused booking in Bookings. Show the reason, restored seat and changed wallet. Attempt the cancelled code as a gallery entry. Three rejections within a minute trigger the warning.
 6. In Audio walk, choose Download walk. Wait for Available offline. Disconnect the visitor profile, reload and switch languages while playing. Seek, change stops and show the transcript. Restore the network.
 7. Describe which checks ran locally and which parts are proposals. Verify that the recording includes your voice and the player audio. The six-track build uses local synthetic narration. If an eligible optional clip is added later, verify the on-screen ElevenLabs credit and usage terms first.

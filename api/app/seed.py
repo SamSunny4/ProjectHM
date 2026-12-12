@@ -48,7 +48,19 @@ PLACE_SEED = [
     ),
 ]
 
+ATTRACTION_SOURCE_SEED = [
+    # place_id, name, location_type, primary_source, capacity, baseline
+    ("napier", "Napier Museum", "museum", "qr_scan", 100, 74),
+    ("gallery", "Sree Chithra Art Gallery", "museum", "qr_scan", 100, 18),
+    ("zoo", "Thiruvananthapuram Zoo & Gardens", "garden", "computer_vision", 100, 52),
+    ("palace", "Kanakakkunnu Palace grounds", "open_space", "geofencing", 100, 81),
+]
+
 CLEAR_TABLES = (
+    "DELETE FROM crowd_change_log",
+    "DELETE FROM geofence_pings",
+    "DELETE FROM crowd_observations",
+    "DELETE FROM attraction_sources",
     "DELETE FROM change_log",
     "DELETE FROM scan_ledger",
     "DELETE FROM audit_log",
@@ -83,6 +95,20 @@ def _slot_datetimes(day: str, start_min: int) -> tuple[str, str]:
     return clock.utc_iso(start_local), clock.utc_iso(start_local + timedelta(minutes=30))
 
 
+def ensure_attraction_sources(store) -> None:
+    """Populate attraction_sources additively for databases created before hybrid crowd tracking."""
+    with store.write() as (conn, _events):
+        existing = conn.execute("SELECT COUNT(*) AS n FROM attraction_sources").fetchone()["n"]
+        if existing == 0:
+            now_wall = clock.wall_iso()
+            conn.executemany(
+                "INSERT INTO attraction_sources("
+                "place_id,name,location_type,primary_source,capacity,baseline,updated_at) "
+                "VALUES(?,?,?,?,?,?,?)",
+                [(*row, now_wall) for row in ATTRACTION_SOURCE_SEED],
+            )
+
+
 def reset(settings, store, manifest: dict | None = None) -> dict:
     """Wipe and rebuild all demo state. Safe to call repeatedly."""
     settings.ensure_dirs()
@@ -101,6 +127,12 @@ def reset(settings, store, manifest: dict | None = None) -> dict:
             "INSERT INTO places(id,name,lng,lat,capacity,baseline,bookable,price_paise,wait_min,source_url) "
             "VALUES(?,?,?,?,?,?,?,?,?,?)",
             PLACE_SEED,
+        )
+        now_wall = clock.wall_iso()
+        conn.executemany(
+            "INSERT INTO attraction_sources(place_id,name,location_type,primary_source,capacity,baseline,updated_at) "
+            "VALUES(?,?,?,?,?,?,?)",
+            [(*row, now_wall) for row in ATTRACTION_SOURCE_SEED],
         )
 
         for day in (day1, day2):

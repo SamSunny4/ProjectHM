@@ -167,9 +167,16 @@ export const GUIDE_STYLES = `
 
 .riq-track-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 800;
   color: var(--text, #f5f8ff);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.riq-wave-icon {
+  flex-shrink: 0;
 }
 
 .riq-track-credit {
@@ -297,11 +304,25 @@ export const GUIDE_STYLES = `
 /* Through Time Visual Cards */
 .riq-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(190px, 68%);
   gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: 4px;
+}
+
+@media (min-width: 720px) {
+  .riq-cards-grid {
+    grid-auto-flow: row;
+    grid-auto-columns: unset;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow-x: visible;
+  }
 }
 
 .riq-story-card {
+  scroll-snap-align: start;
   border-radius: 16px;
   overflow: hidden;
   background: var(--panel, #121d31);
@@ -366,8 +387,40 @@ export const GUIDE_STYLES = `
   border: 1px solid var(--line, #2b3952);
   padding: 16px;
   display: flex;
+  gap: 14px;
+  align-items: stretch;
+  justify-content: space-between;
+}
+
+.riq-about-copy {
+  display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.riq-about-thumb {
+  width: 84px;
+  height: auto;
+  min-height: 84px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid rgba(105, 222, 245, 0.25);
+  flex-shrink: 0;
+  display: none;
+}
+
+@media (min-width: 360px) {
+  .riq-about-thumb {
+    display: block;
+  }
+}
+
+@media (min-width: 560px) {
+  .riq-about-thumb {
+    width: 112px;
+  }
 }
 
 .riq-about-card p {

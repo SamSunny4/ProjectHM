@@ -48,3 +48,16 @@ export function recommended(times: ReturnType<typeof options>) {
     .filter((t) => t.ok)
     .sort((a, b) => a.wait - b.wait || a.slots[0].startsAt.localeCompare(b.slots[0].startsAt))[0]
 }
+export function randomUuid() {
+  if (typeof crypto !== 'undefined') {
+    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+    if (typeof crypto.getRandomValues === 'function') {
+      const b = crypto.getRandomValues(new Uint8Array(16))
+      b[6] = (b[6] & 0x0f) | 0x40
+      b[8] = (b[8] & 0x3f) | 0x80
+      const hex = [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
+      return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+    }
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}

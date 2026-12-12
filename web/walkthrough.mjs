@@ -10,7 +10,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: check })
 try {
   const visitor = await browser.newPage({ viewport: null })
   const operator = await browser.newPage({ viewport: null })
-  await Promise.all([visitor.goto(origin), operator.goto(origin + '/admin')])
+  await Promise.all([visitor.goto(origin), operator.goto(origin + '/operator')])
   await Promise.all([
     visitor.locator('.riq-card-main').waitFor(),
     operator.getByRole('button', { name: 'Sign in' }).waitFor(),
