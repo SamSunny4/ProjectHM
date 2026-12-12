@@ -20,12 +20,15 @@ def crowd_record(
     timestamp: str,
     name: str | None = None,
     location_type: str | None = None,
+    low_threshold: int = 40,
+    high_threshold: int = 75,
 ) -> dict:
     """Format any detector output into the normalized crowd data contract."""
     safe_count = max(0, int(count))
     safe_capacity = max(1, int(capacity))
     occupancy_percent = min(100, max(0, round((safe_count / safe_capacity) * 100)))
     data_class = "measured" if not estimated else ("simulated" if source == "simulation" else "estimated")
+    band = "Low" if occupancy_percent < low_threshold else ("Moderate" if occupancy_percent < high_threshold else "High")
     return {
         "placeId": place_id,
         "name": name or place_id,
@@ -33,6 +36,8 @@ def crowd_record(
         "count": safe_count,
         "capacity": safe_capacity,
         "occupancyPercent": occupancy_percent,
+        "level": band,
+        "thresholds": {"lowMaxPct": int(low_threshold), "moderateMaxPct": int(high_threshold)},
         "source": source,
         "confidence": round(float(confidence), 2),
         "estimated": bool(estimated),
@@ -60,6 +65,8 @@ def resolve_primary_record(conn, place_id: str, now: datetime) -> dict | None:
     if cfg is None:
         return None
     primary_source = cfg["primary_source"]
+    low_t = int(cfg["low_threshold"]) if "low_threshold" in cfg.keys() else 40
+    high_t = int(cfg["high_threshold"]) if "high_threshold" in cfg.keys() else 75
     now_iso = clock.utc_iso(now)
 
     if primary_source == "qr_scan":
@@ -74,6 +81,8 @@ def resolve_primary_record(conn, place_id: str, now: datetime) -> dict | None:
             confidence=1.0,
             estimated=False,
             timestamp=last_at or now_iso,
+            low_threshold=low_t,
+            high_threshold=high_t,
         )
 
     latest = conn.execute(
@@ -91,6 +100,8 @@ def resolve_primary_record(conn, place_id: str, now: datetime) -> dict | None:
             confidence=latest["confidence"],
             estimated=bool(latest["estimated"]),
             timestamp=latest["observed_at"],
+            low_threshold=low_t,
+            high_threshold=high_t,
         )
 
     return crowd_record(
@@ -103,6 +114,8 @@ def resolve_primary_record(conn, place_id: str, now: datetime) -> dict | None:
         confidence=0.5,
         estimated=True,
         timestamp=now_iso,
+        low_threshold=low_t,
+        high_threshold=high_t,
     )
 
 

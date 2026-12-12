@@ -27,14 +27,14 @@ def occupancy(conn, place_id: str) -> int:
     return int(place["baseline"]) + int(row["n"])
 
 
-def level(value: int, capacity: int) -> str:
+def level(value: int, capacity: int, low_threshold: int = 40, high_threshold: int = 75) -> str:
     """Occupancy band, displayed with initial capitals in the shared contract."""
     if capacity <= 0:
         return "Low"
-    ratio = value / capacity
-    if ratio < 0.40:
+    pct = (value / capacity) * 100.0
+    if pct < low_threshold:
         return "Low"
-    if ratio < 0.75:
+    if pct < high_threshold:
         return "Moderate"
     return "High"
 
@@ -66,6 +66,9 @@ def slot_status(conn, slot, now: datetime) -> str:
 def _place_row(conn, place, now: datetime) -> dict:
     primary = crowd.resolve_primary_record(conn, place["id"], now)
     occ = primary["count"] if primary is not None else occupancy(conn, place["id"])
+    thresholds = primary.get("thresholds") if primary is not None else None
+    low_t = int(thresholds["lowMaxPct"]) if thresholds else 40
+    high_t = int(thresholds["moderateMaxPct"]) if thresholds else 75
     row = {
         "id": place["id"],
         "name": place["name"],
@@ -73,9 +76,10 @@ def _place_row(conn, place, now: datetime) -> dict:
         "lat": place["lat"],
         "occupancy": occ,
         "capacity": place["capacity"],
-        "level": level(occ, place["capacity"]),
+        "level": level(occ, place["capacity"], low_t, high_t),
         "waitMin": place["wait_min"],
         "bookable": bool(place["bookable"]),
+        "thresholds": {"lowMaxPct": low_t, "moderateMaxPct": high_t},
     }
     if primary is not None:
         row.update(

@@ -32,12 +32,18 @@ def _parse(value: str) -> datetime:
 
 def _snapshot(conn, place_id: str) -> dict:
     place = conn.execute("SELECT capacity FROM places WHERE id=?", (place_id,)).fetchone()
+    src = conn.execute(
+        "SELECT low_threshold, high_threshold FROM attraction_sources WHERE place_id=?",
+        (place_id,),
+    ).fetchone()
+    low_t = int(src["low_threshold"]) if src is not None else 40
+    high_t = int(src["high_threshold"]) if src is not None else 75
     value = occupancy(conn, place_id)
     return {
         "placeId": place_id,
         "occupancy": value,
         "capacity": place["capacity"],
-        "level": level(value, place["capacity"]),
+        "level": level(value, place["capacity"], low_t, high_t),
     }
 
 

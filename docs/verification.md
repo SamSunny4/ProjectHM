@@ -1,8 +1,14 @@
 # RoamIQ · Local verification
 
-**12 December 2026, Windows, Chrome, Node 22.22.0, Python 3.13.1.** These are local results. GitHub Actions is configured in [verify.yml](../.github/workflows/verify.yml). No remote run, publication, device certification or competition submission is claimed.
+**13 December 2026, Windows, Chrome, Node 22.22.0, Python 3.13.** These are local results. GitHub Actions is configured in [verify.yml](../.github/workflows/verify.yml). No remote run, publication, device certification or competition submission is claimed.
 
-## Museum Walk miniatures
+## Latest full-stack update (13 December 2026)
+
+- **Backend (`python -m pytest api/tests -q`):** 61 passed, including [auth and feedback checks](../api/tests/test_auth_and_feedback.py) verifying SQLite `users` registration, guest booking migration, `scrypt` login, failed-login throttling, post-exit `crowd_feedback` submission, Random Forest retraining, and calibrated venue threshold shifts (`low_threshold` / `high_threshold`) changing crowd levels.
+- **Frontend (`web/`):** ESLint (`npm.cmd --prefix web run lint`), TypeScript + Vite build (`npm.cmd --prefix web run build`), and 22 Vitest unit tests across 6 files (`npm.cmd --prefix web test`) passed.
+- **Browser E2E (`npm.cmd --prefix web run e2e`):** 15 passed in Chrome, including [counter.spec.ts](../e2e/counter.spec.ts) running YOLOX Nano on the bundled pedestrian clip (`web/public/counter/demo.webm`) and [post_visit_auth.spec.ts](../e2e/post_visit_auth.spec.ts) verifying user registration, booking persistence across sign-out/sign-in, entry/exit gate scans, post-sightseeing crowdness prompt in the wallet, ML forecast update, and threshold calibration.
+
+## Museum Walk miniatures (12 December 2026)
 
 On 12 December 2026 the production web build, web lint, 16 unit tests and 12 browser scenarios passed locally. [Geometry tests](../web/src/explore/explore.test.ts) check for finite triangle data and independent visitor animation phases for each crowd band. [Chrome tests](../e2e/map.spec.ts) exercise the motion controls, orbit, reduced-motion defaults, wireframe and reset for the three walk stops. Screen checks include widths from 320 to 1366 pixels. The [building references](../web/scripts/README.md#museum-walk-miniatures) describe the limits of the model geometry.
 

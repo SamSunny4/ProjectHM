@@ -232,12 +232,43 @@ def model_metadata(conn):
     return {k: v for k, v in _ensure_model(conn).items() if k not in ("model", "means", "feedbackSeq")}
 
 
-def _band(occ_pct: int) -> str:
-    if occ_pct < 40:
+def _band(occ_pct: int, low_threshold: int = 40, high_threshold: int = 75) -> str:
+    if occ_pct < low_threshold:
         return "Low"
-    if occ_pct < 75:
+    if occ_pct < high_threshold:
         return "Moderate"
     return "High"
+
+
+def _place_thresholds(conn, place_id: str) -> tuple[int, int]:
+    row = conn.execute(
+        "SELECT low_threshold, high_threshold FROM attraction_sources WHERE place_id=?",
+        (place_id,),
+    ).fetchone()
+    if row is None:
+        return 40, 75
+    return int(row["low_threshold"]), int(row["high_threshold"])
+
+
+def calibrate_thresholds(conn, place_id: str) -> tuple[int, int]:
+    """Shift a venue's Low/Moderate/High occupancy thresholds based on visitor crowdness ratings."""
+    rows = conn.execute(
+        "SELECT reported_occupancy_pct, COALESCE(sensor_occupancy_pct, reported_occupancy_pct) AS sensor_pct "
+        "FROM crowd_feedback WHERE place_id=?",
+        (place_id,),
+    ).fetchall()
+    if not rows:
+        low_t, high_t = 40, 75
+    else:
+        avg_gap = sum(int(r["reported_occupancy_pct"]) - int(r["sensor_pct"]) for r in rows) / len(rows)
+        shift = -round(avg_gap * 0.35)
+        low_t = max(15, min(60, 40 + shift))
+        high_t = max(low_t + 15, min(92, 75 + shift))
+    conn.execute(
+        "UPDATE attraction_sources SET low_threshold=?, high_threshold=?, updated_at=? WHERE place_id=?",
+        (low_t, high_t, clock.wall_iso(), place_id),
+    )
+    return low_t, high_t
 
 
 def _predicted_wait(occ_pct: int) -> int:
@@ -348,7 +379,13 @@ def predict_slot(
     mean_pred = float(np.mean(tree_preds))
     std_pred = float(np.std(tree_preds))
 
-    capacity = conn.execute("SELECT capacity FROM attraction_sources WHERE place_id=?", (place_id,)).fetchone()[0]
+    src_row = conn.execute(
+        "SELECT capacity, low_threshold, high_threshold FROM attraction_sources WHERE place_id=?",
+        (place_id,),
+    ).fetchone()
+    capacity = int(src_row["capacity"])
+    low_t = int(src_row["low_threshold"])
+    high_t = int(src_row["high_threshold"])
     count = max(0, min(capacity, round(mean_pred * capacity / 100)))
     occ_pct = min(100, max(0, round((count / capacity) * 100)))
     confidence = round(max(0.55, min(0.95, 0.96 - (std_pred / 30.0))), 2)
@@ -359,7 +396,8 @@ def predict_slot(
         "capacity": capacity,
         "occupancyPercent": occ_pct,
         "predictedWaitMin": _predicted_wait(occ_pct),
-        "level": _band(occ_pct),
+        "level": _band(occ_pct, low_t, high_t),
+        "thresholds": {"lowMaxPct": low_t, "moderateMaxPct": high_t},
         "source": "prediction",
         "confidence": confidence,
         "estimated": True,
@@ -530,7 +568,9 @@ def agent_pass_recommendation(slot_rows: list[dict], pass_pairs: list[dict]) -> 
 
 
 def submit_crowd_feedback(store, cache, session: dict, body) -> dict:
-    """Record a post-sightseeing crowdness rating and retrain the Random Forest model."""
+    """Record a post-sightseeing crowdness rating, calibrate venue thresholds, and retrain the ML model."""
+    from . import crowd
+
     history(store)
     place_id = body.placeId
     if place_id not in PLACE_INDEX:
@@ -544,7 +584,8 @@ def submit_crowd_feedback(store, cache, session: dict, body) -> dict:
 
     try:
         with store.write() as (conn, events):
-            now_ist = clock.demo_now(conn).astimezone(IST)
+            demo_now = clock.demo_now(conn)
+            now_ist = demo_now.astimezone(IST)
             visit_day = body.visitDay or now_ist.date().isoformat()
             visit_hour = body.visitHour if body.visitHour is not None else now_ist.hour
 
@@ -577,14 +618,17 @@ def submit_crowd_feedback(store, cache, session: dict, body) -> dict:
                 visit_day = row["day"]
                 visit_hour = int(row["start_min"]) // 60
 
+            primary = crowd.resolve_primary_record(conn, place_id, demo_now)
+            sensor_pct = int(primary["occupancyPercent"]) if primary is not None else PLACE_BASELINE[place_id]
+
             user = conn.execute("SELECT username FROM users WHERE id=?", (visitor_id,)).fetchone()
             username = user["username"] if user is not None else None
 
             cur = conn.execute(
                 "INSERT INTO crowd_feedback("
                 "visitor_id, username, ticket_id, place_id, visit_day, visit_hour, "
-                "rating, reported_occupancy_pct, comment, created_at"
-                ") VALUES (?,?,?,?,?,?,?,?,?,?)",
+                "rating, reported_occupancy_pct, sensor_occupancy_pct, comment, created_at"
+                ") VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     visitor_id,
                     username,
@@ -594,16 +638,20 @@ def submit_crowd_feedback(store, cache, session: dict, body) -> dict:
                     visit_hour,
                     int(body.rating),
                     reported_pct,
+                    sensor_pct,
                     comment,
                     created_at,
                 ),
             )
             feedback_id = cur.lastrowid
+            low_t, high_t = calibrate_thresholds(conn, place_id)
             events.append({"type": "refresh", "placeId": place_id, "at": created_at})
     except sqlite3.IntegrityError:
         raise ApiError(409, "already_rated", "Crowdness has already been rated for this visit.") from None
 
     invalidate_model()
+    cache.invalidate("places")
+    cache.invalidate("crowd")
     cache.invalidate("forecast:")
     cache.invalidate("slots:")
 
@@ -632,9 +680,11 @@ def submit_crowd_feedback(store, cache, session: dict, body) -> dict:
             "visitHour": visit_hour,
             "rating": int(body.rating),
             "reportedOccupancyPercent": reported_pct,
+            "sensorOccupancyPercent": sensor_pct,
             "comment": comment,
             "createdAt": created_at,
         },
+        "thresholds": {"lowMaxPct": low_t, "moderateMaxPct": high_t},
         "model": model,
         "forecast": updated_pred,
     }
@@ -655,6 +705,7 @@ def crowd_feedback_status(store, visitor_id: str | None = None) -> dict:
                 "WHERE place_id=? ORDER BY id DESC LIMIT 1",
                 (r["place_id"],),
             ).fetchone()
+            low_t, high_t = _place_thresholds(conn, r["place_id"])
             summary[r["place_id"]] = {
                 "placeId": r["place_id"],
                 "count": int(r["cnt"]),
@@ -663,6 +714,7 @@ def crowd_feedback_status(store, visitor_id: str | None = None) -> dict:
                 "latestRating": int(latest["rating"]) if latest else None,
                 "latestOccupancyPercent": int(latest["reported_occupancy_pct"]) if latest else None,
                 "latestAt": latest["created_at"] if latest else None,
+                "thresholds": {"lowMaxPct": low_t, "moderateMaxPct": high_t},
             }
 
         recent_rows = conn.execute(

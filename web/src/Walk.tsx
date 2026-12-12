@@ -1,17 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Download, RefreshCw } from 'lucide-react'
-import type { Mount, Walk } from './contracts'
+import type { Mount, Place, Session, Walk } from './contracts'
 import { api } from './data'
 import { download, savedWalk } from './offline'
 import { SkeletonCard } from './Skeleton'
+import { CrowdRatingCard } from './CrowdRating'
 
-export function AudioWalk({ online }: { online: boolean }) {
+export function AudioWalk({
+  online,
+  session,
+  places = [],
+}: {
+  online: boolean
+  session?: Session | null
+  places?: Place[]
+}) {
   const [walk, setWalk] = useState<Walk>()
   const [saved, setSaved] = useState('')
   const [error, report] = useState('')
   const [saving, setSaving] = useState('')
   const [failed, setFailed] = useState(false)
   const [retry, again] = useState(0)
+  const [rateStop, setRateStop] = useState<string>(() => localStorage.getItem('roamiq.stopId') || 'napier')
   const container = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let disposed = false
@@ -108,6 +118,38 @@ export function AudioWalk({ online }: { online: boolean }) {
         </section>
       )}
       <div ref={container} />
+      {walk && session && (
+        <section className="page walk-tools stack">
+          <div className="row apart wrap">
+            <strong>Finished sightseeing? Rate crowdness</strong>
+            <select
+              aria-label="Visited walk stop"
+              value={rateStop}
+              onChange={(e) => setRateStop(e.target.value)}
+            >
+              {walk.stops.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {places.find((p) => p.id === s.id)?.name ?? s.name}
+                </option>
+              ))}
+              <option value="zoo">Zoo &amp; Gardens</option>
+            </select>
+          </div>
+          <CrowdRatingCard
+            key={rateStop}
+            placeId={rateStop}
+            placeName={
+              rateStop === 'zoo'
+                ? 'Zoo & Gardens'
+                : (places.find((p) => p.id === rateStop)?.name ??
+                  walk.stops.find((s) => s.id === rateStop)?.name ??
+                  rateStop)
+            }
+            session={session}
+            online={online}
+          />
+        </section>
+      )}
     </>
   )
 }

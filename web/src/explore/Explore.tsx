@@ -9,6 +9,7 @@ import {
   Globe2,
   Headphones,
   MapPin,
+  MessageSquareHeart,
   Search,
   Ticket,
   Users,
@@ -24,6 +25,7 @@ import { Monument3DViewer } from './Monument3DViewer'
 import { Suggestions } from './Suggestions'
 import { usePark } from './park'
 import { ZooGuide } from './ZooGuide'
+import { CrowdRatingCard } from '../CrowdRating'
 import './Explore.css'
 export interface ExtendedExploreProps extends ExploreProps {
   suggestions?: boolean
@@ -60,10 +62,10 @@ function sourceLabel(rec?: { source?: string; confidence?: number; estimated?: b
   return { text: 'Simulated baseline', tone: 'simulated' }
 }
 
-function levelForRatio(occ: number, cap = 100): Level {
-  const ratio = occ / Math.max(1, cap)
-  if (ratio < 0.4) return 'Low'
-  if (ratio < 0.75) return 'Moderate'
+function levelForRatio(occ: number, cap = 100, lowMax = 40, highMin = 75): Level {
+  const pct = (occ / Math.max(1, cap)) * 100
+  if (pct < lowMax) return 'Low'
+  if (pct < highMin) return 'Moderate'
   return 'High'
 }
 
@@ -78,11 +80,14 @@ export function Explore({
   isStale,
   availableIds,
   crowdRecords,
+  session,
+  online = true,
   onGeofencePing,
 }: ExtendedExploreProps) {
   const park = usePark(base, crowdRecords?.find((r) => r.placeId === 'palace')?.source)
   const { places } = park
   const [zoo, openZoo] = useState(false)
+  const [ratingOpen, setRatingOpen] = useState(false)
   const [scope, setScope] = useState<'walk' | 'city'>('walk')
   const [category, setCategory] = useState<'All' | SpotCategory>('All')
   const [selectedId, setSelectedId] = useState<StopId>(() => places[0]?.id ?? 'napier')
@@ -129,7 +134,12 @@ export function Explore({
         syntheticOccupancy: live.count,
         capacity: live.capacity,
         syntheticWaitMin: places.find((p) => p.id === spot.id)?.waitMin ?? spot.syntheticWaitMin,
-        syntheticLevel: levelForRatio(live.count, live.capacity),
+        syntheticLevel: levelForRatio(
+          live.count,
+          live.capacity,
+          live.thresholds?.lowMaxPct ?? 40,
+          live.thresholds?.moderateMaxPct ?? 75,
+        ),
       }
     })
   }, [crowdByPlace, places])
@@ -275,6 +285,7 @@ export function Explore({
       </button>
     </div>
   )
+  const activeThresholds = crowdByPlace.get(active.id)?.thresholds ?? (!city ? selectedPlace.thresholds : undefined)
   const level = city ? active.syntheticLevel : selectedPlace.level
   const count = city ? active.syntheticOccupancy : selectedPlace.occupancy
   const capacity = city ? (crowdByPlace.get(active.id)?.capacity ?? 100) : selectedPlace.capacity
@@ -304,6 +315,9 @@ export function Explore({
             ? 'Simulated baseline · Dynamic park'
             : park.sample.cameraLabel + ' + Wi-Fi ' + park.sample.wifiLabel
           : source.text}
+        {activeThresholds &&
+          (activeThresholds.lowMaxPct !== 40 || activeThresholds.moderateMaxPct !== 75) &&
+          ` · High ≥ ${activeThresholds.moderateMaxPct}%`}
       </div>
     </div>
   )
@@ -496,6 +510,24 @@ export function Explore({
               </button>
             )}
             {visit}
+            {session && ['napier', 'gallery', 'zoo', 'palace'].includes(active.id) && (
+              <div className="stack">
+                <button className="btn" onClick={() => setRatingOpen((v) => !v)}>
+                  <MessageSquareHeart size={16} />
+                  {ratingOpen ? 'Hide crowd rating' : 'Visited? Rate actual crowd'}
+                </button>
+                {ratingOpen && (
+                  <CrowdRatingCard
+                    key={active.id}
+                    placeId={active.id}
+                    placeName={selectedPlace.name}
+                    session={session}
+                    online={online}
+                    compact
+                  />
+                )}
+              </div>
+            )}
             <button className="garden-link" onClick={() => openZoo(true)}>
               <Trees size={17} />
               Zoo & Gardens
@@ -533,6 +565,24 @@ export function Explore({
               {viewButtons}
               {actions}
               {visit}
+              {session && ['napier', 'gallery', 'zoo', 'palace'].includes(active.id) && (
+                <div className="stack">
+                  <button className="btn" onClick={() => setRatingOpen((v) => !v)}>
+                    <MessageSquareHeart size={16} />
+                    {ratingOpen ? 'Hide crowd rating' : 'Visited? Rate actual crowd'}
+                  </button>
+                  {ratingOpen && (
+                    <CrowdRatingCard
+                      key={active.id}
+                      placeId={active.id}
+                      placeName={active.name}
+                      session={session}
+                      online={online}
+                      compact
+                    />
+                  )}
+                </div>
+              )}
             </div>
             <div
               ref={directory}

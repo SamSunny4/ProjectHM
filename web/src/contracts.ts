@@ -3,6 +3,10 @@ export type Level = 'Low' | 'Moderate' | 'High'
 export type Locale = 'en-IN' | 'ml-IN'
 export type CrowdSource = 'qr_scan' | 'computer_vision' | 'geofencing' | 'prediction' | 'simulation'
 export type CrowdDataClass = 'measured' | 'estimated' | 'simulated'
+export interface CrowdThresholds {
+  lowMaxPct: number
+  moderateMaxPct: number
+}
 export interface CrowdRecord {
   placeId: string
   name?: string
@@ -10,6 +14,8 @@ export interface CrowdRecord {
   count: number
   capacity: number
   occupancyPercent: number
+  level?: Level
+  thresholds?: CrowdThresholds
   source: CrowdSource
   confidence: number
   estimated: boolean
@@ -54,10 +60,67 @@ export interface CrowdForecastResponse {
     trees: number
     trainingSamples: number
     validationSamples: number
+    feedbackSamples?: number
+    lastFeedbackAt?: string | null
     mae: number
     trainedOn: string
   }
   forecasts: CrowdForecastItem[]
+}
+export interface CrowdFeedbackItem {
+  id: number
+  ticketId?: string | null
+  placeId: string
+  visitDay: string
+  visitHour: number
+  rating: number
+  reportedOccupancyPercent: number
+  comment?: string | null
+  createdAt: string
+}
+export interface PendingRatingTicket {
+  ticketId: string
+  bookingRef: string
+  placeId: string
+  status: string
+  startsAt: string
+  endsAt: string
+  exitedAt?: string | null
+}
+export interface CrowdFeedbackStatus {
+  totalRatings: number
+  summary: Record<
+    string,
+    {
+      placeId: string
+      count: number
+      avgRating: number
+      avgOccupancyPercent: number
+      latestRating: number | null
+      latestOccupancyPercent: number | null
+      latestAt: string | null
+    }
+  >
+  recent: Array<{
+    id: number
+    placeId: string
+    rating: number
+    reportedOccupancyPercent: number
+    comment?: string | null
+    visitDay: string
+    visitHour: number
+    author: string
+    createdAt: string
+  }>
+  pendingTickets: PendingRatingTicket[]
+  myFeedback: CrowdFeedbackItem[]
+}
+export interface CrowdFeedbackSubmitResponse {
+  ok: boolean
+  feedback: CrowdFeedbackItem
+  thresholds?: CrowdThresholds
+  model: CrowdForecastResponse['model']
+  forecast: CrowdForecastItem
 }
 export interface YoloRunResponse {
   accepted: boolean
@@ -95,6 +158,7 @@ export interface Place {
   level: Level
   waitMin: number
   bookable: boolean
+  thresholds?: CrowdThresholds
   occupancyPercent?: number
   source?: CrowdSource
   confidence?: number
@@ -107,6 +171,8 @@ export interface ExploreProps {
   isStale?: boolean
   availableIds?: StopId[]
   crowdRecords?: CrowdRecord[]
+  session?: Session | null
+  online?: boolean
   onGeofencePing?: (payload: {
     placeId: string
     optIn: boolean
@@ -176,8 +242,12 @@ export interface Schedule {
   agentRecommendation?: AgentRecommendation | null
 }
 export interface Ticket extends Pick<Slot, 'placeId' | 'startsAt' | 'endsAt'> {
+  id?: string
+  bookingRef?: string
   slotId: string
   status: 'issued' | 'entered' | 'exited' | 'cancelled'
+  exitedAt?: string | null
+  crowdRating?: number | null
   qrToken?: string | null
 }
 export interface Booking {
@@ -198,7 +268,11 @@ export interface Booking {
 }
 export interface Session {
   role: 'visitor' | 'operator'
+  visitorId?: string
   csrfToken: string
+  authenticated?: boolean
+  username?: string | null
+  displayName?: string | null
 }
 export interface Metrics {
   events?: { mode: string }

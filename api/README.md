@@ -31,11 +31,14 @@ Source of truth: `contracts/demo.json` and `web/src/contracts.ts` (owned by Code
 - `GET /slots?date=YYYY-MM-DD` → `{date, demoNow, slots[], passPairs[], suggestion}`. Slot IDs are
   `napier-YYYY-MM-DD-{0..3}` / `gallery-YYYY-MM-DD-{0..3}`; status is `open|full|blocked|expired`;
   `passPairs[]` uses `{slotIds, pricePaise:13000}` and contains only eligible pairs.
-- `POST/GET/DELETE /session` → `{role, visitorId, csrfToken}`. State-changing requests need the
-  `X-CSRF-Token` header. Origins `:5173`, `:8000` and `:4173` are accepted for localhost and 127.0.0.1.
+- `POST/GET/DELETE /session` → `{role, visitorId, csrfToken, authenticated, username, displayName}`.
+  `POST /session/register` creates a salted `scrypt` account in SQLite `users` (migrating any active guest
+  bookings in the current session) and issues a session cookie; `POST /session/login` authenticates
+  registered users or operator credentials. State-changing requests need `X-CSRF-Token` when a session
+  exists. Origins `:5173`, `:8000` and `:4173` are accepted for localhost and 127.0.0.1.
 - `POST /bookings` needs `Idempotency-Key` and `{product, slotIds}`; returns a booking with
-  `tickets[{slotId, placeId, startsAt, endsAt, status, qrToken}]`. Tokens remain on entered tickets so
-  exit validation works. `GET /me/bookings` returns the same shape under `{bookings:[]}`.
+  `tickets[{id, bookingRef, slotId, placeId, startsAt, endsAt, status, exitedAt, crowdRating, qrToken}]`.
+  Tokens remain on entered tickets so exit validation works. `GET /me/bookings` returns the same shape under `{bookings:[]}`.
 - `GET /admin/bookings`, `GET /admin/bookings/{ref}` (with `history`), `PATCH /admin/slots/{id}`,
   `PUT /admin/places/{id}/days/{date}`, `POST /admin/bookings/{ref}/cancel`, `POST /admin/scans`,
   `GET /admin/metrics`, `GET /events` (public SSE).
@@ -45,10 +48,14 @@ Source of truth: `contracts/demo.json` and `web/src/contracts.ts` (owned by Code
 - `GET /walk` serves the Antigravity manifest unchanged; six base tracks, optional Napier Malayalam
   `demoUrl`. No speech-generation endpoint exists.
 - `GET /crowd` → `{asOf, demoNow, records[]}` returning one primary normalized `CrowdRecord` per
-  attraction (`qr_scan`, `computer_vision`, `geofencing`, `prediction`, `simulation`) without summing
-  overlapping sources.
+  attraction (`qr_scan`, `computer_vision`, `geofencing`, `prediction`, `simulation`) along with its
+  calibrated `thresholds` (`{lowMaxPct, moderateMaxPct}`) without summing overlapping sources.
 - `GET /crowd/{placeId}` → primary record plus auxiliary non-summed source diagnostics.
 - `GET /crowd/forecast?date=YYYY-MM-DD` → Random Forest (`prediction`) future-slot crowd forecasts.
+- `GET /crowd/feedback` & `POST /crowd/feedback` → post-sightseeing 1–5 crowdness ratings stored in
+  SQLite `crowd_feedback`; retrains the Random Forest model (`sample_weight=35.0`), calibrates
+  `attraction_sources.low_threshold` / `high_threshold`, and invalidates `places`, `crowd`, `forecast:`,
+  and `slots:` caches.
 - `POST /crowd/ingest`, `POST /crowd/yolo/sample`, `POST /crowd/yolo/frame` (operator-only) and
   `POST /crowd/geofence/ping` (session opt-in/simulated) feed `crowd_observations` and `crowd_change_log`.
 

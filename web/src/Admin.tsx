@@ -987,6 +987,10 @@ function CrowdLab({
               <div className="row apart sub">
                 <span>
                   {rec.count}/{rec.capacity} ({rec.occupancyPercent}%)
+                  {rec.thresholds &&
+                  (rec.thresholds.lowMaxPct !== 40 || rec.thresholds.moderateMaxPct !== 75)
+                    ? ` · High ≥ ${rec.thresholds.moderateMaxPct}%`
+                    : ''}
                 </span>
                 <span>
                   {rec.source} · {Math.round(rec.confidence * 100)}%
@@ -1092,8 +1096,13 @@ function CrowdLab({
           <>
             <p className="sub">
               {forecast.data.model.algorithm} ({forecast.data.model.trees} trees ·{' '}
-              {forecast.data.model.trainingSamples} synthetic rows · validation MAE {forecast.data.model.mae}{' '}
-              visitors)
+              {forecast.data.model.trainingSamples} training rows
+              {forecast.data.model.feedbackSamples
+                ? ` · ${forecast.data.model.feedbackSamples} visitor crowd rating${
+                    forecast.data.model.feedbackSamples === 1 ? '' : 's'
+                  }`
+                : ''}{' '}
+              · validation MAE {forecast.data.model.mae} visitors)
             </p>
             <div className="crowd-grid">
               {forecast.data.forecasts.slice(0, 8).map((f, idx) => (

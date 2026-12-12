@@ -135,6 +135,8 @@ CREATE TABLE IF NOT EXISTS attraction_sources (
     primary_source TEXT NOT NULL,
     capacity       INTEGER NOT NULL,
     baseline       INTEGER NOT NULL DEFAULT 0,
+    low_threshold  INTEGER NOT NULL DEFAULT 40,
+    high_threshold INTEGER NOT NULL DEFAULT 75,
     updated_at     TEXT NOT NULL
 );
 
@@ -191,6 +193,7 @@ CREATE TABLE IF NOT EXISTS crowd_feedback (
     visit_hour             INTEGER NOT NULL,
     rating                 INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
     reported_occupancy_pct INTEGER NOT NULL CHECK(reported_occupancy_pct BETWEEN 0 AND 100),
+    sensor_occupancy_pct   INTEGER,
     comment                TEXT,
     created_at             TEXT NOT NULL
 );
@@ -228,10 +231,18 @@ class Store:
         try:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(SCHEMA)
-            # Additive migration for databases created before per-place wait times.
+            # Additive migration for databases created before per-place wait times and calibrated thresholds.
             columns = {row["name"] for row in conn.execute("PRAGMA table_info(places)")}
             if "wait_min" not in columns:
                 conn.execute("ALTER TABLE places ADD COLUMN wait_min INTEGER NOT NULL DEFAULT 0")
+            src_cols = {row["name"] for row in conn.execute("PRAGMA table_info(attraction_sources)")}
+            if "low_threshold" not in src_cols:
+                conn.execute("ALTER TABLE attraction_sources ADD COLUMN low_threshold INTEGER NOT NULL DEFAULT 40")
+            if "high_threshold" not in src_cols:
+                conn.execute("ALTER TABLE attraction_sources ADD COLUMN high_threshold INTEGER NOT NULL DEFAULT 75")
+            fb_cols = {row["name"] for row in conn.execute("PRAGMA table_info(crowd_feedback)")}
+            if "sensor_occupancy_pct" not in fb_cols:
+                conn.execute("ALTER TABLE crowd_feedback ADD COLUMN sensor_occupancy_pct INTEGER")
             conn.commit()
         finally:
             conn.close()

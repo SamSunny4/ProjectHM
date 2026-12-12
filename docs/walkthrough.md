@@ -21,14 +21,14 @@ flowchart LR
   Host -->|mount and cleanup| Guide["Independent /guide/entry.js"]
   Guide --> Local["Saved MP3s, transcript and route"]
   BFF --> Cache["Short-lived metadata cache"]
-  BFF --> SQL["SQLite · inventory, tickets, scan ledger"]
+  BFF --> SQL["SQLite · users, bookings, tickets, scan ledger, crowd_feedback"]
   BFF --> Docs["TinyDB · guide documents"]
   SQL -->|insert trigger| Log["Committed change log"]
   BFF -->|SSE refresh signal| Host
   Host -->|3-second snapshot fallback| BFF
 ```
 
-Show how the [on-device ranker](recommendations.md) uses the existing city catalog and crowd snapshot. Visitors can change filters and rate places offline. The browser keeps the ratings locally. The three-second poll and refresh events serve the existing app.
+Show how the [on-device ranker](recommendations.md) uses the existing city catalog and crowd snapshot. Visitors can register/sign in on `/account`, change filters and rate places offline, or rate actual crowdness after sightseeing to retrain the server's Random Forest forecast and calibrate venue thresholds. The three-second poll and refresh events serve the existing app. See [architecture.md](architecture.md) for the full module breakdown.
 
 Open **Operator → Crowd Lab → Play YOLO demo**. Point out how each highlighted pedestrian contributes to the current count. Change the capacity from 25 to 50. For the same count, the density halves. Stop the counter, enter 22 connected clients, exclude two staff devices and set 1.25 devices per visitor. The result is 16 estimated visitors, or 32% of 50. These are independent examples. See the [counter guide](crowd-counter.md).
 

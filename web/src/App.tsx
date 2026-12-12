@@ -1,8 +1,21 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Sparkles, Map, MapPin, Headphones, Ticket, WalletCards, LogOut, WifiOff } from 'lucide-react'
+import {
+  Sparkles,
+  Map,
+  MapPin,
+  Headphones,
+  Ticket,
+  WalletCards,
+  LogOut,
+  WifiOff,
+  User,
+  UserCheck,
+  MessageSquareHeart,
+} from 'lucide-react'
 import { api, ApiError, explain, refresh, sample, useNetwork, useFeed } from './data'
 import type {
   Booking,
+  CrowdFeedbackStatus,
   CrowdSnapshot,
   ExploreProps,
   GeofencePingResult,
@@ -12,6 +25,7 @@ import type {
   StopId,
 } from './contracts'
 import { time, istDay, dateLabel, available } from './domain'
+import { AccountScreen } from './Account'
 import { BookingScreen } from './Booking'
 import { Wallet } from './Wallet'
 import { Admin, Scanner } from './Admin'
@@ -78,6 +92,7 @@ export function App() {
   const [order, setOrder] = useState<{ booking: Booking; owner: string }>()
   const [problem, setProblem] = useState('')
   const [attempt, retry] = useState(0)
+  const [promptDismissed, setPromptDismissed] = useState(false)
   const online = useNetwork()
   const isOperator = path === '/operator'
   const scannerDirection: 'entry' | 'exit' | undefined =
@@ -86,8 +101,14 @@ export function App() {
   const staffMode = isOperator ? 'operator' : isScanner ? 'scanner' : null
   const feed = useFeed<Snapshot>('/places', last ? JSON.parse(last) : sample.places)
   const crowdFeed = useFeed<CrowdSnapshot>('/crowd', lastCrowd ? JSON.parse(lastCrowd) : sample.crowd)
+  const feedbackFeed = useFeed<CrowdFeedbackStatus>(
+    online && !staffMode && session ? '/crowd/feedback' : null,
+    undefined,
+    12000,
+  )
   const snapshot = feed.data ?? sample.places
   const crowdRecords = crowdFeed.data?.records ?? sample.crowd.records
+  const pendingRating = feedbackFeed.data?.pendingTickets?.[0]
   const { places, demoNow } = snapshot
   const id = path.split('/')[2] as StopId
   const place = places.find((p) => p.id === id && p.bookable) ?? places[0]
@@ -207,12 +228,42 @@ export function App() {
           </b>
           <span title="No real tickets">Demo data</span>
         </div>
-        {session?.role === 'operator' && (
+        {!staffMode && (
+          <button
+            className={'btn account-chip' + (session?.authenticated ? ' is-signed-in' : '')}
+            aria-current={path === '/account' ? 'page' : undefined}
+            onClick={() => go('/account')}
+          >
+            {session?.authenticated ? <UserCheck size={16} /> : <User size={16} />}
+            <span>{session?.authenticated ? session.displayName || session.username || 'Account' : 'Sign in'}</span>
+          </button>
+        )}
+        {session?.role === 'operator' && staffMode && (
           <button disabled={!online} className="btn square" aria-label="Sign out" onClick={logout}>
             <LogOut size={18} />
           </button>
         )}
       </header>
+      {!staffMode &&
+        online &&
+        pendingRating &&
+        !promptDismissed &&
+        path !== '/wallet' &&
+        path !== '/account' && (
+          <div role="status" className="visit-prompt">
+            <MessageSquareHeart size={16} />
+            <span>
+              Finished visiting {places.find((p) => p.id === pendingRating.placeId)?.name ?? pendingRating.placeId}?
+              Rate how crowded it was to update the ML model.
+            </span>
+            <button className="btn primary" onClick={() => go('/wallet')}>
+              Rate visit
+            </button>
+            <button className="btn" onClick={() => setPromptDismissed(true)}>
+              Later
+            </button>
+          </div>
+        )}
       {(!online || feed.error || problem) && (
         <div role="status" className="banner">
           {!online ? 'Offline · Last known data' : problem || 'Server unavailable · Last known data'}{' '}
@@ -237,6 +288,8 @@ export function App() {
               demoNow={demoNow}
               places={places}
               crowdRecords={crowdRecords}
+              session={session}
+              online={online}
               onGeofencePing={session ? pingGeofence : undefined}
               isStale={!live}
               asOf={snapshot.asOf}
@@ -252,8 +305,18 @@ export function App() {
               {...{ session, setSession, places, days, online }}
               lockedDirection={scannerDirection}
             />
+          ) : path === '/account' ? (
+            <AccountScreen
+              session={session}
+              setSession={setSession}
+              online={online}
+              places={places}
+              feedback={feedbackFeed.data}
+              logout={logout}
+              onNavigate={go}
+            />
           ) : path === '/walk' ? (
-            <AudioWalk online={online} />
+            <AudioWalk online={online} session={session} places={places} />
           ) : path.startsWith('/book') ? (
             <BookingScreen
               {...{ place, places, days, day, setDay, session, live }}
@@ -268,6 +331,8 @@ export function App() {
           ) : path === '/wallet' ? (
             <Wallet
               {...{ session, places, online, logout }}
+              feedback={feedbackFeed.data}
+              openAccount={() => go('/account')}
               order={order && order.owner === session?.csrfToken ? order.booking : undefined}
               book={() => go('/book')}
             />

@@ -1,11 +1,24 @@
 import { useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { Copy, WalletCards, LogOut, ScanQrCode } from 'lucide-react'
+import { CheckCircle2, Copy, WalletCards, LogOut, ScanQrCode, UserCheck, UserPlus, Sparkles } from 'lucide-react'
 import { useFeed, refresh } from './data'
 import { dateLabel, istDay, price, time } from './domain'
-import type { Booking, Place, Session, Ticket } from './contracts'
+import type { Booking, CrowdFeedbackStatus, CrowdFeedbackSubmitResponse, Place, Session, Ticket } from './contracts'
 import { SkeletonCard } from './Skeleton'
-function Leg({ ticket, name }: { ticket: Ticket; name: string }) {
+import { CrowdRatingCard } from './CrowdRating'
+function Leg({
+  ticket,
+  name,
+  session,
+  online,
+  onRated,
+}: {
+  ticket: Ticket
+  name: string
+  session: Session | null
+  online: boolean
+  onRated: (res: CrowdFeedbackSubmitResponse) => void
+}) {
   const [copy, set] = useState('')
   const token = ticket.qrToken
   const valid = token && (ticket.status === 'issued' || ticket.status === 'entered')
@@ -41,6 +54,24 @@ function Leg({ ticket, name }: { ticket: Ticket; name: string }) {
           </details>
         </>
       )}
+      {ticket.status === 'exited' && ticket.crowdRating == null && ticket.id && (
+        <CrowdRatingCard
+          placeId={ticket.placeId}
+          placeName={name}
+          ticketId={ticket.id}
+          session={session}
+          online={online}
+          compact
+          heading={`How crowded was ${name}?`}
+          onSubmitted={onRated}
+        />
+      )}
+      {ticket.crowdRating != null && (
+        <span className="ml-pill row">
+          <Sparkles size={12} />
+          Rated {ticket.crowdRating}/5 · ML updated
+        </span>
+      )}
     </section>
   )
 }
@@ -49,38 +80,113 @@ export function Wallet({
   places,
   online,
   order,
+  feedback,
   logout,
   book,
+  openAccount,
 }: {
   session: Session | null
   places: Place[]
   online: boolean
   order?: Booking
+  feedback?: CrowdFeedbackStatus
   logout: () => void
   book: () => void
+  openAccount: () => void
 }) {
   const { data, error, received } = useFeed<{ bookings: Booking[] }>(
     session?.role === 'visitor' ? '/me/bookings' : null,
   )
+  const [ratedBanner, setRatedBanner] = useState<CrowdFeedbackSubmitResponse | null>(null)
   const bookings = data?.bookings ?? (order ? [order] : [])
+  const pendingTickets = feedback?.pendingTickets ?? []
   return (
     <section className="page wallet stack">
-      <div className="row apart">
+      <div className="row apart wrap">
         <h1 className="row">
           <WalletCards />
           My wallet
         </h1>
         {session?.role === 'visitor' && (
-          <button className="btn" disabled={!online} onClick={logout}>
-            <LogOut size={16} />
-            Sign out
-          </button>
+          <div className="row wrap">
+            {session.authenticated ? (
+              <>
+                <button className="btn" onClick={openAccount}>
+                  <UserCheck size={16} />
+                  {session.displayName || session.username || 'Account'}
+                </button>
+                <button className="btn" disabled={!online} onClick={logout}>
+                  <LogOut size={16} />
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                <button className="btn" onClick={openAccount}>
+                  <UserPlus size={16} />
+                  Sign in / Register
+                </button>
+                <button className="btn" disabled={!online} onClick={logout}>
+                  <LogOut size={16} />
+                  Reset guest
+                </button>
+              </>
+            )}
+          </div>
         )}
       </div>
+      {session?.role === 'visitor' && !session.authenticated && (
+        <div className="account-banner row apart wrap">
+          <span className="sub">
+            Guest session · Create an account or sign in to keep your tickets and crowd ratings across devices.
+          </span>
+          <button className="btn" onClick={openAccount}>
+            Sign in / Register
+          </button>
+        </div>
+      )}
       <div className="sub">
         {online ? 'Show each QR at its venue. Keep it for exit.' : 'Offline · Reconnect to verify tickets.'}{' '}
         {received && 'Last sync ' + new Date(received).toLocaleTimeString('en-IN')}
       </div>
+      {ratedBanner && (
+        <div className="rating-card rating-done stack" role="status">
+          <div className="row">
+            <CheckCircle2 size={18} color="var(--low)" />
+            <strong>
+              Thanks for rating {places.find((p) => p.id === ratedBanner.feedback.placeId)?.name ?? ratedBanner.feedback.placeId}
+            </strong>
+          </div>
+          <p className="sub">
+            ML forecast updated: {places.find((p) => p.id === ratedBanner.feedback.placeId)?.name ?? ratedBanner.feedback.placeId} now
+            predicts {ratedBanner.forecast.occupancyPercent}% occupancy ({ratedBanner.model.feedbackSamples ?? 1}{' '}
+            visitor report{(ratedBanner.model.feedbackSamples ?? 1) === 1 ? '' : 's'} in Random Forest)
+            {ratedBanner.thresholds
+              ? ` · Thresholds calibrated: Low < ${ratedBanner.thresholds.lowMaxPct}%, High ≥ ${ratedBanner.thresholds.moderateMaxPct}%`
+              : ''}
+            .
+          </p>
+        </div>
+      )}
+      {pendingTickets.length > 0 && (
+        <div className="stack">
+          {pendingTickets.map((p) => {
+            const pName = places.find((pl) => pl.id === p.placeId)?.name ?? p.placeId
+            return (
+              <CrowdRatingCard
+                key={p.ticketId}
+                placeId={p.placeId}
+                placeName={pName}
+                ticketId={p.ticketId}
+                session={session}
+                online={online}
+                heading={`Completed visit at ${pName} · Rate crowdness`}
+                onSubmitted={setRatedBanner}
+              />
+            )
+          })}
+        </div>
+      )}
       {error && (
         <p className="error">
           Wallet unavailable.{' '}
@@ -110,7 +216,14 @@ export function Wallet({
           </div>
           <div className="legs">
             {b.tickets.map((t) => (
-              <Leg key={t.slotId} name={places.find((p) => p.id === t.placeId)!.name} ticket={t} />
+              <Leg
+                key={t.id ?? t.slotId}
+                name={places.find((p) => p.id === t.placeId)?.name ?? t.placeId}
+                ticket={t}
+                session={session}
+                online={online}
+                onRated={setRatedBanner}
+              />
             ))}
           </div>
         </article>

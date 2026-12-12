@@ -45,6 +45,7 @@ type Report = {
   model: {
     trainingSamples: number
     validationSamples: number
+    feedbackSamples?: number
     mae: number
     since: string
     validationFrom: string
@@ -173,9 +174,15 @@ export function Forecast({ session }: { session?: Session }) {
               </div>
             )}
             <small>
-              Random Forest · {data.model.trainingSamples.toLocaleString()} synthetic training rows from{' '}
-              {data.model.since} · {data.model.validationSamples} validation rows from{' '}
-              {data.model.validationFrom} · Mean error {data.model.mae} points
+              Random Forest · {data.model.trainingSamples.toLocaleString()} training rows from{' '}
+              {data.model.since}
+              {data.model.feedbackSamples
+                ? ` (incl. ${data.model.feedbackSamples} visitor crowd rating${
+                    data.model.feedbackSamples === 1 ? '' : 's'
+                  })`
+                : ''}{' '}
+              · {data.model.validationSamples} validation rows from {data.model.validationFrom} · Mean error{' '}
+              {data.model.mae} points
             </small>
           </>
         ) : (

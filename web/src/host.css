@@ -539,3 +539,48 @@ select:focus-visible {
     display: none;
   }
 }
+.account-chip {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.account-chip.is-signed-in {
+  background: var(--tint);
+  border-color: #b5dcd1;
+  color: var(--accent);
+}
+@media (max-width: 520px) {
+  .account-chip {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  .account-chip span {
+    max-width: 82px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+.visit-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 16px;
+  background: var(--tint);
+  border-bottom: 1px solid #b5dcd1;
+  color: var(--text);
+  font-size: 13px;
+  z-index: 4;
+}
+.visit-prompt svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.visit-prompt .btn {
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+}
