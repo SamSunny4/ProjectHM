@@ -51,6 +51,15 @@ CREATE TABLE IF NOT EXISTS date_blocks (
     PRIMARY KEY (place_id, day)
 );
 
+CREATE TABLE IF NOT EXISTS users (
+    id            TEXT PRIMARY KEY,
+    username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    display_name  TEXT NOT NULL,
+    role          TEXT NOT NULL DEFAULT 'visitor',
+    password_hash TEXT NOT NULL,
+    created_at    TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS sessions (
     id         TEXT PRIMARY KEY,
     role       TEXT NOT NULL,
@@ -171,6 +180,22 @@ CREATE TABLE IF NOT EXISTS crowd_change_log (
     committed_at TEXT NOT NULL,
     published    INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS crowd_feedback (
+    id                     INTEGER PRIMARY KEY AUTOINCREMENT,
+    visitor_id             TEXT NOT NULL,
+    username               TEXT,
+    ticket_id              TEXT UNIQUE,
+    place_id               TEXT NOT NULL,
+    visit_day              TEXT NOT NULL,
+    visit_hour             INTEGER NOT NULL,
+    rating                 INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+    reported_occupancy_pct INTEGER NOT NULL CHECK(reported_occupancy_pct BETWEEN 0 AND 100),
+    comment                TEXT,
+    created_at             TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_crowd_feedback_place
+    ON crowd_feedback(place_id, visit_day, visit_hour);
 
 CREATE TRIGGER IF NOT EXISTS accepted_scan_cdc
 AFTER INSERT ON scan_ledger

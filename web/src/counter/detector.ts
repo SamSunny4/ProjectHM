@@ -66,7 +66,7 @@ export function detect(
       await media.decode()
     } else {
       if (source === 'demo') {
-        const response = await fetch('/counter/waterfront.webm', { signal: abort.signal })
+        const response = await fetch('/counter/demo.webm', { signal: abort.signal })
         if (!response.ok) throw Error()
         const blob = await response.blob()
         if (abort.signal.aborted) return

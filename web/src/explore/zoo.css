@@ -241,3 +241,117 @@
     font-size: 2.85cqw;
   }
 }
+
+.zoo-animals {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.zoo-layers {
+  display: flex;
+  gap: 3px;
+  border-radius: 12px;
+  padding: 4px;
+  background: #e9f1ec;
+}
+.zoo-layers button,
+.animal-motion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  border: 0;
+  background: none;
+  color: #18534a;
+  border-radius: 9px;
+  padding: 10px 5px;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.zoo-layers button[aria-pressed='true'] {
+  background: #006a59;
+  color: white;
+  box-shadow: 0 2px 5px #12523424;
+}
+.zoo-info .animal-motion {
+  padding: 0;
+  justify-self: start;
+}
+.zoo-landmark {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0.35em 0.65em;
+  border-radius: 0.5em;
+  background: #f7f4e9;
+  color: #22443c;
+  font-size: clamp(8px, 2.2cqw, 13px);
+  font-weight: 750;
+  text-align: center;
+  pointer-events: none;
+}
+.zoo-lake {
+  left: 35%;
+  top: 33%;
+  color: #173e57;
+}
+.zoo-gallery {
+  left: 59.7%;
+  top: 56%;
+  max-width: 15%;
+}
+.zoo-gate {
+  left: 67.5%;
+  top: 70.7%;
+  white-space: nowrap;
+}
+.zoo-land:not([data-layer='zoo-visitor']) .animal-pin {
+  width: auto;
+  height: auto;
+  min-width: 10cqw;
+  display: flex;
+  gap: 0.55cqw;
+  padding: 0.48cqw 0.85cqw;
+  font-size: clamp(8px, 2.1cqw, 14px);
+  line-height: 1.05;
+}
+.zoo-land:not([data-layer='zoo-visitor']) .animal-pin svg {
+  display: none;
+}
+.zoo-land:not([data-layer='zoo-visitor']) .animal-pin small {
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width:385px) {
+  .zoo-land:not([data-layer='zoo-visitor']) .animal-pin {
+    font-size: 2.32cqw;
+  }
+}
+@media (max-width: 770px) {
+  .zoo-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .zoo-info {
+    display: contents;
+  }
+  .zoo-map {
+    order: 0;
+  }
+  .zoo-layers {
+    order: -1;
+    width: 100%;
+  }
+  .zoo-info > *:not(.animal-motion) {
+    width: 100%;
+  }
+  .zoo-info .animal-motion {
+    flex: none;
+    min-height: 24px;
+  }
+  .zoo-layers button {
+    font-size: 11px;
+  }
+}

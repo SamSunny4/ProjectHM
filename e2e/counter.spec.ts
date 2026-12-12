@@ -1,6 +1,6 @@
 import { test, expect } from "../web/testing";
 
-test("local Crowd Lab runs YOLOX on the waterfront clip and keeps separate capacity readings", async ({
+test("local Crowd Lab runs YOLOX on the pedestrian clip and keeps separate capacity readings", async ({
   page,
 }) => {
   await page.goto("/operator");

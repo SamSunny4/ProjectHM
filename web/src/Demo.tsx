@@ -153,7 +153,7 @@ function Yolo() {
             </button>
           </>
         )}
-        {source === 'demo' && <span className="sub">Local waterfront footage</span>}
+        {source === 'demo' && <span className="sub">Local pedestrian footage</span>}
       </div>
     </section>
   )

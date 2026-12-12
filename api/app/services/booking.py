@@ -26,6 +26,7 @@ def ticket_token(signer, row) -> str:
 def _ticket_view(ticket, slot, signer, include_token: bool) -> dict:
     # A used ticket keeps its QR so the operator can record the matching exit.
     show = include_token and ticket["status"] != "cancelled"
+    keys = ticket.keys() if hasattr(ticket, "keys") else ()
     return {
         "id": ticket["id"],
         "bookingRef": ticket["booking_ref"],
@@ -34,6 +35,8 @@ def _ticket_view(ticket, slot, signer, include_token: bool) -> dict:
         "startsAt": slot["starts_at"],
         "endsAt": slot["ends_at"],
         "status": ticket["status"],
+        "exitedAt": ticket["exited_at"] if "exited_at" in keys else None,
+        "crowdRating": ticket["crowd_rating"] if "crowd_rating" in keys else None,
         "facePaise": ticket["face_paise"],
         "qrToken": ticket_token(signer, ticket) if show else None,
     }
@@ -166,8 +169,11 @@ def wallet(store, visitor_id: str, signer) -> dict:
         result = []
         for booking in rows:
             tickets = conn.execute(
-                "SELECT t.*, s.starts_at, s.ends_at FROM tickets t "
-                "JOIN slots s ON s.id=t.slot_id WHERE t.booking_ref=? ORDER BY t.rowid",
+                "SELECT t.*, s.starts_at, s.ends_at, f.rating AS crowd_rating "
+                "FROM tickets t "
+                "JOIN slots s ON s.id=t.slot_id "
+                "LEFT JOIN crowd_feedback f ON f.ticket_id=t.id "
+                "WHERE t.booking_ref=? ORDER BY t.rowid",
                 (booking["ref"],),
             ).fetchall()
             result.append(

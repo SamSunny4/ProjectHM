@@ -33,9 +33,9 @@ The two sensors may cover different areas or the same people. Their readings are
 
 [YOLOX Nano](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0) runs through ONNX Runtime Web in a single-threaded WebAssembly worker. A 416 × 416 letterboxed BGR input yields person boxes at confidence 0.35 or higher. Non-maximum suppression removes overlapping duplicates above 0.45 intersection over union. Only one frame is in flight at once.
 
-The app serves the model, runtime and clip as local static files on demand, about 27 MB combined before compression. The visitor offline pack excludes them. Inference sends no frames or sensor readings to the API. The console's existing venue polling continues independently. The separate **Garden sensor diagnostic** runs on the server and updates the public Zoo & Gardens estimate.
+The app serves the model, runtime and clip as local static files on demand, about 20 MB combined before compression. The visitor offline pack excludes them. Inference sends no frames or sensor readings to the API. The console's existing venue polling continues independently. The separate **Garden sensor diagnostic** runs on the server and updates the public Zoo & Gardens estimate.
 
-- Local waterfront crowd clip (`web/public/counter/waterfront.webm`), transcoded from `15855868_3840_2160_60fps.mp4` to 960 × 540 VP9 at 15 fps, muted. The poster (`web/public/counter/waterfront.jpg`) is the first frame. This clip illustrates the detector, with no connection to Trivandrum venue counts.
+- Local pedestrian concourse clip (`web/public/counter/demo.webm`), transcoded from `15855868_3840_2160_60fps.mp4` to 960 × 540 VP9 at 15 fps, muted. The poster (`web/public/counter/demo.jpg`) is the first frame. This clip illustrates the detector, with no connection to Trivandrum venue counts.
 - [Model download](https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx) and [bundled Apache 2.0 license](../web/public/counter/YOLOX-LICENSE.txt). SHA-256 `c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d`.
 
 Run `npm.cmd --prefix web test` for the math and decoder checks. After building the app, run `npm.cmd --prefix web run e2e -- counter.spec.ts` for the browser demo and simulated hotspot input.

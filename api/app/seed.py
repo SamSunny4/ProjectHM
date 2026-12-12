@@ -57,6 +57,7 @@ ATTRACTION_SOURCE_SEED = [
 ]
 
 CLEAR_TABLES = (
+    "DELETE FROM crowd_feedback",
     "DELETE FROM crowd_change_log",
     "DELETE FROM geofence_pings",
     "DELETE FROM crowd_observations",
@@ -67,6 +68,7 @@ CLEAR_TABLES = (
     "DELETE FROM tickets",
     "DELETE FROM bookings",
     "DELETE FROM sessions",
+    "DELETE FROM users",
     "DELETE FROM date_blocks",
     "DELETE FROM slots",
     "DELETE FROM places",
@@ -111,6 +113,9 @@ def ensure_attraction_sources(store) -> None:
 
 def reset(settings, store, manifest: dict | None = None) -> dict:
     """Wipe and rebuild all demo state. Safe to call repeatedly."""
+    from .services import forecast
+
+    forecast.invalidate_model()
     settings.ensure_dirs()
     store.initialise()
 

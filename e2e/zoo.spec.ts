@@ -15,6 +15,37 @@ test("visitor and presentation zoo routes", async ({ page }) => {
       .click();
     const dialog = page.locator(".zoo-guide");
     await expect(dialog.locator(".animal-pin")).toHaveCount(16);
+    await expect(dialog.locator(".zoo-animals")).toHaveCount(1);
+    await expect(dialog.locator("img")).toHaveAttribute(
+      "src",
+      "/map/zoo-skeleton.png",
+    );
+    await expect(dialog.getByText("Zoo lake", { exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: /Tiger,/ }).click();
+    await expect(dialog.locator("polyline").first()).toHaveAttribute(
+      "points",
+      /^519,726 .*595,492$/,
+    );
+    await dialog
+      .getByRole("button", { name: "Illustrated", exact: true })
+      .click();
+    await expect(dialog.locator("polyline").first()).toHaveAttribute(
+      "points",
+      /^517,797 .*593,574$/,
+    );
+    await expect(dialog.locator("h3")).toHaveText("Tiger");
+    const toggle = dialog.locator(".animal-motion");
+    if ((await toggle.innerText()) === "Pause animals") await toggle.click();
+    await expect(toggle).toHaveText("Animate animals");
+    await toggle.click();
+    await expect(toggle).toHaveText("Pause animals");
+    await expect(dialog.locator("img")).toHaveAttribute(
+      "src",
+      "/map/zoo-guide.png",
+    );
+    await dialog
+      .getByRole("button", { name: "Visitor board", exact: true })
+      .click();
     const overlaps = await dialog.locator(".animal-pin").evaluateAll((pins) => {
       const rects = pins.map((pin) => pin.getBoundingClientRect());
       return rects.some((a, i) =>

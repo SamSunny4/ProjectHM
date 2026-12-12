@@ -1,46 +1,127 @@
-"""Visitor and operator sessions."""
+"""Visitor and operator sessions, user registration, and login."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request, Response
 
 from .. import auth
-from ..models import SessionRequest
+from ..models import LoginRequest, RegisterRequest, SessionRequest
 
 router = APIRouter(prefix="/session", tags=["session"])
 
 
-@router.post("", summary="Start a visitor or operator session")
-def start_session(body: SessionRequest, request: Request, response: Response) -> dict:
-    settings = request.app.state.settings
-    auth.check_origin(request)
-    if body.role == "operator":
-        key = request.client.host if request.client else "unknown"
-        auth.verify_operator(settings, body.username or "", body.password or "", key)
-    session = auth.create_session(request.app.state.store, body.role)
+def _issue_session_cookie(response: Response, sid: str) -> None:
     response.set_cookie(
         auth.COOKIE,
-        session["id"],
+        sid,
         httponly=True,
         samesite="lax",
         path="/",
         secure=False,
     )
+
+
+@router.post("", summary="Start a visitor or operator session")
+def start_session(body: SessionRequest, request: Request, response: Response) -> dict:
+    settings = request.app.state.settings
+    store = request.app.state.store
+    auth.check_origin(request)
+    key = request.client.host if request.client else "unknown"
+    if body.role == "operator":
+        auth.verify_operator(settings, body.username or "", body.password or "", key)
+        session = auth.create_session(store, "operator")
+        _issue_session_cookie(response, session["id"])
+        return {
+            "role": session["role"],
+            "visitorId": session["visitorId"],
+            "csrfToken": session["csrf"],
+            "authenticated": True,
+            "username": settings.operator_user,
+            "displayName": "Operator",
+            "demoData": True,
+        }
+    if body.username or body.password:
+        user = auth.authenticate_user(store, settings, body.username or "", body.password or "", key)
+        session = auth.create_session(store, user["role"], visitor_id=user["id"])
+        _issue_session_cookie(response, session["id"])
+        return {
+            "role": session["role"],
+            "visitorId": session["visitorId"],
+            "csrfToken": session["csrf"],
+            "authenticated": True,
+            "username": user["username"],
+            "displayName": user["displayName"],
+            "demoData": True,
+        }
+    session = auth.create_session(store, body.role)
+    _issue_session_cookie(response, session["id"])
     return {
         "role": session["role"],
         "visitorId": session["visitorId"],
         "csrfToken": session["csrf"],
+        "authenticated": False,
+        "username": None,
+        "displayName": None,
+        "demoData": True,
+    }
+
+
+@router.post("/register", summary="Register a user account and start an authenticated session")
+def register_account(body: RegisterRequest, request: Request, response: Response) -> dict:
+    settings = request.app.state.settings
+    store = request.app.state.store
+    auth.check_origin(request)
+    existing = auth.resolve(request)
+    guest_id = existing["visitor_id"] if existing and existing["role"] == "visitor" else None
+    user = auth.register_user(
+        store,
+        settings,
+        body.username,
+        body.password,
+        display_name=body.displayName,
+        guest_visitor_id=guest_id,
+    )
+    if existing:
+        auth.destroy_session(store, existing["id"])
+    session = auth.create_session(store, user["role"], visitor_id=user["id"])
+    _issue_session_cookie(response, session["id"])
+    return {
+        "role": session["role"],
+        "visitorId": session["visitorId"],
+        "csrfToken": session["csrf"],
+        "authenticated": True,
+        "username": user["username"],
+        "displayName": user["displayName"],
+        "demoData": True,
+    }
+
+
+@router.post("/login", summary="Sign in with username and password")
+def login_account(body: LoginRequest, request: Request, response: Response) -> dict:
+    settings = request.app.state.settings
+    store = request.app.state.store
+    auth.check_origin(request)
+    key = request.client.host if request.client else "unknown"
+    user = auth.authenticate_user(store, settings, body.username, body.password, key)
+    existing = auth.resolve(request)
+    if existing:
+        auth.destroy_session(store, existing["id"])
+    session = auth.create_session(store, user["role"], visitor_id=user["id"])
+    _issue_session_cookie(response, session["id"])
+    return {
+        "role": session["role"],
+        "visitorId": session["visitorId"],
+        "csrfToken": session["csrf"],
+        "authenticated": True,
+        "username": user["username"],
+        "displayName": user["displayName"],
         "demoData": True,
     }
 
 
 @router.get("", summary="Restore the current session after a page reload")
-def current_session(session: dict = Depends(auth.require_any)) -> dict:
-    return {
-        "role": session["role"],
-        "visitorId": session["visitor_id"],
-        "csrfToken": session["csrf"],
-    }
+def current_session(request: Request, session: dict = Depends(auth.require_any)) -> dict:
+    return auth.session_view(request.app.state.store, session)
 
 
 @router.delete("", summary="Sign out and clear local tickets")

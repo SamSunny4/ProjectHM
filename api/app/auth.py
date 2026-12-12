@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import secrets
+import sqlite3
 import threading
 import time
 
@@ -107,3 +109,141 @@ def destroy_session(store, sid: str | None) -> None:
         return
     with store.write() as (conn, _):
         conn.execute("DELETE FROM sessions WHERE id=?", (sid,))
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1, dklen=32)
+    return f"scrypt${salt.hex()}${digest.hex()}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        scheme, salt_hex, digest_hex = stored.split("$", 2)
+        if scheme != "scrypt":
+            return False
+        salt = bytes.fromhex(salt_hex)
+        expected = bytes.fromhex(digest_hex)
+    except (ValueError, TypeError):
+        return False
+    actual = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1, dklen=len(expected))
+    return hmac.compare_digest(actual, expected)
+
+
+def register_user(
+    store,
+    settings,
+    username: str,
+    password: str,
+    display_name: str | None = None,
+    guest_visitor_id: str | None = None,
+) -> dict:
+    clean_username = username.strip()
+    if clean_username.lower() == settings.operator_user.lower():
+        raise ApiError(409, "username_taken", "that username is already taken")
+    clean_name = (display_name or "").strip() or clean_username
+    user_id = f"u-{secrets.token_hex(8)}"
+    pw_hash = hash_password(password)
+    created_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+    try:
+        with store.write() as (conn, _):
+            conn.execute(
+                "INSERT INTO users(id,username,display_name,role,password_hash,created_at) VALUES(?,?,?,?,?,?)",
+                (user_id, clean_username, clean_name, "visitor", pw_hash, created_at),
+            )
+            if guest_visitor_id and guest_visitor_id.startswith("v-"):
+                conn.execute(
+                    "UPDATE bookings SET visitor_id=? WHERE visitor_id=?",
+                    (user_id, guest_visitor_id),
+                )
+    except sqlite3.IntegrityError:
+        raise ApiError(409, "username_taken", "an account with that username already exists") from None
+
+    return {
+        "id": user_id,
+        "username": clean_username,
+        "displayName": clean_name,
+        "role": "visitor",
+    }
+
+
+def authenticate_user(store, settings, username: str, password: str, client_key: str) -> dict:
+    now = time.monotonic()
+    with _attempts_lock:
+        failures, until = _attempts.get(client_key, (0, 0.0))
+        if until > now:
+            raise ApiError(429, "signin_throttled", "too many failed sign-in attempts")
+
+    clean_username = username.strip()
+    user_row = None
+    with store.read() as conn:
+        user_row = conn.execute(
+            "SELECT id, username, display_name, role, password_hash FROM users WHERE username=?",
+            (clean_username,),
+        ).fetchone()
+
+    matched: dict | None = None
+    if user_row is not None and verify_password(password, user_row["password_hash"]):
+        matched = {
+            "id": user_row["id"],
+            "username": user_row["username"],
+            "displayName": user_row["display_name"],
+            "role": user_row["role"],
+        }
+    elif hmac.compare_digest(clean_username, settings.operator_user) and hmac.compare_digest(
+        password, settings.operator_password
+    ):
+        matched = {
+            "id": f"op-{settings.operator_user}",
+            "username": settings.operator_user,
+            "displayName": "Operator",
+            "role": "operator",
+        }
+
+    if matched is None:
+        with _attempts_lock:
+            failures, _ = _attempts.get(client_key, (0, 0.0))
+            failures += 1
+            lock_until = now + 60 if failures >= 5 else 0.0
+            _attempts[client_key] = (failures, lock_until)
+        raise ApiError(401, "unauthorized", "invalid username or password")
+
+    with _attempts_lock:
+        _attempts.pop(client_key, None)
+    return matched
+
+
+def session_view(store, session: dict) -> dict:
+    visitor_id = session["visitor_id"]
+    with store.read() as conn:
+        user = conn.execute(
+            "SELECT username, display_name, role FROM users WHERE id=?",
+            (visitor_id,),
+        ).fetchone()
+    if user is not None:
+        return {
+            "role": user["role"],
+            "visitorId": visitor_id,
+            "csrfToken": session["csrf"],
+            "authenticated": True,
+            "username": user["username"],
+            "displayName": user["display_name"],
+        }
+    if session["role"] == "operator":
+        return {
+            "role": "operator",
+            "visitorId": visitor_id,
+            "csrfToken": session["csrf"],
+            "authenticated": True,
+            "username": "operator",
+            "displayName": "Operator",
+        }
+    return {
+        "role": session["role"],
+        "visitorId": visitor_id,
+        "csrfToken": session["csrf"],
+        "authenticated": False,
+        "username": None,
+        "displayName": None,
+    }

@@ -203,7 +203,7 @@ export function CrowdCounter() {
       <div className="counter-layout">
         <div>
           <div className="counter-frame">
-            {!source && <img alt="Crowded waterfront shoreline" src="/counter/waterfront.jpg" />}
+            {!source && <img alt="Pedestrians walking across a concourse" src="/counter/demo.jpg" />}
             <canvas hidden={count === null} ref={canvas} aria-label="YOLOX person detections" />
             {source && count === null && <span role="status">Starting YOLOX…</span>}
             {!source && (
@@ -247,7 +247,7 @@ export function CrowdCounter() {
                 />
               </>
             )}
-            {(!source || source === 'demo') && <span className="sub">Local waterfront footage</span>}
+            {(!source || source === 'demo') && <span className="sub">Local pedestrian footage</span>}
           </div>
           {error && (
             <p role="alert" className="error">

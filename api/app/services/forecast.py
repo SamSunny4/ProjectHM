@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import sqlite3
 import threading
 from datetime import date, datetime, timedelta
 from random import Random
@@ -12,6 +13,7 @@ from sklearn.ensemble import RandomForestRegressor
 
 from .. import clock
 from ..config import IST
+from ..errors import ApiError
 from .conditions import holiday, weather
 
 PLACE_INDEX = {"napier": 0, "gallery": 1, "zoo": 2, "palace": 3}
@@ -20,6 +22,15 @@ SLOTS_MIN = (600, 690, 780, 870)  # 10:00, 11:30, 13:00, 14:30 IST
 
 _MODEL_LOCK = threading.Lock()
 _CACHED_MODEL: dict | None = None
+
+RATING_OCCUPANCY = {1: 15, 2: 30, 3: 55, 4: 78, 5: 95}
+FEEDBACK_SAMPLE_WEIGHT = 35.0
+
+
+def invalidate_model() -> None:
+    global _CACHED_MODEL
+    with _MODEL_LOCK:
+        _CACHED_MODEL = None
 
 
 FEATURES = [
@@ -97,7 +108,21 @@ def _ensure_model(conn) -> dict:
     global _CACHED_MODEL
     today = datetime.now(IST).date()
     with _MODEL_LOCK:
-        if _CACHED_MODEL and _CACHED_MODEL["until"] == today.isoformat():
+        feedback_rows = conn.execute(
+            "SELECT place_id, visit_day, visit_hour, rating, reported_occupancy_pct, created_at "
+            "FROM crowd_feedback ORDER BY id"
+        ).fetchall()
+        feedback_count = len(feedback_rows)
+        last_feedback_id = (
+            conn.execute("SELECT COALESCE(MAX(id), 0) FROM crowd_feedback").fetchone()[0]
+            if feedback_count
+            else 0
+        )
+        if (
+            _CACHED_MODEL
+            and _CACHED_MODEL["until"] == today.isoformat()
+            and _CACHED_MODEL.get("feedbackSeq") == last_feedback_id
+        ):
             return _CACHED_MODEL
         start = (today - timedelta(days=DAYS)).isoformat()
         split = (today - timedelta(days=30)).isoformat()
@@ -132,19 +157,69 @@ def _ensure_model(conn) -> dict:
             )
             y.append(target)
             n += int(d < split)
+
+        x_train = list(x[:n])
+        y_train = list(y[:n])
+        weights = [1.0] * len(x_train)
+
+        for fb in feedback_rows:
+            pid = fb["place_id"]
+            if pid not in PLACE_INDEX:
+                continue
+            vday = fb["visit_day"]
+            vhour = int(fb["visit_hour"])
+            dow = date.fromisoformat(vday).weekday()
+            temp, rain, _ = weather(vday, vhour)
+            festival = holiday(vday)
+            boost = min(
+                40,
+                conn.execute(
+                    "SELECT COALESCE(SUM(boost),0) FROM venue_events WHERE place_id=? AND day=? "
+                    "AND start_min<=? AND end_min>?",
+                    (pid, vday, vhour * 60, vhour * 60),
+                ).fetchone()[0],
+            )
+            mean = means.get((pid, vhour), float(PLACE_BASELINE[pid]))
+            actual_pct = int(fb["reported_occupancy_pct"])
+            # Include both baseline-aligned and live-aligned feature context so the forest
+            # adjusts predictions for this venue/hour regardless of current sensor drift.
+            for recent_val in (PLACE_BASELINE[pid], actual_pct):
+                x_train.append(
+                    _features(
+                        pid,
+                        vhour * 60,
+                        dow,
+                        recent_val - PLACE_BASELINE[pid],
+                        recent_val,
+                        temp,
+                        rain,
+                        festival,
+                        boost,
+                        mean,
+                    )
+                )
+                y_train.append(actual_pct)
+                weights.append(FEEDBACK_SAMPLE_WEIGHT)
+
         model = RandomForestRegressor(n_estimators=40, max_depth=12, random_state=42)
-        model.fit(x[:n], y[:n])
+        model.fit(x_train, y_train, sample_weight=weights)
         mae = float(np.mean(np.abs(model.predict(x[n:]) - y[n:])))
+        last_feedback_at = feedback_rows[-1]["created_at"] if feedback_rows else None
         _CACHED_MODEL = dict(
             model=model,
             means=means,
             algorithm="RandomForestRegressor",
             trees=40,
             features=FEATURES,
-            trainingSamples=n,
+            trainingSamples=len(x_train),
             validationSamples=len(y) - n,
+            feedbackSamples=feedback_count,
+            lastFeedbackAt=last_feedback_at,
+            feedbackSeq=last_feedback_id,
             mae=round(mae, 2),
-            trainedOn="synthetic_historical_data",
+            trainedOn=(
+                "synthetic_historical_data+visitor_feedback" if feedback_count > 0 else "synthetic_historical_data"
+            ),
             since=start,
             validationFrom=split,
             until=today.isoformat(),
@@ -154,7 +229,7 @@ def _ensure_model(conn) -> dict:
 
 
 def model_metadata(conn):
-    return {k: v for k, v in _ensure_model(conn).items() if k not in ("model", "means")}
+    return {k: v for k, v in _ensure_model(conn).items() if k not in ("model", "means", "feedbackSeq")}
 
 
 def _band(occ_pct: int) -> str:
@@ -451,4 +526,217 @@ def agent_pass_recommendation(slot_rows: list[dict], pass_pairs: list[dict]) -> 
             f"Random Forest predicts {round(occ_sum / 2)}% avg occupancy across both pass stops "
             f"(~{wait_sum}m combined wait)"
         ),
+    }
+
+
+def submit_crowd_feedback(store, cache, session: dict, body) -> dict:
+    """Record a post-sightseeing crowdness rating and retrain the Random Forest model."""
+    history(store)
+    place_id = body.placeId
+    if place_id not in PLACE_INDEX:
+        raise ApiError(422, "unknown_place", f"unknown placeId {place_id}")
+
+    visitor_id = session["visitor_id"]
+    ticket_id = body.ticketId
+    reported_pct = RATING_OCCUPANCY[int(body.rating)]
+    comment = (body.comment or "").strip() or None
+    created_at = clock.wall_iso()
+
+    try:
+        with store.write() as (conn, events):
+            now_ist = clock.demo_now(conn).astimezone(IST)
+            visit_day = body.visitDay or now_ist.date().isoformat()
+            visit_hour = body.visitHour if body.visitHour is not None else now_ist.hour
+
+            if body.visitDay:
+                try:
+                    visit_day = date.fromisoformat(body.visitDay).isoformat()
+                except ValueError:
+                    raise ApiError(422, "invalid_date", "visitDay must be YYYY-MM-DD") from None
+
+            if ticket_id:
+                row = conn.execute(
+                    "SELECT t.id, t.place_id, t.status, b.visitor_id, s.day, s.start_min "
+                    "FROM tickets t "
+                    "JOIN bookings b ON b.ref = t.booking_ref "
+                    "JOIN slots s ON s.id = t.slot_id "
+                    "WHERE t.id = ?",
+                    (ticket_id,),
+                ).fetchone()
+                if row is None or row["visitor_id"] != visitor_id:
+                    raise ApiError(404, "not_found", "ticket not found")
+                if row["status"] not in ("entered", "exited"):
+                    raise ApiError(
+                        409,
+                        "visit_not_completed",
+                        "Crowdness can be rated after entering or exiting the venue.",
+                    )
+                place_id = row["place_id"]
+                if place_id not in PLACE_INDEX:
+                    raise ApiError(422, "unknown_place", f"unknown placeId {place_id}")
+                visit_day = row["day"]
+                visit_hour = int(row["start_min"]) // 60
+
+            user = conn.execute("SELECT username FROM users WHERE id=?", (visitor_id,)).fetchone()
+            username = user["username"] if user is not None else None
+
+            cur = conn.execute(
+                "INSERT INTO crowd_feedback("
+                "visitor_id, username, ticket_id, place_id, visit_day, visit_hour, "
+                "rating, reported_occupancy_pct, comment, created_at"
+                ") VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (
+                    visitor_id,
+                    username,
+                    ticket_id,
+                    place_id,
+                    visit_day,
+                    visit_hour,
+                    int(body.rating),
+                    reported_pct,
+                    comment,
+                    created_at,
+                ),
+            )
+            feedback_id = cur.lastrowid
+            events.append({"type": "refresh", "placeId": place_id, "at": created_at})
+    except sqlite3.IntegrityError:
+        raise ApiError(409, "already_rated", "Crowdness has already been rated for this visit.") from None
+
+    invalidate_model()
+    cache.invalidate("forecast:")
+    cache.invalidate("slots:")
+
+    with store.read() as conn:
+        now = datetime.now(IST)
+        live_ctx = _live_crowd_context(conn, now)
+        recent, base = live_ctx.get(place_id, (PLACE_BASELINE[place_id], PLACE_BASELINE[place_id]))
+        updated_pred = predict_slot(
+            conn,
+            place_id,
+            now.date().isoformat(),
+            now.hour * 60 + now.minute,
+            starts_at=clock.utc_iso(now),
+            recent_occupancy=recent,
+            baseline=base,
+        )
+        model = model_metadata(conn)
+
+    return {
+        "ok": True,
+        "feedback": {
+            "id": feedback_id,
+            "placeId": place_id,
+            "ticketId": ticket_id,
+            "visitDay": visit_day,
+            "visitHour": visit_hour,
+            "rating": int(body.rating),
+            "reportedOccupancyPercent": reported_pct,
+            "comment": comment,
+            "createdAt": created_at,
+        },
+        "model": model,
+        "forecast": updated_pred,
+    }
+
+
+def crowd_feedback_status(store, visitor_id: str | None = None) -> dict:
+    """Return pending exited visits for the current user, their ratings, and per-place aggregates."""
+    with store.read() as conn:
+        summary_rows = conn.execute(
+            "SELECT place_id, COUNT(*) AS cnt, AVG(rating) AS avg_rating, "
+            "AVG(reported_occupancy_pct) AS avg_pct "
+            "FROM crowd_feedback GROUP BY place_id"
+        ).fetchall()
+        summary = {}
+        for r in summary_rows:
+            latest = conn.execute(
+                "SELECT rating, reported_occupancy_pct, created_at FROM crowd_feedback "
+                "WHERE place_id=? ORDER BY id DESC LIMIT 1",
+                (r["place_id"],),
+            ).fetchone()
+            summary[r["place_id"]] = {
+                "placeId": r["place_id"],
+                "count": int(r["cnt"]),
+                "avgRating": round(float(r["avg_rating"]), 2),
+                "avgOccupancyPercent": round(float(r["avg_pct"])),
+                "latestRating": int(latest["rating"]) if latest else None,
+                "latestOccupancyPercent": int(latest["reported_occupancy_pct"]) if latest else None,
+                "latestAt": latest["created_at"] if latest else None,
+            }
+
+        recent_rows = conn.execute(
+            "SELECT f.id, f.place_id, f.rating, f.reported_occupancy_pct, f.comment, "
+            "f.visit_day, f.visit_hour, f.created_at, COALESCE(u.display_name, f.username, 'Visitor') AS author "
+            "FROM crowd_feedback f LEFT JOIN users u ON u.id = f.visitor_id "
+            "ORDER BY f.id DESC LIMIT 8"
+        ).fetchall()
+        recent = [
+            {
+                "id": r["id"],
+                "placeId": r["place_id"],
+                "rating": int(r["rating"]),
+                "reportedOccupancyPercent": int(r["reported_occupancy_pct"]),
+                "comment": r["comment"],
+                "visitDay": r["visit_day"],
+                "visitHour": int(r["visit_hour"]),
+                "author": r["author"],
+                "createdAt": r["created_at"],
+            }
+            for r in recent_rows
+        ]
+
+        pending_tickets = []
+        my_feedback = []
+        if visitor_id:
+            pending_rows = conn.execute(
+                "SELECT t.id AS ticket_id, t.booking_ref, t.place_id, t.status, t.exited_at, "
+                "s.starts_at, s.ends_at "
+                "FROM tickets t "
+                "JOIN bookings b ON b.ref = t.booking_ref "
+                "JOIN slots s ON s.id = t.slot_id "
+                "LEFT JOIN crowd_feedback f ON f.ticket_id = t.id "
+                "WHERE b.visitor_id = ? AND t.status = 'exited' AND f.id IS NULL "
+                "ORDER BY t.exited_at DESC, t.rowid DESC",
+                (visitor_id,),
+            ).fetchall()
+            pending_tickets = [
+                {
+                    "ticketId": r["ticket_id"],
+                    "bookingRef": r["booking_ref"],
+                    "placeId": r["place_id"],
+                    "status": r["status"],
+                    "startsAt": r["starts_at"],
+                    "endsAt": r["ends_at"],
+                    "exitedAt": r["exited_at"],
+                }
+                for r in pending_rows
+            ]
+            my_rows = conn.execute(
+                "SELECT id, ticket_id, place_id, visit_day, visit_hour, rating, "
+                "reported_occupancy_pct, comment, created_at "
+                "FROM crowd_feedback WHERE visitor_id=? ORDER BY id DESC LIMIT 20",
+                (visitor_id,),
+            ).fetchall()
+            my_feedback = [
+                {
+                    "id": r["id"],
+                    "ticketId": r["ticket_id"],
+                    "placeId": r["place_id"],
+                    "visitDay": r["visit_day"],
+                    "visitHour": int(r["visit_hour"]),
+                    "rating": int(r["rating"]),
+                    "reportedOccupancyPercent": int(r["reported_occupancy_pct"]),
+                    "comment": r["comment"],
+                    "createdAt": r["created_at"],
+                }
+                for r in my_rows
+            ]
+
+    return {
+        "totalRatings": sum(item["count"] for item in summary.values()),
+        "summary": summary,
+        "recent": recent,
+        "pendingTickets": pending_tickets,
+        "myFeedback": my_feedback,
     }

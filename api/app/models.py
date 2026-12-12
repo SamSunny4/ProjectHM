@@ -13,6 +13,28 @@ class SessionRequest(BaseModel):
     password: str | None = None
 
 
+class RegisterRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9._-]+$")
+    password: str = Field(min_length=6, max_length=128)
+    displayName: str | None = Field(default=None, max_length=64)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class CrowdFeedbackRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    placeId: str = Field(min_length=1, max_length=64)
+    rating: int = Field(ge=1, le=5)
+    ticketId: str | None = Field(default=None, max_length=64)
+    visitDay: str | None = Field(default=None, max_length=16)
+    visitHour: int | None = Field(default=None, ge=0, le=23)
+    comment: str | None = Field(default=None, max_length=280)
+
+
 class BookingRequest(BaseModel):
     # A client cannot send totalPaise/price fields: the server prices every order.
     model_config = {"extra": "forbid"}

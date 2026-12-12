@@ -10,6 +10,7 @@ from .. import auth, clock
 from ..config import IST
 from ..errors import ApiError
 from ..models import (
+    CrowdFeedbackRequest,
     CrowdIngestRequest,
     GeofencePingRequest,
     YoloFrameRequest,
@@ -54,6 +55,23 @@ def get_forecast(request: Request, date: str | None = None, placeId: str | None 
             return forecast.forecast_for_day(conn, day, placeId)
 
     return app.state.cache.get(cache_key, produce)
+
+
+@router.get("/feedback", summary="Post-sightseeing crowdness ratings and pending visits for the current user")
+def get_crowd_feedback(request: Request) -> dict:
+    session = auth.resolve(request)
+    visitor_id = session["visitor_id"] if session else None
+    return forecast.crowd_feedback_status(request.app.state.store, visitor_id)
+
+
+@router.post("/feedback", summary="Rate actual crowdness after sightseeing and update the ML forecast model")
+def post_crowd_feedback(
+    body: CrowdFeedbackRequest,
+    request: Request,
+    session: dict = Depends(auth.require_any),
+) -> dict:
+    app = request.app
+    return forecast.submit_crowd_feedback(app.state.store, app.state.cache, session, body)
 
 
 @router.get("/{place_id}", summary="Primary crowd record plus auxiliary source diagnostics")

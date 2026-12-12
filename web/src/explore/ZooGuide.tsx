@@ -1,6 +1,8 @@
 import { useRef, useEffect, useState, useMemo } from 'react'
 import { PawPrint, X, Users, ArrowRight, Plus, Minus } from 'lucide-react'
 import { entrance, quietChoice, stops, routesFrom, zooCrowd } from './zoo'
+import { zooLayers } from './zooLayers'
+import { ZooAnimals } from './ZooAnimals'
 import './zoo.css'
 
 const labels: Record<string, string> = {
@@ -21,6 +23,10 @@ export function ZooGuide({ close }: { close: () => void }) {
   const [visited, mark] = useState<number[]>([])
   const [choice, pick] = useState<number>()
   const [zoom, scale] = useState(1)
+  const [layerId, setLayer] = useState(0)
+  const layer = zooLayers[layerId]
+  const [moving, animate] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const { width, height, points, anchors } = layer
   const [pins, show] = useState(true)
   useEffect(() => {
     const el = dialog.current!
@@ -37,16 +43,16 @@ export function ZooGuide({ close }: { close: () => void }) {
   const target = choice === undefined ? best : rows[choice]
   const route = routes[target?.index ?? entrance].path
   const name = (i: number) => rows[i]?.species ?? 'Zoo entrance'
-  const line = route.map((i) => stops[i].join(',')).join(' ')
+  const line = route.map((i) => points[i].join(',')).join(' ')
   function focus(index: number, z: number) {
     scale(z)
     requestAnimationFrame(() => {
       const view = pane.current
       if (!view) return
-      const [x, y] = stops[index]
+      const [x, y] = points[index]
       view.scrollTo({
-        left: (x / 1165) * view.scrollWidth - view.clientWidth / 2,
-        top: (y / 1540) * view.scrollHeight - view.clientHeight / 2,
+        left: (x / width) * view.scrollWidth - view.clientWidth / 2,
+        top: (y / height) * view.scrollHeight - view.clientHeight / 2,
       })
     })
   }
@@ -68,14 +74,19 @@ export function ZooGuide({ close }: { close: () => void }) {
       <div className="zoo-body">
         <div className="zoo-map">
           <div ref={pane} className="zoo-scroll">
-            <div className="zoo-land" data-fit={zoom === 1} style={{ width: zoom * 100 + '%' }}>
+            <div
+              data-layer={layer.file}
+              className="zoo-land"
+              data-fit={zoom === 1}
+              style={{ width: zoom * 100 + '%' }}
+            >
               <img
-                src="/map/zoo-visitor.png"
-                alt="Zoo visitor board with the lake, aviaries, exhibits and visitor facilities"
+                src={'/map/' + layer.file + '.png'}
+                alt={layer.title + ' · Zoo paths and animal enclosures'}
               />
               {pins && (
                 <>
-                  <svg viewBox="0 0 1165 1540" aria-hidden="true">
+                  <svg viewBox={'0 0 ' + width + ' ' + height} aria-hidden="true">
                     <g fill="none" strokeLinejoin="round" strokeLinecap="round">
                       <polyline points={line} stroke="white" strokeWidth="22" />
                       <polyline points={line} stroke="#00534a" strokeWidth="15" />
@@ -90,8 +101,8 @@ export function ZooGuide({ close }: { close: () => void }) {
                     {rows.map((r) => (
                       <g key={r.index}>
                         {Array.from({ length: Math.ceil(r.count / 3) }, (_, i) => {
-                          const x = stops[r.index][0] + Math.cos(i * 2.4) * 26,
-                            y = stops[r.index][1] + Math.sin(i * 2.4) * 21
+                          const x = points[r.index][0] + Math.cos(i * 2.4) * (anchors ? 18 : 26),
+                            y = points[r.index][1] + Math.sin(i * 2.4) * (anchors ? 14 : 21)
                           return (
                             <g key={i} transform={'translate(' + x + ' ' + y + ')'}>
                               <rect
@@ -109,24 +120,37 @@ export function ZooGuide({ close }: { close: () => void }) {
                       </g>
                     ))}
                     <circle
-                      cx={stops[from][0]}
-                      cy={stops[from][1]}
+                      cx={points[from][0]}
+                      cy={points[from][1]}
                       r="17"
                       fill="#195ed6"
                       stroke="white"
                       strokeWidth="6"
                     />
                   </svg>
+                  {anchors && (
+                    <ZooAnimals anchors={anchors} moving={moving} scene={layer.file === 'zoo-skeleton'} />
+                  )}
+                  {layer.file === 'zoo-skeleton' && (
+                    <>
+                      <span className="zoo-landmark zoo-lake">Zoo lake</span>
+                      <span className="zoo-landmark zoo-gallery">Sree Chithra Art Gallery</span>
+                      <span className="zoo-landmark zoo-gate">Zoo entrance</span>
+                    </>
+                  )}
                   {rows.map((r) => (
                     <button
                       key={r.index}
                       className="animal-pin"
-                      style={{ left: r.x / 11.65 + '%', top: r.y / 15.4 + '%' }}
+                      style={{
+                        left: ((anchors?.[r.index][2] ?? r.x) * 100) / width + '%',
+                        top: ((anchors?.[r.index][3] ?? r.y) * 100) / height + '%',
+                      }}
                       aria-pressed={r.index === target?.index}
                       onClick={() => select(r.index)}
                       aria-label={r.species + ', ' + r.percent + '% occupied'}
                     >
-                      <strong>{zoom === 1 ? (labels[r.species] ?? r.species) : r.species}</strong>
+                      <strong>{zoom === 1 || anchors ? (labels[r.species] ?? r.species) : r.species}</strong>
                       <small data-band={r.percent < 40 ? 'low' : r.percent < 75 ? 'mid' : 'high'}>
                         <Users size={11} />
                         {r.percent}%
@@ -156,6 +180,27 @@ export function ZooGuide({ close }: { close: () => void }) {
           </div>
         </div>
         <div className="zoo-info">
+          <div className="zoo-layers" role="group" aria-label="Zoo map style">
+            {zooLayers.map((l, i) => (
+              <button
+                key={l.file}
+                aria-pressed={i === layerId}
+                onClick={() => {
+                  setLayer(i)
+                  scale(1)
+                  show(true)
+                }}
+              >
+                {l.title}
+              </button>
+            ))}
+          </div>
+          {anchors && pins && (
+            <button className="animal-motion" onClick={() => animate(!moving)}>
+              <PawPrint size={15} />
+              {moving ? 'Pause animals' : 'Animate animals'}
+            </button>
+          )}
           <label>
             Walking from
             <select
@@ -270,7 +315,8 @@ export function ZooGuide({ close }: { close: () => void }) {
         </div>
       </div>
       <footer>
-        Blue dot = chosen start. Paths and capacities are illustrative. Follow signs on site.{' '}
+        {layer.file === 'zoo-guide' ? 'Generated illustration · ' : ''}Blue dot = chosen start. Paths and
+        capacities are illustrative. Follow signs on site.{' '}
         <a
           href="https://www.museumandzoo.kerala.gov.in/eng/index.php/thiruvananthapuram-zoo"
           target="_blank"
