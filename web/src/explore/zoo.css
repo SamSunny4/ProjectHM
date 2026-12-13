@@ -132,7 +132,7 @@
 }
 .zoo-info {
   display: grid;
-  gap: 16px;
+  gap: 12px;
   font-size: 14px;
 }
 .zoo-info label {

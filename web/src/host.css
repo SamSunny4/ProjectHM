@@ -579,8 +579,44 @@ select:focus-visible {
   color: var(--accent);
   flex-shrink: 0;
 }
-.visit-prompt .btn {
+.visit-prompt .btn,
+.install-prompt .btn {
   min-height: 34px;
   padding: 5px 12px;
   font-size: 12.5px;
+}
+.install-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 6px 14px;
+  background: #ffffff;
+  border-bottom: 1px solid #b5dcd1;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  z-index: 4;
+}
+.install-prompt svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.install-inline {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  gap: 8px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.install-inline svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.install-inline .btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
 }

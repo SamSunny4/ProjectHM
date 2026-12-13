@@ -27,3 +27,40 @@ test("park inputs, forecast and event controls", async ({ page }) => {
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText("New concert")).toHaveCount(0);
 });
+
+test("demo presentation shows ML models, live SQLite/TinyDB outputs, diagrams, and requirements 1-10", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 820 });
+  await page.goto("/demo#models");
+  await expect(page.getByText("Random Forest Regressor")).toBeVisible();
+  await expect(page.getByText("YOLOX Nano ONNX")).toBeVisible();
+  await expect(page.getByText("Logistic Regression Ranker")).toBeVisible();
+  await expect(page.getByText("14,400 / 2,880")).toBeVisible();
+  if (process.env.ROAMIQ_SHOTS) {
+    await page.screenshot({ path: process.env.ROAMIQ_SHOTS + "/demo_models.png" });
+  }
+
+  await page.getByRole("link", { name: "Databases" }).click();
+  await expect(page.getByText("17 tables")).toBeVisible();
+  await expect(page.getByText("2026.12.12-1")).toBeVisible();
+  await page.getByRole("tab", { name: "sources & thresholds" }).click();
+  await expect(page.locator(".db-scroll table").first()).toContainText("qr_scan");
+  if (process.env.ROAMIQ_SHOTS) {
+    await page.screenshot({ path: process.env.ROAMIQ_SHOTS + "/demo_databases.png" });
+  }
+
+  await page.getByRole("link", { name: "Flows" }).click();
+  await expect(page.getByText("1. System Topology")).toBeVisible();
+  if (process.env.ROAMIQ_SHOTS) {
+    await page.screenshot({ path: process.env.ROAMIQ_SHOTS + "/demo_flows.png" });
+  }
+
+  await page.getByRole("link", { name: "Reqs 1–10" }).click();
+  await expect(page.getByRole("heading", { name: "Cross-Platform Front End" })).toBeVisible();
+  await page.getByRole("tab", { name: /#10/ }).click();
+  await expect(page.getByRole("heading", { name: "Legacy System Integration" })).toBeVisible();
+  if (process.env.ROAMIQ_SHOTS) {
+    await page.screenshot({ path: process.env.ROAMIQ_SHOTS + "/demo_reqs.png" });
+  }
+});

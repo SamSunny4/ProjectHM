@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Map as GLMap, Marker, LngLatBounds, type GeoJSONSource } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -8,6 +8,10 @@ import { ParkPanel } from './ParkPanel'
 import type { Park } from './park'
 import { miniatureLayer } from './miniatureLayer'
 import { sites, lawnPoint } from './miniature'
+import { zooCrowd } from './zoo'
+import { findZooExhibitNear, zooFallbackOverlay, zooHabitatCoords } from './zooMap'
+import { getZooAudioStop, ZOO_AUDIO_STOPS, type ZooAudioId } from './zooAudio'
+import { ZooAudioStop } from './ZooAudioStop'
 import { INITIAL_CAMERA, isWebGLAvailable, PLACE_META } from './data'
 import { buildAllSpotsGeoJSON, type TrivandrumSpot } from './trivandrumSpots'
 import { mapStyle, baseIds } from './mapStyle'
@@ -95,18 +99,47 @@ export function MapView({
   const [note, setNote] = useState('')
   const [location, setLocation] = useState<Point>()
   const [compact, setCompact] = useState(false)
+  const [zooNow, setZooNow] = useState(Date.now)
+  const [activeAnimal, setActiveAnimal] = useState<ZooAudioId | null>(null)
   const options = useRef<HTMLDivElement>(null)
   const points = city ? spots : places
   const targetKey = points.map((p) => p.id).join(',')
+  const zooRows = useMemo(() => zooCrowd(zooNow), [zooNow])
+  const zooSpot = spots.find((s) => s.id === 'zoo')
+  const zooPercent = zooSpot
+    ? Math.round((zooSpot.syntheticOccupancy / Math.max(1, zooSpot.capacity ?? 100)) * 100)
+    : 52
+  const zooExhibitPercents = useMemo(() => zooRows.map((r) => r.percent), [zooRows])
+  const zooOverlay = useMemo(() => zooFallbackOverlay(zooPercent), [zooPercent])
   const latest = useRef({
     grounds: park.grounds,
     points,
     city,
     places,
     onSelect,
+    selected,
     moving: moving && !viewerOpen,
+    zooPercent,
+    zooExhibitPercents,
+    zooRows,
   })
-  latest.current = { grounds: park.grounds, points, city, places, onSelect, moving: moving && !viewerOpen }
+  latest.current = {
+    grounds: park.grounds,
+    points,
+    city,
+    places,
+    onSelect,
+    selected,
+    moving: moving && !viewerOpen,
+    zooPercent,
+    zooExhibitPercents,
+    zooRows,
+  }
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setZooNow(Date.now()), 5000)
+    return () => clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     if (fallback || !container.current) return
@@ -167,15 +200,23 @@ export function MapView({
       gl.on('zoom', positionLabels)
       positionLabels()
       gl.on('click', ({ point, lngLat }) => {
-        if (latest.current.city || gl.getZoom() < 14.45) return
-        for (const { id } of latest.current.places) {
-          const site = sites[id]
-          const center = gl.project(site)
-          const meters = Math.hypot((lngLat.lng - site.lng) * 110100, (lngLat.lat - site.lat) * 110600)
-          if (meters < site.span * 0.48 || point.dist(center) < 18) {
-            latest.current.onSelect(id)
-            return
+        if (gl.getZoom() < 14.45) return
+        if (!latest.current.city) {
+          for (const { id } of latest.current.places) {
+            const site = sites[id]
+            const center = gl.project(site)
+            const meters = Math.hypot((lngLat.lng - site.lng) * 110100, (lngLat.lat - site.lat) * 110600)
+            if (meters < site.span * 0.48 || point.dist(center) < 18) {
+              setActiveAnimal(null)
+              latest.current.onSelect(id)
+              return
+            }
           }
+        }
+        const hit = findZooExhibitNear(lngLat.lng, lngLat.lat)
+        if (hit) {
+          setNote('')
+          setActiveAnimal(hit.audioId)
         }
       })
       gl.addSource('spots', {
@@ -295,7 +336,13 @@ export function MapView({
     }
     setOrbit(false)
     const detailed = focus.lng > 76.949 && focus.lng < 76.965 && focus.lat > 8.502 && focus.lat < 8.518
-    map.easeTo({ center: [focus.lng, focus.lat], zoom: detailed ? 16 : 13.5, pitch: 0, duration: 550 })
+    const isZoo = latest.current.selected === 'zoo'
+    map.easeTo({
+      center: isZoo ? [76.955, 8.5117] : [focus.lng, focus.lat],
+      zoom: isZoo ? 16.5 : detailed ? 16 : 13.5,
+      pitch: isZoo ? 38 : 0,
+      duration: 550,
+    })
   }, [map, focus, city])
   useEffect(() => {
     if (!map) return
@@ -352,7 +399,7 @@ export function MapView({
   }, [map, orbit, viewerOpen])
   useEffect(() => {
     map?.triggerRepaint()
-  }, [moving, map, viewerOpen])
+  }, [moving, map, viewerOpen, zooExhibitPercents, zooPercent])
   useEffect(() => {
     if (!tools) return
     const hide = (e: PointerEvent) => {
@@ -460,6 +507,31 @@ export function MapView({
                     )
                   })
                 })}
+                {zooOverlay.animals.map((a) => {
+                  const [left, top] = project(a.lng, a.lat)
+                  return (
+                    <button
+                      type="button"
+                      key={a.key}
+                      aria-label={a.name + ' audio stop'}
+                      title={a.name}
+                      className="zoo-animal-dot"
+                      style={{ left, top, background: a.color }}
+                      onClick={() => setActiveAnimal(a.audioId)}
+                    />
+                  )
+                })}
+                {zooOverlay.crowd.map((c) => {
+                  const [left, top] = project(c.lng, c.lat)
+                  return (
+                    <i
+                      key={c.key}
+                      aria-hidden="true"
+                      className="walk-figure"
+                      style={{ left, top, background: c.color }}
+                    />
+                  )
+                })}
                 {walkPins(project)}
               </>
             )
@@ -527,7 +599,7 @@ export function MapView({
                   <Satellite />
                   Satellite
                 </button>
-                {!city && (
+                {(!city || selected === 'zoo') && (
                   <button
                     aria-pressed={moving}
                     onClick={() => {
@@ -601,6 +673,28 @@ export function MapView({
         )}
       </div>
       {!city && park.enabled && <ParkPanel park={park} />}
+      {activeAnimal && !viewerOpen && (() => {
+        const stop = getZooAudioStop(activeAnimal)
+        const idx = ZOO_AUDIO_STOPS.findIndex((s) => s.id === activeAnimal)
+        const row = stop.exhibitIndex !== null ? zooRows[stop.exhibitIndex] : undefined
+        const stepAnimal = (delta: number) => {
+          const next = ZOO_AUDIO_STOPS[(idx + delta + ZOO_AUDIO_STOPS.length) % ZOO_AUDIO_STOPS.length]
+          setActiveAnimal(next.id)
+          const coords = zooHabitatCoords(next.id)
+          if (coords && map) map.easeTo({ center: [coords.lng, coords.lat], duration: 380 })
+        }
+        return (
+          <div className="zoo-audio-map-dock">
+            <ZooAudioStop
+              stop={stop}
+              crowdSummary={row ? `${row.count}/${row.capacity} visitors · ${row.percent}%` : 'Thiruvananthapuram Zoo'}
+              onPrev={() => stepAnimal(-1)}
+              onNext={() => stepAnimal(1)}
+              onClose={() => setActiveAnimal(null)}
+            />
+          </div>
+        )
+      })()}
       <div className="map-key">
         <b>
           <Users size={16} />

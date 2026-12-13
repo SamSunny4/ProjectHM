@@ -1287,3 +1287,14 @@
     0 -2px #76412b,
     0 2px #163443;
 }
+.zoo-animal-dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid white;
+  box-shadow: 0 1px 2px #123e3045;
+  cursor: pointer;
+}

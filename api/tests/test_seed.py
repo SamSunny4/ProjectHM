@@ -62,3 +62,17 @@ def test_pass_pairs(env):
 
 def test_unknown_date_rejected(env):
     assert env.client.get("/api/v1/slots?date=12-12-2026").status_code == 422
+
+
+def test_demo_db_snapshot_exposes_only_non_pii_tables(env):
+    res = env.client.get("/api/v1/demo/db")
+    assert res.status_code == 200
+    body = res.json()
+    tables = {t["table"]: t["rows"] for t in body["sqlite"]["tables"]}
+    assert tables["places"] == 3
+    assert tables["synthetic_history"] >= 14400
+    assert body["tinydb"]["walk"]["stops"][0]["id"] == "napier"
+    assert body["forecastModel"]["algorithm"] == "RandomForestRegressor"
+    serialized = str(body)
+    for secret_key in ("password_hash", "token_hash", "visitor_id", "csrf"):
+        assert secret_key not in serialized

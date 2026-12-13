@@ -1,5 +1,6 @@
 import type { StopId, Level } from '../contracts'
 import { crowdCountForLevel } from './data'
+import { emitHuman } from './humanModel'
 
 // Local metres, x along the facade, y towards its forecourt, z up.
 // Rounded roof envelopes follow the mapped footprints. See scripts/README.md.
@@ -403,34 +404,25 @@ export function miniature(id: StopId, level: Level, overview = false, ends?: num
       }
     }
   }
+  const humanBuilder = {
+    setSwing(value: number) {
+      swing = value
+    },
+    box,
+    round,
+  }
   // Individual characters with paired arms and legs. Enlarge them on the
   // street map so their silhouettes remain visible between the pins.
   const count = ends ? (id === 'palace' ? 100 : 22) : crowdCountForLevel(level)
-  const palette = [0xf5a331, 0x158e8a, 0xcc3e42, 0x4576a5, 0xf2dc69, 0x934e79]
   for (let i = 0; i < count; i++) {
     ends?.push(vertices.length / stride)
     const [x, y] = ends
       ? lawnPoint(id, i)
       : [((((i * 5) % count) + 0.5) / count - 0.5) * (width - 2), forecourt + ((i % 3) - 1) * 1.56 + 0.75]
     const k = (overview ? 3.25 : 1.96) * (i % 4 === 0 ? 0.83 : 1)
-    const skin = [0xbe7846, 0xffbb83, 0x945133][i % 3]
     phase = i * 2.7 + 1
     walk = ends ? 2.7 : Math.min(1.9, (width / count) * 0.28)
-    round(x + 0.11 * k, y, 0.31, 0, 0.47 * k, 0, 0xba9774, 8, 0.56)
-    for (const s of [-1, 1]) {
-      swing = s * k
-      box(x, y + s * 0.112 * k, 0.33, 0.18 * k, 0.165 * k, 0.8 * k, 0x263b50)
-      box(x + 0.04 * k, y + s * 0.112 * k, 0.33, 0.27 * k, 0.18 * k, 0.12 * k, 0x343136)
-      swing = -s * k * 1.29
-      round(x, y + s * 0.253 * k, 0.33 + 0.72 * k, 0.068 * k, 0.087 * k, 0.56 * k, skin, 6)
-    }
-    swing = 0
-    round(x, y, 0.33 + 0.7 * k, 0.215 * k, 0.274 * k, 0.66 * k, palette[i % 6], 8)
-    if (i % 3 === 2) round(x, y, 0.33 + 0.34 * k, 0.33 * k, 0.218 * k, 0.56 * k, 0xa83f49, 8)
-    if (i % 3 === 1) box(x - 0.24 * k, y, 0.33 + 0.82 * k, 0.18 * k, 0.38 * k, 0.42 * k, 0xbc6d29)
-    round(x, y, 0.33 + 1.35 * k, 0.164 * k, 0.233 * k, 0.32 * k, skin, 8)
-    round(x, y, 0.33 + 1.6 * k, 0.253 * k, 0.16 * k, 0.215 * k, 0x362927, 8)
-    if (i % 4 === 0) round(x, y, 0.33 + 1.77 * k, 0.337 * k, 0.155 * k, 0.12 * k, 0xf5d3a3, 8)
+    emitHuman(humanBuilder, x, y, i, k)
   }
   ends?.push(vertices.length / stride)
   return new Float32Array(vertices)

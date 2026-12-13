@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, Download, RefreshCw } from 'lucide-react'
+import { CheckCircle2, Download, RefreshCw, Share, Smartphone } from 'lucide-react'
 import type { Mount, Place, Session, Walk } from './contracts'
 import { api } from './data'
 import { download, savedWalk } from './offline'
+import { usePwaInstall } from './pwaInstall'
 import { SkeletonCard } from './Skeleton'
 import { CrowdRatingCard } from './CrowdRating'
+import { getZooAudioStop, ZOO_AUDIO_STOPS, type ZooAudioId } from './explore/zooAudio'
+import { ZooAudioStop } from './explore/ZooAudioStop'
 
 export function AudioWalk({
   online,
@@ -22,6 +25,8 @@ export function AudioWalk({
   const [failed, setFailed] = useState(false)
   const [retry, again] = useState(0)
   const [rateStop, setRateStop] = useState<string>(() => localStorage.getItem('roamiq.stopId') || 'napier')
+  const [zooAudioId, setZooAudioId] = useState<ZooAudioId>('tiger')
+  const pwa = usePwaInstall()
   const container = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let disposed = false
@@ -95,6 +100,23 @@ export function AudioWalk({
             {saving || (failed ? 'Retry download' : saved ? 'Update walk' : 'Download walk')}
           </button>
         </div>
+        {!pwa.installed && (
+          <div className="install-inline row apart wrap">
+            <span className="row">
+              {pwa.isIos ? <Share size={15} /> : <Smartphone size={15} />}
+              {pwa.canPrompt
+                ? 'Install RoamIQ on your home screen for quick offline launch.'
+                : pwa.isIos
+                  ? 'Install on iPhone/iPad: tap Share → Add to Home Screen.'
+                  : 'Install app: open browser menu (⋮) → Install app / Add to home screen.'}
+            </span>
+            {pwa.canPrompt && (
+              <button className="btn primary" onClick={() => void pwa.promptInstall()}>
+                Install app
+              </button>
+            )}
+          </div>
+        )}
         {failed && (
           <p role="alert" className="error">
             {import.meta.env.DEV
@@ -118,6 +140,38 @@ export function AudioWalk({
         </section>
       )}
       <div ref={container} />
+      <section className="page walk-tools stack" aria-label="Zoo animal audio stops">
+        <div className="row apart wrap">
+          <div>
+            <h2>Zoo animal audio stops</h2>
+            <small>
+              {ZOO_AUDIO_STOPS.length} wildlife stops · English &amp; <span lang="ml">മലയാളം</span>
+            </small>
+          </div>
+          <select
+            aria-label="Choose a zoo animal stop"
+            value={zooAudioId}
+            onChange={(e) => setZooAudioId(e.target.value as ZooAudioId)}
+          >
+            {ZOO_AUDIO_STOPS.map((s, idx) => (
+              <option key={s.id} value={s.id}>
+                {idx + 1}. {s.nameEn} · {s.nameMl}
+              </option>
+            ))}
+          </select>
+        </div>
+        <ZooAudioStop
+          stop={getZooAudioStop(zooAudioId)}
+          onPrev={() => {
+            const idx = ZOO_AUDIO_STOPS.findIndex((s) => s.id === zooAudioId)
+            setZooAudioId(ZOO_AUDIO_STOPS[(idx - 1 + ZOO_AUDIO_STOPS.length) % ZOO_AUDIO_STOPS.length].id)
+          }}
+          onNext={() => {
+            const idx = ZOO_AUDIO_STOPS.findIndex((s) => s.id === zooAudioId)
+            setZooAudioId(ZOO_AUDIO_STOPS[(idx + 1) % ZOO_AUDIO_STOPS.length].id)
+          }}
+        />
+      </section>
       {walk && session && (
         <section className="page walk-tools stack">
           <div className="row apart wrap">

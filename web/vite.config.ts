@@ -1,12 +1,21 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type ProxyOptions } from 'vite'
 import react from '@vitejs/plugin-react'
 import { cpSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createHash } from 'node:crypto'
+import { TLSSocket } from 'node:tls'
 import sirv from 'sirv'
 const guide = resolve('../guide/dist')
-const proxy = {
-  '/api/v1': { target: process.env.API_ORIGIN || 'http://127.0.0.1:8000', changeOrigin: false },
+const proxy: Record<string, ProxyOptions> = {
+  '/api/v1': {
+    target: process.env.API_ORIGIN || 'http://127.0.0.1:8000',
+    changeOrigin: false,
+    configure(server) {
+      server.on('proxyReq', (outgoing, incoming) => {
+        outgoing.setHeader('X-Forwarded-Proto', incoming.socket instanceof TLSSocket ? 'https' : 'http')
+      })
+    },
+  },
 }
 const https =
   process.env.HTTPS_CERT && process.env.HTTPS_KEY

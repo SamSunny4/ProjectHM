@@ -11,7 +11,10 @@ import {
   User,
   UserCheck,
   MessageSquareHeart,
+  Share,
+  Smartphone,
 } from 'lucide-react'
+import { usePwaInstall } from './pwaInstall'
 import { api, ApiError, explain, refresh, sample, useNetwork, useFeed } from './data'
 import type {
   Booking,
@@ -88,6 +91,7 @@ export function App() {
   const [path, setPath] = useState(location.pathname)
   const [suggestions, setSuggestions] = useState(false)
   const [day, setDay] = useState(0)
+  const pwa = usePwaInstall()
   const [session, setSession] = useState<Session | null>(null)
   const [order, setOrder] = useState<{ booking: Booking; owner: string }>()
   const [problem, setProblem] = useState('')
@@ -244,6 +248,26 @@ export function App() {
           </button>
         )}
       </header>
+      {!staffMode &&
+        pwa.showAutoBanner &&
+        !(online && pendingRating && !promptDismissed && path !== '/wallet' && path !== '/account') && (
+          <div role="status" className="install-prompt">
+            {pwa.canPrompt ? <Smartphone size={16} /> : <Share size={16} />}
+            <span>
+              {pwa.canPrompt
+                ? 'Install RoamIQ for quick launch & offline walk.'
+                : 'Install RoamIQ: tap Share → Add to Home Screen.'}
+            </span>
+            {pwa.canPrompt && (
+              <button className="btn primary" onClick={() => void pwa.promptInstall()}>
+                Install app
+              </button>
+            )}
+            <button className="btn" aria-label="Dismiss install prompt" onClick={pwa.dismiss}>
+              Later
+            </button>
+          </div>
+        )}
       {!staffMode &&
         online &&
         pendingRating &&

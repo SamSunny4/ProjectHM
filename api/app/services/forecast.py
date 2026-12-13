@@ -110,7 +110,7 @@ def _ensure_model(conn) -> dict:
     today = datetime.now(IST).date()
     with _MODEL_LOCK:
         feedback_rows = conn.execute(
-            "SELECT place_id, visit_day, visit_hour, rating, reported_occupancy_pct, created_at "
+            "SELECT place_id, visit_day, visit_hour, reported_occupancy_pct, sensor_occupancy_pct, created_at "
             "FROM crowd_feedback ORDER BY id"
         ).fetchall()
         feedback_count = len(feedback_rows)
@@ -181,26 +181,25 @@ def _ensure_model(conn) -> dict:
                 ).fetchone()[0],
             )
             mean = means.get((pid, vhour), float(PLACE_BASELINE[pid]))
-            actual_pct = int(fb["reported_occupancy_pct"])
-            # Include both baseline-aligned and live-aligned feature context so the forest
-            # adjusts predictions for this venue/hour regardless of current sensor drift.
-            for recent_val in (PLACE_BASELINE[pid], actual_pct):
-                x_train.append(
-                    _features(
-                        pid,
-                        vhour * 60,
-                        dow,
-                        recent_val - PLACE_BASELINE[pid],
-                        recent_val,
-                        temp,
-                        rain,
-                        festival,
-                        boost,
-                        mean,
-                    )
+            recent = fb["sensor_occupancy_pct"]
+            if recent is None:
+                recent = PLACE_BASELINE[pid]
+            x_train.append(
+                _features(
+                    pid,
+                    vhour * 60,
+                    dow,
+                    recent - PLACE_BASELINE[pid],
+                    recent,
+                    temp,
+                    rain,
+                    festival,
+                    boost,
+                    mean,
                 )
-                y_train.append(actual_pct)
-                weights.append(FEEDBACK_SAMPLE_WEIGHT)
+            )
+            y_train.append(int(fb["reported_occupancy_pct"]))
+            weights.append(FEEDBACK_SAMPLE_WEIGHT)
 
         model = RandomForestRegressor(n_estimators=40, max_depth=12, random_state=42)
         model.fit(x_train, y_train, sample_weight=weights)

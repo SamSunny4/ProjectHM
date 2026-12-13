@@ -3,6 +3,8 @@ import { PawPrint, X, Users, ArrowRight, Plus, Minus } from 'lucide-react'
 import { entrance, quietChoice, stops, routesFrom, zooCrowd } from './zoo'
 import { zooLayers } from './zooLayers'
 import { ZooAnimals } from './ZooAnimals'
+import { getZooAudioStopByExhibit } from './zooAudio'
+import { ZooAudioStop } from './ZooAudioStop'
 import './zoo.css'
 
 const labels: Record<string, string> = {
@@ -41,6 +43,7 @@ export function ZooGuide({ close }: { close: () => void }) {
   const routes = useMemo(() => routesFrom(from), [from])
   const best = quietChoice(rows, from, visited, routes)
   const target = choice === undefined ? best : rows[choice]
+  const targetAudio = target ? getZooAudioStopByExhibit(target.index) : undefined
   const route = routes[target?.index ?? entrance].path
   const name = (i: number) => rows[i]?.species ?? 'Zoo entrance'
   const line = route.map((i) => points[i].join(',')).join(' ')
@@ -245,6 +248,7 @@ export function ZooGuide({ close }: { close: () => void }) {
                 </strong>
                 <progress max={target.capacity} value={target.count} />
               </div>
+              {targetAudio && <ZooAudioStop compact stop={targetAudio} />}
             </>
           ) : (
             <strong>Visit complete · Return to the gate</strong>

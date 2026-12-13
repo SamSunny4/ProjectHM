@@ -2,8 +2,11 @@ import { Forecast } from './Forecast'
 import { useEffect, useRef, useState } from 'react'
 import {
   Camera,
+  CheckSquare,
+  Cpu,
   Database,
   ExternalLink,
+  GitBranch,
   Map,
   Play,
   RotateCcw,
@@ -16,8 +19,8 @@ import {
 import { QRCodeCanvas } from 'qrcode.react'
 import jsQR from 'jsqr'
 import './mapWorker'
-import { api, sample } from './data'
-import type { Place, Snapshot, Walk } from './contracts'
+import { sample } from './data'
+import type { Place } from './contracts'
 import { detect, type Source } from './counter/detector'
 import { density } from './counter/count'
 import { MapView } from './explore/MapView'
@@ -25,15 +28,19 @@ import { usePark } from './explore/park'
 import { TRIVANDRUM_SPOTS as catalog } from './explore/trivandrumSpots'
 import './explore/Explore.css'
 import { ZooGuide } from './explore/ZooGuide'
+import { DatabasesSlide, FlowsSlide, ModelsSlide, RequirementsSlide } from './DemoShowcase'
 import './demo.css'
 
 const sections = [
   ['map', 'Map', Map],
   ['yolo', 'YOLO', Video],
   ['forecast', 'Forecast', Users],
+  ['models', 'Models', Cpu],
   ['scan', 'Scan', ScanLine],
   ['admin', 'Admin', SlidersHorizontal],
   ['databases', 'Databases', Database],
+  ['flows', 'Flows', GitBranch],
+  ['requirements', 'Reqs 1–10', CheckSquare],
 ] as const
 function currentSection() {
   return sections.find(([key]) => location.hash === '#' + key)?.[0] ?? 'map'
@@ -154,6 +161,7 @@ function Yolo() {
           </>
         )}
         {source === 'demo' && <span className="sub">Local pedestrian footage</span>}
+        <a href="#models">Model spec &amp; usage →</a>
       </div>
     </section>
   )
@@ -235,78 +243,6 @@ function GateDemo({ admin, gate, update }: { admin: boolean; gate: Gate; update:
   )
 }
 
-function Databases() {
-  const [places, setPlaces] = useState<Snapshot>()
-  const [guide, setGuide] = useState<Walk>()
-  const [loading, setLoading] = useState(true)
-  useEffect(() => {
-    let active = true
-    void Promise.allSettled([api<Snapshot>('/places'), api<Walk>('/walk')]).then(([sql, docs]) => {
-      if (!active) return
-      if (sql.status === 'fulfilled') setPlaces(sql.value)
-      if (docs.status === 'fulfilled') setGuide(docs.value)
-      setLoading(false)
-    })
-    return () => {
-      active = false
-    }
-  }, [])
-  return (
-    <section className="demo-databases">
-      <div>
-        <small>Read only · Venue snapshot</small>
-        <h2>SQLite</h2>
-        {places ? (
-          <table>
-            <thead>
-              <tr>
-                <th>Place</th>
-                <th>Inside</th>
-                <th>Capacity</th>
-              </tr>
-            </thead>
-            <tbody>
-              {places.places.map((p) => (
-                <tr key={p.id}>
-                  <td>{p.name}</td>
-                  <td>{p.occupancy}</td>
-                  <td>{p.capacity}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p>{loading ? 'Loading…' : 'Venue data unavailable'}</p>
-        )}
-      </div>
-      <div>
-        <small>Read only · Audio guide</small>
-        <h2>TinyDB</h2>
-        {guide ? (
-          <table>
-            <thead>
-              <tr>
-                <th>Stop</th>
-                <th>Languages</th>
-              </tr>
-            </thead>
-            <tbody>
-              {guide.stops.map((s) => (
-                <tr key={s.id}>
-                  <td>{s.name}</td>
-                  <td>{Object.keys(s.tracks).join(' · ')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p>{loading ? 'Loading…' : 'Guide unavailable'}</p>
-        )}
-      </div>
-    </section>
-  )
-}
-
 export function Demo() {
   const [section, setSection] = useState(currentSection)
   const [gate, setGate] = useState(initial)
@@ -363,8 +299,18 @@ export function Demo() {
           <Forecast />
         ) : section === 'yolo' ? (
           <Yolo />
+        ) : section === 'models' ? (
+          <ModelsSlide
+            onOpenSection={(sec) => {
+              location.hash = '#' + sec
+            }}
+          />
         ) : section === 'databases' ? (
-          <Databases />
+          <DatabasesSlide />
+        ) : section === 'flows' ? (
+          <FlowsSlide />
+        ) : section === 'requirements' ? (
+          <RequirementsSlide />
         ) : (
           <GateDemo key={section} admin={section === 'admin'} gate={gate} update={setGate} />
         )}

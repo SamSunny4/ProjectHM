@@ -85,3 +85,82 @@ test("visitor and presentation zoo routes", async ({ page }) => {
     await expect(dialog).toHaveCount(0);
   }
 });
+
+test("zoo animal audio stops play English and Malayalam on the map, zoo guide, and walk", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 820 });
+  await page.goto("/");
+
+  // 1. Inside the Zoo & Gardens modal
+  await page.getByRole("button", { name: "Zoo & Gardens" }).click();
+  const dialog = page.locator(".zoo-guide");
+  await dialog.getByRole("button", { name: /Tiger,/ }).click();
+  const modalPlayer = dialog.locator('[data-zoo-audio="tiger"]');
+  await expect(modalPlayer).toBeVisible();
+  await modalPlayer.locator("[data-zoo-audio-play]").click();
+  await expect
+    .poll(() =>
+      modalPlayer
+        .locator("[data-zoo-audio-range]")
+        .evaluate((el: HTMLInputElement) => Number(el.value)),
+    )
+    .toBeGreaterThan(0);
+  await modalPlayer.locator('[data-zoo-audio-lang="ml-IN"]').click();
+  await expect(modalPlayer.locator("[data-zoo-audio-transcript]")).toContainText("ബംഗാൾ കടുവ");
+  await expect
+    .poll(() =>
+      modalPlayer
+        .locator("[data-zoo-audio-range]")
+        .evaluate((el: HTMLInputElement) => Number(el.value)),
+    )
+    .toBeGreaterThan(0);
+  if (process.env.ROAMIQ_SHOTS) {
+    await page.screenshot({ path: process.env.ROAMIQ_SHOTS + "/zoo_guide_audio.png" });
+  }
+  await page.keyboard.press("Escape");
+
+  // 2. Directly on the map (switch to 2D fallback markers or click animal dot)
+  const to2d = page.getByRole("button", { name: /Switch to 2D/ });
+  if (await to2d.count()) await to2d.click();
+  await page.getByRole("button", { name: "Sloth bear audio stop" }).click();
+  const mapPlayer = page.locator('.zoo-audio-map-dock [data-zoo-audio="sloth-bear"]');
+  await expect(mapPlayer).toBeVisible();
+  await mapPlayer.locator('[data-zoo-audio-lang="en-IN"]').click();
+  await mapPlayer.locator("[data-zoo-audio-play]").click();
+  await expect
+    .poll(() =>
+      mapPlayer
+        .locator("[data-zoo-audio-range]")
+        .evaluate((el: HTMLInputElement) => Number(el.value)),
+    )
+    .toBeGreaterThan(0);
+  if (process.env.ROAMIQ_SHOTS) {
+    await page.screenshot({ path: process.env.ROAMIQ_SHOTS + "/zoo_map_audio.png" });
+  }
+  await mapPlayer.getByRole("button", { name: "Next animal audio stop" }).click();
+  await expect(page.locator(".zoo-audio-map-dock [data-zoo-audio]")).toHaveAttribute(
+    "data-zoo-audio",
+    "lion",
+  );
+
+  // 3. Dedicated Audio walk page Zoo stops section
+  await page.getByRole("button", { name: "Audio walk", exact: true }).click();
+  const walkSelect = page.getByLabel("Choose a zoo animal stop");
+  await expect(walkSelect).toBeVisible();
+  await walkSelect.selectOption("swan");
+  const walkZooPlayer = page.locator('[data-zoo-audio="swan"]');
+  await expect(walkZooPlayer).toBeVisible();
+  await walkZooPlayer.locator('[data-zoo-audio-lang="ml-IN"]').click();
+  await walkZooPlayer.locator("[data-zoo-audio-play]").click();
+  await expect
+    .poll(() =>
+      walkZooPlayer
+        .locator("[data-zoo-audio-range]")
+        .evaluate((el: HTMLInputElement) => Number(el.value)),
+    )
+    .toBeGreaterThan(0);
+  if (process.env.ROAMIQ_SHOTS) {
+    await page.screenshot({ path: process.env.ROAMIQ_SHOTS + "/zoo_walk_audio.png" });
+  }
+});

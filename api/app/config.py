@@ -26,9 +26,10 @@ class Settings:
         self.guide_db_path = Path(os.getenv("ROAMIQ_GUIDE_DB", str(self.state_dir / "guide.json")))
         self.walk_source = Path(os.getenv("ROAMIQ_WALK_SOURCE", str(repo_root / "guide" / "content" / "walk.json")))
         # No predictable secret in source: env override or a local gitignored key.
-        self.signing_secret = os.getenv("ROAMIQ_SIGNING_SECRET") or self._local_secret()
+        self.signing_secret = os.getenv("ROAMIQ_SIGNING_SECRET") or self._local_secret("signing.key")
         self.operator_user = os.getenv("ROAMIQ_OPERATOR_USER", "admin")
-        self.operator_password = os.getenv("ROAMIQ_OPERATOR_PASSWORD", "admin")
+        self.operator_password = os.getenv("ROAMIQ_OPERATOR_PASSWORD") or self._local_secret("operator.key")
+        self.secure_cookies = os.getenv("ROAMIQ_SECURE_COOKIES", "").lower() in {"1", "true", "on"}
         self.allowed_origins = [
             o.strip()
             for o in os.getenv(
@@ -43,16 +44,18 @@ class Settings:
         self.log_level = os.getenv("ROAMIQ_LOG_LEVEL", "INFO").upper()
         self.cache_ttl = float(os.getenv("ROAMIQ_CACHE_TTL", "60"))
 
-    def _local_secret(self) -> str:
-        """Create a per-installation signing key outside git on first use."""
-        path = self.state_dir / "signing.key"
+    def _local_secret(self, name: str) -> str:
+        """Keep a separate secret per installation and per purpose."""
+        path = self.state_dir / name
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
             value = path.read_text(encoding="utf-8").strip()
             if value:
                 return value
         value = secrets.token_hex(32)
-        path.write_text(value, encoding="utf-8")
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+            file.write(value)
         return value
 
     def ensure_dirs(self) -> None:
