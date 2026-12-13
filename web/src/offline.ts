@@ -1,14 +1,16 @@
 import type { Walk } from './contracts'
 import { api } from './data'
 import { randomUuid } from './domain'
+import { ZOO_AUDIO_STOPS, zooAudioUrl } from './explore/zooAudio'
 const index = 'roamiq-index'
 const marker = '/_roamiq/active'
+const zooAudioFiles = ZOO_AUDIO_STOPS.flatMap(({ id }) => [zooAudioUrl(id, 'en-IN'), zooAudioUrl(id, 'ml-IN')])
 interface Saved {
   name: string
   walk: Walk
   files: string[]
 }
-export async function savedWalk(): Promise<Saved | undefined> {
+export async function savedWalk(): Promise<(Saved & { zooAudioReady: boolean }) | undefined> {
   if (!('caches' in window)) return
   const entry = await (await caches.open(index)).match(marker)
   if (!entry) return
@@ -18,7 +20,7 @@ export async function savedWalk(): Promise<Saved | undefined> {
   const track = pack.walk.stops[0].tracks['ml-IN']
   if (!pack.files.every((p) => keys.has(p) || p === track.demoUrl)) return
   if (track.demoUrl && !keys.has(track.demoUrl)) delete track.demoUrl
-  return pack
+  return { ...pack, zooAudioReady: zooAudioFiles.every((path) => keys.has(path)) }
 }
 function checkPath(path: string) {
   const u = new URL(path, location.origin)
@@ -92,7 +94,7 @@ export async function download(progress: (text: string) => void) {
     !assets.includes('/guide/entry.js')
   )
     throw Error('Incomplete walk manifest.')
-  const files = new Set([...assets, walk.routeUrl])
+  const files = new Set([...assets, walk.routeUrl, ...zooAudioFiles])
   for (const [i, stop] of walk.stops.entries()) {
     if (stop.id !== expected[i]) throw Error('Unexpected stop.')
     files.add(stop.imageUrl)

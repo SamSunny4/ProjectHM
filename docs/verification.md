@@ -1,8 +1,16 @@
 # RoamIQ · Local verification
 
-**13 December 2026, Windows, Chrome, Node 22.22.0, Python 3.13.** These are local results. GitHub Actions is configured in [verify.yml](../.github/workflows/verify.yml). No remote run, publication, device certification or competition submission is claimed.
+**13 December 2026, Windows, Chrome, Node 22.22.0, Python 3.13.** Check the repository’s [GitHub Actions](https://github.com/SamSunny4/ProjectHM/actions/workflows/verify.yml) for remote results on a specific commit.
 
-## Latest full-stack update (13 December 2026)
+## Submission rehearsal
+
+- 64 API tests, 26 web unit tests, 3 guide unit tests, and 19 Chrome browser scenarios passed. Lint, type checks, production builds, Bandit, pip-audit, and npm audits passed. The standard browser command starts and stops both services on temporary loopback ports.
+- The HTTPS launcher used the declared Python dependencies, issued a secure session cookie, and accepted the generated operator password. A local NATS Server 2.15.3 broker published and consumed SQLite outbox events and replayed a scan that committed while the broker was down.
+- SQLite’s integrity and foreign-key checks passed. The post-visit flow verified one new training row per rating. The occupancy reading supplies the model input and the rating supplies the target. The held-out performance numbers use synthetic data.
+- The production offline pack saved 6 heritage and 44 zoo recordings. Chrome played both languages after an offline reload and preserved a complete download after an update failed.
+- The [presentation deck](../submission/RoamIQ_Presentation.pptx) and [recording guide](../submission/RECORDING_GUIDE.md) use these results. Native phone installation, hardware camera, live GPS, and site Wi-Fi still require a device rehearsal. Complete the narrated recording in the participant’s own voice.
+
+## Earlier full-stack update (13 December 2026)
 
 - **Backend (`api/`):**
   - `python -m pytest api/tests -q`: 61 passed, including [auth and feedback checks](../api/tests/test_auth_and_feedback.py) verifying SQLite `users` registration, guest booking migration, `scrypt` login, failed-login throttling, post-exit `crowd_feedback` submission, Random Forest retraining, and calibrated venue threshold shifts (`low_threshold` / `high_threshold`) changing crowd levels.

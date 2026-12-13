@@ -24,6 +24,8 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("ROAMIQ_DB_PATH", str(tmp_path / "db.sqlite3"))
     monkeypatch.setenv("ROAMIQ_GUIDE_DB", str(tmp_path / "guide.json"))
     monkeypatch.delenv("ROAMIQ_NATS_URL", raising=False)
+    monkeypatch.delenv("ROAMIQ_OPERATOR_PASSWORD", raising=False)
+    monkeypatch.delenv("ROAMIQ_SECURE_COOKIES", raising=False)
     settings = Settings()
     store = Store(settings.db_path)
     info = reset(settings, store)
@@ -40,11 +42,11 @@ def env(tmp_path, monkeypatch):
     )
 
 
-def role_client(env, role: str = "visitor", username: str = "admin", password: str = "admin"):
+def role_client(env, role: str = "visitor"):
     client = TestClient(env.app)
     body = {"role": role}
     if role == "operator":
-        body.update({"username": username, "password": password})
+        body.update({"username": env.settings.operator_user, "password": env.settings.operator_password})
     response = client.post("/api/v1/session", json=body)
     assert response.status_code == 200, response.text
     client.csrf = response.json()["csrfToken"]  # type: ignore[attr-defined]

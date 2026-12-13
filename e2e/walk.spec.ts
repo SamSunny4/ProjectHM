@@ -27,12 +27,12 @@ async function playAndSeek(page: Page) {
   await play.click();
   await expect(play).toHaveAttribute("aria-label", "Play narration");
 }
-test("six complete tracks, offline reload, seeking, transcript, memory, atomic update and no writes", async ({
+test("heritage and zoo tracks play offline, keep the previous pack on failure, and support seeking", async ({
   page,
   context,
 }) => {
   await download(page);
-  const url = "**/guide/audio/gallery/en-IN.mp3?save=1";
+  const url = "**/map/zoo-audio/tiger/en-IN.mp3?save=1";
   await page.route(url, (r) =>
     r.fulfill({ body: "not audio", contentType: "audio/mpeg" }),
   );
@@ -62,6 +62,15 @@ test("six complete tracks, offline reload, seeking, transcript, memory, atomic u
     "data-locale",
     "ml-IN",
   );
+  await expect(page.getByText("Zoo audio saved for offline use")).toBeVisible();
+  const animal = page.locator('[data-zoo-audio="tiger"]');
+  const animalPlay = animal.locator("[data-zoo-audio-play]");
+  await animal.getByRole("button", { name: "English" }).click();
+  await animalPlay.click();
+  await expect.poll(() => animal.locator("[data-zoo-audio-range]").inputValue().then(Number)).toBeGreaterThan(0);
+  await animal.locator('[data-zoo-audio-lang="ml-IN"]').click();
+  await expect(animal.locator("[data-zoo-audio-transcript]")).toContainText("ബംഗാൾ കടുവ");
+  await expect.poll(() => animal.locator("[data-zoo-audio-range]").inputValue().then(Number)).toBeGreaterThan(0);
   const urls = await page.evaluate(async () =>
     (
       await Promise.all(
@@ -72,7 +81,8 @@ test("six complete tracks, offline reload, seeking, transcript, memory, atomic u
     ).flat(),
   );
   expect(urls.some((u) => u.includes("/api/v1/"))).toBe(false);
-  expect(urls.filter((u) => u.endsWith(".mp3"))).toHaveLength(6);
+  expect(urls.filter((u) => u.includes("/guide/audio/") && u.endsWith(".mp3"))).toHaveLength(6);
+  expect(urls.filter((u) => u.includes("/map/zoo-audio/") && u.endsWith(".mp3"))).toHaveLength(44);
   await page.getByRole("button", { name: "Book", exact: true }).click();
   await expect(
     page.getByRole("button", { name: /Confirm booking/ }),

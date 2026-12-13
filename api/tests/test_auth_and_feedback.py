@@ -8,6 +8,7 @@ from test_booking import book
 from test_scans import _scan
 
 from app import auth
+from app.services import forecast
 
 
 def test_register_login_and_guest_booking_migration(env):
@@ -88,7 +89,7 @@ def test_register_login_and_guest_booking_migration(env):
     assert op_login.json()["role"] == "operator"
 
 
-def test_post_sightseeing_crowd_rating_retrains_ml_model(env):
+def test_post_sightseeing_crowd_rating_retrains_ml_model(env, monkeypatch):
     user = TestClient(env.app)
     reg = user.post(
         "/api/v1/session/register",
@@ -124,6 +125,16 @@ def test_post_sightseeing_crowd_rating_retrains_ml_model(env):
     assert forecast_before["model"]["trainedOn"] == "synthetic_historical_data"
     slot0_before = next(f for f in forecast_before["forecasts"] if f.get("slotId") == sid)["occupancyPercent"]
 
+    fit = forecast.RandomForestRegressor.fit
+    training_row = {}
+
+    def capture_feedback_row(model, samples, targets, **kwargs):
+        recent = forecast.FEATURES.index("recentOccupancy")
+        training_row.update(recent=samples[-1][recent], target=targets[-1])
+        return fit(model, samples, targets, **kwargs)
+
+    monkeypatch.setattr(forecast.RandomForestRegressor, "fit", capture_feedback_row)
+
     # User rates actual crowdness after sightseeing as Very quiet (1 -> 15%).
     submitted = mutate(
         user,
@@ -140,7 +151,9 @@ def test_post_sightseeing_crowd_rating_retrains_ml_model(env):
     sub_body = submitted.json()
     assert sub_body["feedback"]["reportedOccupancyPercent"] == 15
     assert sub_body["model"]["feedbackSamples"] == 1
+    assert sub_body["model"]["trainingSamples"] == forecast_before["model"]["trainingSamples"] + 1
     assert sub_body["model"]["trainedOn"] == "synthetic_historical_data+visitor_feedback"
+    assert training_row == {"recent": 74, "target": 15}
 
     # Duplicate rating for the same ticket is rejected.
     dup = mutate(

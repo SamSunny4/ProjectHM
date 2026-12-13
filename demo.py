@@ -260,6 +260,8 @@ def main() -> None:
             )
         print(f"Visitor URL:  http://127.0.0.1:{args.web_port}/ (API docs: {origin}/docs)", flush=True)
         print(f"Operator URL: http://127.0.0.1:{args.web_port}/operator", flush=True)
+        if not env.get("ROAMIQ_OPERATOR_PASSWORD"):
+            print(f"Operator password file: {Path(env['ROAMIQ_STATE_DIR']) / 'operator.key'}", flush=True)
         print(f"Scanner URL:  http://127.0.0.1:{args.web_port}/scanner  (/scanner/entry , /scanner/exit)", flush=True)
         for ip in lan_ips:
             print(f"LAN HTTP:     http://{ip}:{args.web_port}/  (/operator , /scanner , /scanner/entry , /scanner/exit)", flush=True)

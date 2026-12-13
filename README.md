@@ -24,10 +24,9 @@ On [Museum Walk](http://127.0.0.1:4173/), tap a building to select it. Open **Ma
 
 ## Start on Windows
 
-Use Node.js 22.22 or a compatible newer runtime with npm, Python 3.13 and two separate browser profiles. The six audio tracks are already generated. Playback uses local files and requires no speech provider.
+From the repository root, use Node.js 22.22 or a compatible newer runtime with npm, Python 3.13 and two browser profiles. The 50 heritage and zoo recordings are bundled in English and Malayalam.
 
 ```powershell
-Set-Location E:\ProjectHM
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r api/requirements.txt
 npm.cmd --prefix guide ci
@@ -35,7 +34,7 @@ npm.cmd --prefix web ci
 .\.venv\Scripts\python.exe demo.py --build
 ```
 
-Open [the visitor app](http://127.0.0.1:4173/), [user account sign-in/register](http://127.0.0.1:4173/account), [the operator console](http://127.0.0.1:4173/operator), and the standalone QR gate scanners (`/scanner`, `/scanner/entry`, `/scanner/exit`) in separate browser profiles. Visitor navigation contains no links or tabs to operator or scanner tools. Visitors can browse and book as guests or create an account on `/account` (any guest bookings in the current browser session carry over when registering) to keep tickets and crowdness ratings across logins. The local operator login is `admin` with `admin`. Set `ROAMIQ_OPERATOR_USER` / `ROAMIQ_OPERATOR_PASSWORD` before startup to override it. Open [FastAPI docs](http://127.0.0.1:8173/docs) for the REST interface. In **Operator → Crowd Lab**, select **Play YOLO demo** to count people in the bundled pedestrian video without granting camera access. Change the zone capacity to see the density update. The [counter guide](docs/crowd-counter.md) covers optional live input, Wi-Fi calibration and limitations. The separate garden diagnostic uses the server and updates the Zoo & Gardens reading.
+Open [the visitor app](http://127.0.0.1:4173/), [user account sign-in/register](http://127.0.0.1:4173/account), [the operator console](http://127.0.0.1:4173/operator), and the standalone QR gate scanners (`/scanner`, `/scanner/entry`, `/scanner/exit`) in separate browser profiles. Visitors can browse and book as guests or create an account to keep tickets and ratings across logins. Guest bookings in the current browser session carry over on registration. The default operator username is `admin`. Read the generated password locally with `Get-Content .local/demo/operator.key`, or set `ROAMIQ_OPERATOR_USER` and `ROAMIQ_OPERATOR_PASSWORD` before startup. For a custom state directory, use the password file path printed by the launcher. Open [FastAPI docs](http://127.0.0.1:8173/docs) for the REST interface. In **Operator → Crowd Lab**, select **Play YOLO demo** to count people in the bundled video. The [counter guide](docs/crowd-counter.md) covers optional live input, Wi-Fi calibration and limitations.
 
 After sightseeing (scanning out of a venue at `/scanner/exit`, completing an audio walk stop on `/walk`, or toggling **Visited? Rate actual crowd** on the map), visitors are prompted to rate how crowded the venue felt (1–5). Submitted ratings persist in SQLite (`crowd_feedback`), retrain the Random Forest forecast model immediately, and shift that venue's `Low`/`Moderate`/`High` crowd thresholds (`attraction_sources`).
 
@@ -46,6 +45,8 @@ To test across devices on your local network with live GPS, camera QR scanning (
 ```
 
 The launcher prints active Wi-Fi/LAN HTTP (`:4173`) and HTTPS (`:4443`) URLs (with a self-signed certificate in `.local/lan-certs/`, plus Windows Mobile Hotspot `192.168.137.1` allowed in CORS origins). Switch your Wi-Fi network profile to **Private** (or use USB `adb reverse tcp:4173 tcp:4173`) if a phone cannot reach LAN ports. On the landing map, use **Inside** (or the **Inside Building** tab inside **3D**) to view schematic indoor amenities (toilets, wastebins, drinking water, QR entry/exit gates, first aid, and ramps), tap **Locate** for live device GPS, and browse the locally stored museum hours and counter fees.
+
+Use an HTTPS origin that the phone trusts for a device rehearsal. Test **Add to Home Screen**, camera QR scanning, **Locate**, and offline playback after a reload. The automated browser suite uses Chrome and simulates mobile install prompts. On a public HTTPS host, set `ROAMIQ_SECURE_COOKIES=1` and supply operator credentials through the environment. The Vite preview listener is intended for rehearsals.
 
 The launcher uses port 8173 and stores state under `.local/demo/` to isolate rehearsals from development. Stop both services with Ctrl+C. Restart with `.\.venv\Scripts\python.exe demo.py`. Add `--build` after source, asset or guide changes. For an intentional clean rehearsal, stop the servers, run `.\.venv\Scripts\python.exe demo.py --reset` and reload both profiles. Reset replaces demo reservations, ticket history and sessions in the configured databases, imports the guide, and sets the clock to 10:05 IST on the current local date in Kolkata. The morning pass is valid immediately at Napier. The gallery leg starts at 11:30.
 
@@ -71,13 +72,13 @@ Ranking and feedback run on the device using the existing map data. They add no 
 ## Local development and offline playback
 
 - Run `python -m app.run` from `api/` with the environment activated. Build the guide with `npm run build` from `guide/`, or use its watch command `npm run dev`. From `web/`, run `npm run dev` for Vite on port 5173. The host proxies `/api/v1` and mounts the guide module at `/guide/entry.js`.
-- Test offline mode using the production preview on port 4173. Choose **Audio walk → Download walk** and wait for **Available offline**. Disconnect, reload and play or seek either language at any stop. A working download survives a failed update. Refresh the walk after rebuilding. Confirm availability online before using any ticket. Wallet responses and operator requests never enter the service worker cache.
+- Test offline mode using the production preview on port 4173. Choose **Audio walk → Download walk** and wait for the offline indicators in the heritage and zoo sections. Disconnect, reload, and play or seek either language at any of the 25 stops. An older heritage-only download can still play while offline. Use **Update walk** while online to add the zoo tracks. A working download survives a failed update. Confirm ticket availability while online.
 - On a phone, pass `--lan --https` to `demo.py` (or use `ngrok http 4173 --host-header=localhost:4173` with `ROAMIQ_ALLOWED_ORIGINS` set to the public `https://` origin for full Android WebAPK Home Screen installation; plain LAN HTTP or self-signed `:4443` supports **Add to home screen → Create shortcut**). Camera QR scanning (`BarcodeDetector` / `jsQR`) and live GPS require HTTPS or `localhost` (`adb reverse`); manual QR entry is always available. By default (without `--lan`), `demo.py` binds only to `127.0.0.1`.
 - The source copies of the PNG mockups and logo are references. The app includes local street, park and building data, photos and bundled fonts. The dashed walking loop and indoor layouts are illustrations, unsuitable for navigation. See [map data and credits](web/scripts/README.md).
 
 ## Test and scan
 
-Run after dependency installation with the Python environment on PATH. Tests use temporary databases. On Windows the browser suite defaults to installed Chrome. CI installs Playwright Chromium. The guide build must precede the host build.
+Run after dependency installation with the Python environment on PATH. The browser suite starts and stops FastAPI and Vite on available loopback ports and uses temporary databases. On Windows it defaults to installed Chrome. CI installs Playwright Chromium. The guide build must precede the host build. For a live message broker rehearsal, see [JetStream setup](api/README.md#jetstream-rehearsal).
 
 ```powershell
 $env:PATH="$PWD\.venv\Scripts;$env:PATH"

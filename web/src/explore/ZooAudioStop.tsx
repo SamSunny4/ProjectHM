@@ -78,7 +78,7 @@ export function ZooAudioStop({
       setError(
         locale === 'ml-IN'
           ? 'ഓഡിയോ ലോഡ് ചെയ്യാനായില്ല. താഴെയുള്ള വിവരണം വായിക്കൂ.'
-          : 'Audio unavailable offline unless saved. Read the transcript below.',
+          : 'Audio unavailable. Download the walk while online to save the recordings.',
       )
     }
 

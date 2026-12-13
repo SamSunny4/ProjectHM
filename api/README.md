@@ -18,9 +18,8 @@ python -m app.run                 # http://127.0.0.1:8000
 - Live smoke: `python -m scripts.smoke`
 - Garden CV worker: `python -m scripts.yolo_worker --source sample --place zoo` (or `--source webcam`)
 
-State lives in `api/var/` (gitignored): `roamiq.sqlite3`, `guide.json` and `signing.key`.
-Set `ROAMIQ_SIGNING_SECRET`, `ROAMIQ_OPERATOR_USER` and `ROAMIQ_OPERATOR_PASSWORD` to override
-defaults. Demo operator: `admin` / `admin`.
+State lives in `api/var/` by default. It includes `roamiq.sqlite3`, `guide.json`, `signing.key` and `operator.key`.
+The default operator username is `admin`. Read its generated password with `Get-Content .\var\operator.key` from `api/`. Set `ROAMIQ_SIGNING_SECRET`, `ROAMIQ_OPERATOR_USER`, and `ROAMIQ_OPERATOR_PASSWORD` through the environment to override the local values. HTTPS sessions use `Secure` cookies. Deployments behind an HTTPS reverse proxy can force the flag with `ROAMIQ_SECURE_COOKIES=1`.
 
 ## Contract
 
@@ -84,3 +83,20 @@ pip-audit -r requirements.txt
 - NATS JetStream is optional (`ROAMIQ_NATS_URL`). Without it the service emits in-process SSE refresh
   signals and clients poll snapshots; a SQLite trigger still records every accepted scan in
   `change_log` so a later broker can replay it.
+
+## JetStream rehearsal
+
+The Python requirements install `nats-py`. Download [NATS Server](https://nats.io/download/) and start it from a separate terminal with state outside the source package.
+
+```powershell
+nats-server -a 127.0.0.1 -p 4222 -js -sd .local/nats
+```
+
+In the app terminal, set `ROAMIQ_NATS_URL` before launching `demo.py`.
+
+```powershell
+$env:ROAMIQ_NATS_URL = 'nats://127.0.0.1:4222'
+.\.venv\Scripts\python.exe demo.py --state-dir .local/nats-demo
+```
+
+Sign in to **Operator → Crowd Lab**, validate a scan, and check that the event mode is `nats-jetstream` and the published and consumed counts advance. Stop the broker, validate a second scan, and restart it. The pending change should publish from SQLite while the scan continues to count once. Use a fresh broker storage directory when starting a blank rehearsal.

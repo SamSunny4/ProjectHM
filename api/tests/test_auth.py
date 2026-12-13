@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from conftest import mutate, role_client
+from fastapi.testclient import TestClient
+
+from app.config import Settings
 
 
 def test_protected_routes_deny_direct_calls(env):
@@ -38,13 +41,30 @@ def test_operator_login_and_csrf(env):
     assert op.get("/api/v1/me/bookings").status_code == 200
 
 
-def _login_response(env, password: str):
-    from fastapi.testclient import TestClient
+def test_operator_password_is_generated_and_kept_across_restart(env):
+    assert (env.settings.state_dir / "operator.key").read_text() == env.settings.operator_password
+    assert Settings().operator_password == env.settings.operator_password
+    assert env.settings.operator_password != env.settings.signing_secret
+    assert _login_response(env, "admin").status_code == 401
 
+
+def test_https_session_cookie_is_secure(env):
+    with TestClient(env.app, base_url="https://testserver") as client:
+        started = client.post("/api/v1/session", json={"role": "visitor"})
+        assert "; Secure" in started.headers["set-cookie"]
+        assert client.get("/api/v1/session").status_code == 200
+        signed_out = client.delete("/api/v1/session", headers={"X-CSRF-Token": started.json()["csrfToken"]})
+        assert "; Secure" in signed_out.headers["set-cookie"]
+        assert client.get("/api/v1/session").status_code == 401
+    started = env.client.post("/api/v1/session", json={"role": "visitor"})
+    assert "; Secure" not in started.headers["set-cookie"]
+
+
+def _login_response(env, password: str):
     c = TestClient(env.app)
     return c.post(
         "/api/v1/session",
-        json={"role": "operator", "username": "admin", "password": password},
+        json={"role": "operator", "username": env.settings.operator_user, "password": password},
     )
 
 

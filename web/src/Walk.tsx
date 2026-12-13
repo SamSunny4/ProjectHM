@@ -20,6 +20,7 @@ export function AudioWalk({
 }) {
   const [walk, setWalk] = useState<Walk>()
   const [saved, setSaved] = useState('')
+  const [zooAudioReady, setZooAudioReady] = useState(false)
   const [error, report] = useState('')
   const [saving, setSaving] = useState('')
   const [failed, setFailed] = useState(false)
@@ -35,6 +36,7 @@ export function AudioWalk({
       const data = online ? await api<Walk>('/walk').catch(() => saved?.walk) : saved?.walk
       if (disposed) return
       setSaved(saved?.walk.version || '')
+      setZooAudioReady(saved?.zooAudioReady ?? false)
       if (!data) {
         report('Walk unavailable. Connect to download it.')
         return
@@ -72,6 +74,7 @@ export function AudioWalk({
     try {
       const saved = await download(setSaving)
       setSaved(saved.version)
+      setZooAudioReady(true)
       setWalk(saved)
     } catch {
       setFailed(true)
@@ -86,7 +89,8 @@ export function AudioWalk({
           <div>
             <h2>Heritage walk</h2>
             <small>
-              3 stops · English &amp; <span lang="ml">മലയാളം</span>
+              Download includes 3 heritage stops and {ZOO_AUDIO_STOPS.length} zoo stops in English and{' '}
+              <span lang="ml">മലയാളം</span>.
             </small>
           </div>
           {saved && (
@@ -160,6 +164,11 @@ export function AudioWalk({
             ))}
           </select>
         </div>
+        {zooAudioReady ? (
+          <small className="success">Zoo audio saved for offline use</small>
+        ) : (
+          saved && <small>Update your saved walk while online to add the zoo recordings.</small>
+        )}
         <ZooAudioStop
           stop={getZooAudioStop(zooAudioId)}
           onPrev={() => {

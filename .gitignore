@@ -19,4 +19,6 @@ coverage/
 .local/
 playwright-report/
 test-results/
-submission/
+submission/*
+!submission/RoamIQ_Presentation.pptx
+!submission/RECORDING_GUIDE.md
