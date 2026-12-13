@@ -8,9 +8,26 @@ from pydantic import BaseModel, Field
 
 
 class SessionRequest(BaseModel):
-    role: Literal["visitor", "operator"] = "visitor"
+    role: Literal["visitor", "operator", "staff"] = "visitor"
     username: str | None = None
     password: str | None = None
+
+
+class StaffCreateRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9._-]+$")
+    password: str = Field(min_length=6, max_length=128)
+    displayName: str | None = Field(default=None, max_length=64)
+
+
+class StaffUpdateRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    active: bool | None = None
+    displayName: str | None = Field(default=None, max_length=64)
+    password: str | None = Field(default=None, min_length=6, max_length=128)
+    reason: str = Field(min_length=1, max_length=500)
 
 
 class RegisterRequest(BaseModel):

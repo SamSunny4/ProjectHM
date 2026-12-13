@@ -2,7 +2,7 @@ import type { Level } from '../contracts'
 import { isSite } from './miniature'
 import { displayModel } from './miniatureRenderer'
 import { useEffect, useRef, useState } from 'react'
-import { Box, Building2, Pause, Play, RotateCcw } from 'lucide-react'
+import { ArrowLeft, Box, Building2, Pause, Play, RotateCcw } from 'lucide-react'
 import type { Monument3DKind } from './trivandrumSpots'
 import { AMENITY_META, getIndoorPlan, type AmenityKind } from './indoorLayout'
 
@@ -14,6 +14,7 @@ interface Monument3DViewerProps {
   subtitle: string
   initialTab?: '3d' | 'inside'
   onClose?: () => void
+  onBackToMap?: () => void
 }
 
 type Vec3 = [number, number, number]
@@ -368,6 +369,7 @@ export function Monument3DViewer({
   subtitle,
   initialTab = '3d',
   onClose,
+  onBackToMap,
 }: Monument3DViewerProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -377,6 +379,9 @@ export function Monument3DViewer({
   }, [])
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [tab, setTab] = useState<'3d' | 'inside'>(initialTab)
+  useEffect(() => {
+    setTab(initialTab)
+  }, [initialTab])
   const [filter, setFilter] = useState<'all' | 'toilet' | 'wastebin' | 'water' | 'gates'>('all')
   const [selectedAmenityId, setSelectedAmenityId] = useState<string>('')
   const [autoSpin, setAutoSpin] = useState(
@@ -841,6 +846,14 @@ export function Monument3DViewer({
               <small>{activeAmenity.note} · Schematic facility layout (verify signage on site)</small>
             </div>
           )}
+        </div>
+      )}
+      {(onBackToMap || onClose) && (
+        <div className="riq-3d-footer">
+          <button type="button" className="btn primary riq-back-to-map" onClick={onBackToMap ?? onClose}>
+            <ArrowLeft size={16} aria-hidden="true" />
+            Back to map
+          </button>
         </div>
       )}
     </dialog>

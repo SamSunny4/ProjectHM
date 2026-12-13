@@ -22,7 +22,7 @@ test("user register/login and post-sightseeing crowdness rating updates ML forec
 
   // Book a Sree Chithra Art Gallery single ticket while signed in (10:00 AM slot is open).
   await page.getByRole("button", { name: "Explore map" }).click();
-  await page.getByRole("tab", { name: /Gallery/ }).click();
+  await page.locator('[data-stop-id="gallery"]').click();
   await page.getByRole("button", { name: /Book Timed/ }).click();
   await page.locator(".times .option").first().click();
   const booked = page.waitForResponse(
@@ -43,15 +43,26 @@ test("user register/login and post-sightseeing crowdness rating updates ML forec
   await page.getByRole("button", { name: "Open my wallet" }).click();
   await expect(page.locator(".qr")).toHaveCount(1);
 
-  // Operator scans entry & exit in a separate browser context.
+  // Operator creates a scanner staff account, then staff scans entry & exit.
+  const opReq = await browser.newContext({ baseURL });
+  const opLogin = await opReq.request.post("/api/v1/session", {
+    data: { role: "operator", username: "admin", password: process.env.ROAMIQ_E2E_PASSWORD! },
+  });
+  const opCsrf = (await opLogin.json()).csrfToken;
+  await opReq.request.post("/api/v1/admin/staff", {
+    headers: { "X-CSRF-Token": opCsrf },
+    data: { username: "gate_post_visit", password: "staffpass123", displayName: "Gate Staff" },
+  });
+  await opReq.close();
+
   const scanner = await browser.newPage({
     baseURL,
     viewport: { width: 1280, height: 800 },
   });
   scanner.on("pageerror", (e) => errors.push(e.message));
   await scanner.goto("/scanner/entry");
-  await scanner.getByLabel("Username").fill("admin");
-  await scanner.getByLabel("Password").fill(process.env.ROAMIQ_E2E_PASSWORD!);
+  await scanner.getByLabel("Username").fill("gate_post_visit");
+  await scanner.getByLabel("Password").fill("staffpass123");
   await scanner.getByRole("button", { name: "Sign in" }).click();
   await scanner.getByLabel("Venue").selectOption("gallery");
   await scanner.getByLabel("QR code").fill(qrToken);

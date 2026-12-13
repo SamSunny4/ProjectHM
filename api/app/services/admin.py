@@ -424,3 +424,106 @@ def save_rules(store, cache, body, actor):
     cache.invalidate("slots:")
     cache.invalidate("forecast:")
     return after
+
+
+def _staff_view(conn, row) -> dict:
+    scans_n = conn.execute("SELECT COUNT(*) AS n FROM scan_ledger WHERE actor=?", (row["id"],)).fetchone()["n"]
+    return {
+        "id": row["id"],
+        "username": row["username"],
+        "displayName": row["display_name"],
+        "role": row["role"],
+        "active": bool(row["active"]),
+        "createdAt": row["created_at"],
+        "scanCount": int(scans_n),
+    }
+
+
+def list_staff(store) -> dict:
+    with store.read() as conn:
+        rows = conn.execute(
+            "SELECT id, username, display_name, role, active, created_at "
+            "FROM users WHERE role='staff' ORDER BY created_at DESC, username"
+        ).fetchall()
+        return {"staff": [_staff_view(conn, r) for r in rows]}
+
+
+def create_staff(store, settings, body, actor: str) -> dict:
+    import secrets
+    import sqlite3
+
+    from .. import auth
+
+    clean_username = body.username.strip()
+    if clean_username.lower() == settings.operator_user.lower():
+        raise ApiError(409, "username_taken", "that username is already taken")
+    clean_name = (body.displayName or "").strip() or clean_username
+    staff_id = f"st-{secrets.token_hex(8)}"
+    pw_hash = auth.hash_password(body.password)
+    created_at = clock.wall_iso()
+    try:
+        with store.write() as (conn, _):
+            conn.execute(
+                "INSERT INTO users(id,username,display_name,role,active,password_hash,created_at) "
+                "VALUES(?,?,?,?,1,?,?)",
+                (staff_id, clean_username, clean_name, "staff", pw_hash, created_at),
+            )
+            _audit(
+                conn,
+                actor,
+                "staff_created",
+                staff_id,
+                f"Created scanner staff @{clean_username}",
+                None,
+                {"username": clean_username, "displayName": clean_name, "active": True},
+            )
+            row = conn.execute(
+                "SELECT id, username, display_name, role, active, created_at FROM users WHERE id=?",
+                (staff_id,),
+            ).fetchone()
+            return _staff_view(conn, row)
+    except sqlite3.IntegrityError:
+        raise ApiError(409, "username_taken", "an account with that username already exists") from None
+
+
+def update_staff(store, staff_id: str, body, actor: str) -> dict:
+    from .. import auth
+
+    reason = body.reason.strip()
+    if not reason:
+        raise ApiError(422, "missing_reason", "Enter a reason.")
+    if body.active is None and body.displayName is None and body.password is None:
+        raise ApiError(422, "no_changes", "provide active, displayName, or password")
+    with store.write() as (conn, _):
+        row = conn.execute(
+            "SELECT id, username, display_name, role, active, created_at FROM users WHERE id=? AND role='staff'",
+            (staff_id,),
+        ).fetchone()
+        if row is None:
+            raise ApiError(404, "not_found", f"staff member {staff_id} not found")
+        before = {"displayName": row["display_name"], "active": bool(row["active"])}
+        new_name = (body.displayName or "").strip() or row["display_name"]
+        new_active = int(bool(body.active)) if body.active is not None else int(row["active"])
+        if body.password is not None:
+            conn.execute(
+                "UPDATE users SET display_name=?, active=?, password_hash=? WHERE id=?",
+                (new_name, new_active, auth.hash_password(body.password), staff_id),
+            )
+        else:
+            conn.execute(
+                "UPDATE users SET display_name=?, active=? WHERE id=?",
+                (new_name, new_active, staff_id),
+            )
+        if not new_active:
+            conn.execute("DELETE FROM sessions WHERE visitor_id=?", (staff_id,))
+        after = {
+            "displayName": new_name,
+            "active": bool(new_active),
+            **({"passwordReset": True} if body.password is not None else {}),
+        }
+        _audit(conn, actor, "staff_updated", staff_id, reason, before, after)
+        updated = conn.execute(
+            "SELECT id, username, display_name, role, active, created_at FROM users WHERE id=?",
+            (staff_id,),
+        ).fetchone()
+        return _staff_view(conn, updated)

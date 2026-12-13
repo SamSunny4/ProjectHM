@@ -287,12 +287,21 @@ export interface Booking {
   }>
 }
 export interface Session {
-  role: 'visitor' | 'operator'
+  role: 'visitor' | 'operator' | 'staff'
   visitorId?: string
   csrfToken: string
   authenticated?: boolean
   username?: string | null
   displayName?: string | null
+}
+export interface StaffMember {
+  id: string
+  username: string
+  displayName: string
+  role: 'staff'
+  active: boolean
+  createdAt: string
+  scanCount: number
 }
 export interface Metrics {
   events?: { mode: string }

@@ -17,6 +17,7 @@ test("hybrid crowd pipeline · provenance badges, ML booking agent, YOLO garden 
 
   await page.goto("/");
   await expect(page.getByRole("button", { name: /Operator|QR scanner|Gate/i })).toHaveCount(0);
+  await page.locator('[data-stop-id="napier"]').click();
   await expect(page.locator(".riq-card-main")).toContainText("74/100");
   await expect(page.locator(".riq-source-pill")).toContainText("Measured · QR gate");
 

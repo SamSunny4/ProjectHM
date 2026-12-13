@@ -1,6 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, ThumbsDown, ThumbsUp, X, MapPin, Footprints } from 'lucide-react'
-import { defaults, interests, recommend, type Preferences } from './recommend'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronRight, Sparkles, ThumbsDown, ThumbsUp, X, MapPin, Footprints } from 'lucide-react'
+import { useFeed } from '../data'
+import type { Booking, Session } from '../contracts'
+import {
+  defaults,
+  inferPreferencesFromBookings,
+  interests,
+  recommend,
+  type Preferences,
+} from './recommend'
 import type { TrivandrumSpot } from './trivandrumSpots'
 import './suggestions.css'
 
@@ -17,7 +25,7 @@ function read(): Preferences {
       saved.ratings &&
       typeof saved.ratings === 'object'
     )
-      return saved
+      return { ...saved, autoAi: !!saved.autoAi }
   } catch {
     /* Private browsing may restrict storage. */
   }
@@ -30,6 +38,8 @@ export function Suggestions({
   close,
   choose,
   stale,
+  session,
+  online = true,
 }: {
   origin: TrivandrumSpot
   spots: TrivandrumSpot[]
@@ -37,22 +47,63 @@ export function Suggestions({
   close: () => void
   choose: (spot: TrivandrumSpot) => void
   stale?: boolean
+  session?: Session | null
+  online?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [prefs, setPrefs] = useState(read)
   const [temporary, setTemporary] = useState(false)
+  const bookingsFeed = useFeed<{ bookings: Booking[] }>(
+    session?.role === 'visitor' && online ? '/me/bookings' : null,
+  )
+  const bookings = useMemo(() => bookingsFeed.data?.bookings ?? [], [bookingsFeed.data])
+  const aiResult = useMemo(
+    () => inferPreferencesFromBookings(bookings, origin, spots),
+    [bookings, origin, spots],
+  )
   useEffect(() => {
     const el = ref.current!
     el.showModal()
     return () => el.close()
   }, [])
-  function change(next: Preferences) {
+  const change = useCallback((next: Preferences) => {
     setPrefs(next)
     try {
       if (next === defaults) localStorage.removeItem(key)
       else localStorage.setItem(key, JSON.stringify(next))
     } catch {
       setTemporary(true)
+    }
+  }, [])
+  useEffect(() => {
+    if (!prefs.autoAi || aiResult.bookingCount === 0) return
+    const next: Preferences = {
+      ...aiResult.preferences,
+      ratings: prefs.ratings,
+      autoAi: true,
+    }
+    if (
+      next.budget !== prefs.budget ||
+      next.minutes !== prefs.minutes ||
+      next.distance !== prefs.distance ||
+      next.interest !== prefs.interest
+    ) {
+      change(next)
+    }
+  }, [prefs.autoAi, prefs.budget, prefs.minutes, prefs.distance, prefs.interest, prefs.ratings, aiResult, change])
+  function toggleAutoAi() {
+    if (prefs.autoAi) {
+      change({ ...prefs, autoAi: false })
+      return
+    }
+    if (aiResult.bookingCount > 0) {
+      change({
+        ...aiResult.preferences,
+        ratings: { ...aiResult.inferredRatings, ...prefs.ratings },
+        autoAi: true,
+      })
+    } else {
+      change({ ...prefs, autoAi: true })
     }
   }
   function rate(id: string, value: number) {
@@ -61,7 +112,10 @@ export function Suggestions({
     else ratings[id] = value
     change({ ...prefs, ratings })
   }
-  const results = useMemo(() => recommend(origin, spots, prefs, stamp), [origin, spots, prefs, stamp])
+  const results = useMemo(
+    () => recommend(origin, spots, prefs, stamp, bookings),
+    [origin, spots, prefs, stamp, bookings],
+  )
   return (
     <dialog ref={ref} className="suggestions" aria-labelledby="suggest-title" onCancel={close}>
       <header>
@@ -76,10 +130,35 @@ export function Suggestions({
           <X size={20} />
         </button>
       </header>
+      <div className="ai-pref-box">
+        <div className="ai-pref-head">
+          <strong>Preferences</strong>
+          <button
+            type="button"
+            className="ai-pref-btn"
+            aria-pressed={!!prefs.autoAi}
+            onClick={toggleAutoAi}
+          >
+            <Sparkles size={14} aria-hidden="true" />
+            Auto · AI preference
+          </button>
+        </div>
+        <small className="ai-pref-note">
+          {prefs.autoAi
+            ? aiResult.bookingCount > 0
+              ? aiResult.summary
+              : session?.authenticated
+                ? 'No previous bookings on this account yet. Book a venue or rate places below to train AI preferences.'
+                : 'Sign in and book a venue so AI can learn preferences from your account history.'
+            : aiResult.bookingCount > 0
+              ? `AI ready: ${aiResult.bookingCount} past ${aiResult.bookingCount === 1 ? 'booking' : 'bookings'} found on your account.`
+              : 'Manual filters active. Enable Auto · AI preference to learn from previous bookings.'}
+        </small>
+      </div>
       <div className="suggestion-filters">
         <label>
           Adult fare
-          <select value={prefs.budget} onChange={(e) => change({ ...prefs, budget: +e.target.value })}>
+          <select value={prefs.budget} onChange={(e) => change({ ...prefs, budget: +e.target.value, autoAi: false })}>
             {[-1, 0, 20, 50, 100].map((n) => (
               <option key={n} value={n}>
                 {n < 0 ? 'Any price' : n === 0 ? 'Free only' : 'Up to ₹' + n}
@@ -89,7 +168,7 @@ export function Suggestions({
         </label>
         <label>
           Distance
-          <select value={prefs.distance} onChange={(e) => change({ ...prefs, distance: +e.target.value })}>
+          <select value={prefs.distance} onChange={(e) => change({ ...prefs, distance: +e.target.value, autoAi: false })}>
             {[0.5, 1, 2, 5, 10, -1].map((n) => (
               <option key={n} value={n}>
                 {n < 0 ? 'Any distance' : n + ' km'}
@@ -99,7 +178,7 @@ export function Suggestions({
         </label>
         <label>
           Time to entry
-          <select value={prefs.minutes} onChange={(e) => change({ ...prefs, minutes: +e.target.value })}>
+          <select value={prefs.minutes} onChange={(e) => change({ ...prefs, minutes: +e.target.value, autoAi: false })}>
             {[15, 30, 45, 60, 90, 120, 240].map((n) => (
               <option key={n} value={n}>
                 {n} min
@@ -109,7 +188,7 @@ export function Suggestions({
         </label>
         <label>
           Interest
-          <select value={prefs.interest} onChange={(e) => change({ ...prefs, interest: e.target.value })}>
+          <select value={prefs.interest} onChange={(e) => change({ ...prefs, interest: e.target.value, autoAi: false })}>
             {interests.map((n) => (
               <option key={n}>{n}</option>
             ))}

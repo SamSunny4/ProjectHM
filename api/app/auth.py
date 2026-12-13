@@ -58,16 +58,36 @@ def _check_csrf(request: Request, session: dict | None) -> None:
         raise ApiError(403, "csrf_failed", "missing or invalid CSRF token")
 
 
-def require(request: Request, role: str | None = None) -> dict:
+def require(request: Request, role: str | tuple[str, ...] | None = None) -> dict:
     session = resolve(request)
     if session is None:
         raise ApiError(401, "unauthorized", "a valid session is required")
-    if role == "operator" and session["role"] != "operator":
-        raise ApiError(403, "forbidden", "operator role required")
-    if role == "visitor" and session["role"] != "visitor":
-        raise ApiError(403, "forbidden", "visitor role required")
+    if role is not None:
+        allowed = (role,) if isinstance(role, str) else role
+        if session["role"] not in allowed:
+            raise ApiError(403, "forbidden", f"{' or '.join(allowed)} role required")
+    if session["role"] == "staff":
+        with request.app.state.store.read() as conn:
+            row = conn.execute("SELECT active FROM users WHERE id=?", (session["visitor_id"],)).fetchone()
+        if row is None or not int(row["active"]):
+            destroy_session(request.app.state.store, session["id"])
+            raise ApiError(401, "unauthorized", "staff account is disabled")
     _check_csrf(request, session)
     return session
+
+
+def verify_staff(store, settings, username: str, password: str, client_key: str) -> dict:
+    """Authenticate an active scanner staff member (rejects admin and visitor accounts)."""
+    matched = authenticate_user(store, settings, username, password, client_key)
+    if matched["role"] == "operator":
+        raise ApiError(403, "forbidden", "use Admin login (/operator) for administrator accounts")
+    if matched["role"] != "staff":
+        raise ApiError(403, "forbidden", "scanner staff credentials required")
+    return matched
+
+
+def verify_scanner(store, settings, username: str, password: str, client_key: str) -> dict:
+    return verify_staff(store, settings, username, password, client_key)
 
 
 def verify_operator(settings, username: str, password: str, client_key: str) -> None:
@@ -94,6 +114,11 @@ def verify_operator(settings, username: str, password: str, client_key: str) -> 
 def require_operator(request: Request) -> dict:
     """FastAPI dependency: role checks run before request-body validation."""
     return require(request, role="operator")
+
+
+def require_scanner(request: Request) -> dict:
+    """Allow both full operators and scanner-level staff."""
+    return require(request, role=("operator", "staff"))
 
 
 def require_visitor(request: Request) -> dict:
@@ -194,12 +219,14 @@ def authenticate_user(store, settings, username: str, password: str, client_key:
     user_row = None
     with store.read() as conn:
         user_row = conn.execute(
-            "SELECT id, username, display_name, role, password_hash FROM users WHERE username=?",
+            "SELECT id, username, display_name, role, active, password_hash FROM users WHERE username=?",
             (clean_username,),
         ).fetchone()
 
     matched: dict | None = None
     if user_row is not None and verify_password(password, user_row["password_hash"]):
+        if "active" in user_row.keys() and not int(user_row["active"]):
+            raise ApiError(403, "account_disabled", "this staff account has been disabled")
         matched = {
             "id": user_row["id"],
             "username": user_row["username"],

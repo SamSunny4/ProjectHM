@@ -32,7 +32,7 @@ import { BookingScreen } from './Booking'
 import { Wallet } from './Wallet'
 import { Admin, Scanner } from './Admin'
 import { AudioWalk } from './Walk'
-import { UrlMap } from './UrlMap'
+import { NavigationLanding } from './NavigationLanding'
 import { LoadingStage } from './Skeleton'
 
 const routes = [
@@ -102,7 +102,7 @@ export function App() {
   const isOperator = path === '/operator'
   const scannerDirection: 'entry' | 'exit' | undefined =
     path === '/scanner/entry' ? 'entry' : path === '/scanner/exit' ? 'exit' : undefined
-  const isScanner = path === '/scanner' || !!scannerDirection
+  const isScanner = path === '/staff' || path === '/scanner' || !!scannerDirection
   const staffMode = isOperator ? 'operator' : isScanner ? 'scanner' : null
   const feed = useFeed<Snapshot>('/places', last ? JSON.parse(last) : sample.places)
   const crowdFeed = useFeed<CrowdSnapshot>('/crowd', lastCrowd ? JSON.parse(lastCrowd) : sample.crowd)
@@ -253,7 +253,7 @@ export function App() {
             <span>{session?.authenticated ? session.displayName || session.username || 'Account' : 'Sign in'}</span>
           </button>
         )}
-        {session?.role === 'operator' && staffMode && (
+        {(session?.role === 'operator' || session?.role === 'staff') && staffMode && (
           <button disabled={!online} className="btn square" aria-label="Sign out" onClick={logout}>
             <LogOut size={18} />
           </button>
@@ -338,12 +338,14 @@ export function App() {
               {...{ session, setSession, places, days, online }}
               crowdRecords={crowdRecords}
               gpsCheckIns={gpsLive ? gpsCheckIns : undefined}
+              onNavigate={go}
             />
           ) : isScanner ? (
             <Scanner
               key={scannerDirection ?? 'both'}
               {...{ session, setSession, places, days, online }}
               lockedDirection={scannerDirection}
+              onNavigate={go}
             />
           ) : path === '/account' ? (
             <AccountScreen
@@ -379,8 +381,8 @@ export function App() {
               order={order && order.owner === session?.csrfToken ? order.booking : undefined}
               book={() => go('/book')}
             />
-          ) : path === '/urls' ? (
-            <UrlMap onNavigate={go} />
+          ) : path === '/navigation' || path === '/nav' || path === '/urls' ? (
+            <NavigationLanding places={places} session={session} onNavigate={go} />
           ) : (
             <div className="page">{routes.find((r) => r[0] === path)?.[1] ?? 'Explore'}</div>
           )}

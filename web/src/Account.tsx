@@ -1,9 +1,11 @@
-import { useState, type FormEvent } from 'react'
-import { ArrowRight, LogIn, LogOut, ShieldCheck, Ticket, UserCheck, UserPlus } from 'lucide-react'
-import { api, explain, refresh } from './data'
-import type { CrowdFeedbackStatus, Place, Session } from './contracts'
+import { useMemo, useState, type FormEvent } from 'react'
+import { ArrowRight, LogIn, LogOut, ShieldCheck, Sparkles, Ticket, UserCheck, UserPlus } from 'lucide-react'
+import { api, explain, refresh, useFeed } from './data'
+import type { Booking, CrowdFeedbackStatus, Place, Session } from './contracts'
 import { CrowdRatingCard } from './CrowdRating'
 import { dateLabel, istDay } from './domain'
+import { inferPreferencesFromBookings } from './explore/recommend'
+import { TRIVANDRUM_SPOTS } from './explore/trivandrumSpots'
 
 const PLACE_NAMES: Record<string, string> = {
   napier: 'Napier Museum',
@@ -43,6 +45,21 @@ export function AccountScreen({
   const [status, setStatus] = useState('')
 
   const placeName = (id: string) => places.find((p) => p.id === id)?.name ?? PLACE_NAMES[id] ?? id
+  const bookingsFeed = useFeed<{ bookings: Booking[] }>(
+    session?.role === 'visitor' && session.authenticated && online ? '/me/bookings' : null,
+  )
+  const aiPrefs = useMemo(
+    () => inferPreferencesFromBookings(bookingsFeed.data?.bookings ?? [], TRIVANDRUM_SPOTS[0]),
+    [bookingsFeed.data],
+  )
+  function enableAiPreferences() {
+    try {
+      localStorage.setItem('roamiq.preferences.v1', JSON.stringify(aiPrefs.preferences))
+    } catch {
+      /* Private browsing may restrict storage. */
+    }
+    onNavigate('/')
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -251,6 +268,33 @@ export function AccountScreen({
             <ArrowRight size={18} />
           </button>
         </form>
+      )}
+
+      {session?.authenticated && session.role === 'visitor' && (
+        <div className="account-card stack">
+          <div className="row apart wrap">
+            <h2 className="row">
+              <Sparkles size={18} color="var(--accent)" />
+              AI preferences from previous bookings
+            </h2>
+            {aiPrefs.bookingCount > 0 && (
+              <span className="ml-pill">
+                {aiPrefs.bookingCount} {aiPrefs.bookingCount === 1 ? 'booking' : 'bookings'} analyzed
+              </span>
+            )}
+          </div>
+          <p className="sub">
+            {aiPrefs.bookingCount > 0
+              ? aiPrefs.summary
+              : 'Book a museum or heritage ticket to let the on-device ML model learn your travel preferences automatically.'}
+          </p>
+          <div className="row wrap">
+            <button type="button" className="btn" onClick={enableAiPreferences}>
+              <Sparkles size={16} />
+              Use Auto · AI preference in For you
+            </button>
+          </div>
+        </div>
       )}
 
       {feedback && feedback.pendingTickets.length > 0 && (

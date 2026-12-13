@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS users (
     username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
     display_name  TEXT NOT NULL,
     role          TEXT NOT NULL DEFAULT 'visitor',
+    active        INTEGER NOT NULL DEFAULT 1,
     password_hash TEXT NOT NULL,
     created_at    TEXT NOT NULL
 );
@@ -248,6 +249,9 @@ class Store:
             gps_cols = {row["name"] for row in conn.execute("PRAGMA table_info(geofence_pings)")}
             if "expires_at" not in gps_cols:
                 conn.execute("ALTER TABLE geofence_pings ADD COLUMN expires_at INTEGER")
+            user_cols = {row["name"] for row in conn.execute("PRAGMA table_info(users)")}
+            if "active" not in user_cols:
+                conn.execute("ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
             conn.execute("DELETE FROM geofence_pings WHERE expires_at IS NULL OR expires_at <= ?", (int(time.time()),))
             conn.commit()
         finally:

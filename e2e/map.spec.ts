@@ -38,11 +38,13 @@ test("map renders on desktop and switches to an accessible small-screen route", 
   const toggle = page.getByRole("button", { name: /Switch to 2D/ });
   if (await toggle.count()) await toggle.click();
   await page.setViewportSize({ width: 360, height: 740 });
+  await expect(page.locator(".riq-sheet")).toBeHidden();
   await expect(page.locator(".riq-svg-pin")).toHaveCount(3);
   await expect(page.getByRole("button", { name: /^Zoo entrance, .* crowd/ })).toBeVisible();
   if (process.env.ROAMIQ_SHOTS)
     await page.screenshot({ path: process.env.ROAMIQ_SHOTS + "/fallback.png" });
-  await page.getByRole("tab", { name: /Gallery/ }).click();
+  await page.locator('[data-stop-id="gallery"]').click();
+  await expect(page.locator(".riq-sheet")).toBeVisible();
   let releaseSlots!: () => void;
   const slotsPaused = new Promise<void>((resolve) => {
     releaseSlots = resolve;
@@ -85,6 +87,10 @@ test("phone layouts keep all stop labels and booking actions clear of map contro
     [1366, 768],
   ]) {
     await page.setViewportSize({ width, height });
+    if (width < 870) {
+      await expect(page.locator(".riq-sheet")).toBeHidden();
+      await page.locator('[data-stop-id="napier"]').click();
+    }
     await expect
       .poll(
         () =>
@@ -119,6 +125,10 @@ test("phone layouts keep all stop labels and booking actions clear of map contro
     await expect(
       page.getByRole("button", { name: /Book Timed/ }),
     ).toBeInViewport({ ratio: 1 });
+    if (width < 870) {
+      await page.locator(".sheet-back").click();
+      await expect(page.locator(".riq-sheet")).toBeHidden();
+    }
   }
 });
 

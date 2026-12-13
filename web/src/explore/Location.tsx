@@ -5,7 +5,7 @@ import { directions, distance, entrances, paths, type Point } from './routing'
 import { findZooExhibitNear, zooHabitatCoords, ZOO_EXHIBITS } from './zooMap'
 import { getZooAudioStop, type ZooAudioId } from './zooAudio'
 
-type Fix = Point & { manual?: boolean; animal?: ZooAudioId; id?: string; accuracy?: number }
+type Fix = Point & { manual?: boolean; arrived?: boolean; animal?: ZooAudioId; id?: string; accuracy?: number }
 let fix: Fix | undefined
 let enabled = localStorage.getItem('roamio.audioStops') !== 'off'
 let watch: number | undefined
@@ -40,8 +40,8 @@ export function visitAnimal(animal: ZooAudioId) {
 export function visitPoint(point: Point) {
   update({ ...point, manual: true })
 }
-export function visitEntrance(id?: string) {
-  update(id ? { ...entrances[id], id } : undefined)
+export function visitEntrance(id?: string, arrived = false) {
+  update(id ? { ...entrances[id], id, ...(arrived ? { arrived: true } : {}) } : undefined)
 }
 export function nearby(location?: Fix) {
   if (!location || (location.accuracy ?? 0) > 50) return {}
@@ -208,7 +208,7 @@ export function WalkingDirections({ selected }: { selected: string }) {
       <strong>Walking from</strong>
       <LocationPicker />
       {end && location?.id !== selected && (
-        <button className="btn" onClick={() => visitEntrance(selected)}>
+        <button className="btn" onClick={() => visitEntrance(selected, true)}>
           I’m at {end.name}
         </button>
       )}

@@ -54,9 +54,15 @@ const ROUTES: RouteEntry[] = [
   },
   {
     path: '/operator',
-    title: 'Operator Console (Admin)',
+    title: 'Admin Login & Console',
     group: 'Staff & Operations',
-    description: 'Manage bookings, pause/reopen slots or days, configure events, and run Crowd Lab / YOLO.',
+    description: 'Administrator login for bookings, slots, hours, Crowd Lab, and staff management.',
+  },
+  {
+    path: '/staff',
+    title: 'Staff Login & QR Scanner',
+    group: 'Staff & Operations',
+    description: 'Dedicated scanner staff login for entry and exit QR validation (also at /scanner).',
   },
   {
     path: '/scanner',

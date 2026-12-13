@@ -151,7 +151,7 @@
     grid-template-columns: repeat(6, 1fr);
   }
   .console nav {
-    width: min(100%, 520px);
+    width: min(100%, 660px);
   }
   .ops-grid {
     grid-template-columns: minmax(260px, 1fr) 1.85fr;

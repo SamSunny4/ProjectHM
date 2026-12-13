@@ -1,6 +1,9 @@
-import { WalkingDirections } from './Location'
-import { useMemo, useState, useRef } from 'react'
+import { WalkingDirections, useLocation } from './Location'
+import { distance, entrances } from './routing'
+import { sites } from './miniature'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import {
+  ArrowLeft,
   Box,
   Building2,
   Clock,
@@ -150,10 +153,13 @@ export function Explore({
 
   const [focus, setFocus] = useState<{ lng: number; lat: number }>()
   const [searching, setSearching] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const sheet = useRef<HTMLElement>(null)
   const directory = useRef<HTMLDivElement>(null)
+  const dismissedArrival = useRef('')
+  const location = useLocation()
   const city = scope === 'city'
   const spots = useMemo(
     () => liveCitySpots.filter((s) => category === 'All' || s.category === category),
@@ -188,6 +194,7 @@ export function Explore({
     setScope(next)
     setCategory('All')
     setExpanded(false)
+    setSheetOpen(next === 'city')
     setFocus(undefined)
     closeSearch()
     setSelectedCitySpotId(effectiveSelectedId)
@@ -195,6 +202,7 @@ export function Explore({
   }
   function selectCity(spot: TrivandrumSpot) {
     setSelectedCitySpotId(spot.id)
+    setSheetOpen(true)
     setExpanded(false)
     setFocus({ lng: spot.lng, lat: spot.lat })
     sheet.current?.scrollTo(0, 0)
@@ -202,6 +210,7 @@ export function Explore({
   function selectStop(id: StopId) {
     const target = places.find((p) => p.id === id)
     setSelectedId(id)
+    setSheetOpen(true)
     setFocus(target ? { lng: target.lng, lat: target.lat } : undefined)
     sheet.current?.scrollTo(0, 0)
   }
@@ -209,10 +218,54 @@ export function Explore({
     switchScope(spot.coreStopId || spot.id === 'zoo' ? 'walk' : 'city')
     if (spot.id === 'zoo') {
       setSelectedId('zoo')
+      setSheetOpen(true)
       setFocus(spot)
     } else if (spot.coreStopId) selectStop(spot.coreStopId)
     else selectCity(spot)
   }
+
+  useEffect(() => {
+    if (!location || (location.accuracy ?? 0) > 50) {
+      dismissedArrival.current = ''
+      return
+    }
+    const nearPlace = (id: string) => {
+      const target = entrances[id] ?? sites[id as keyof typeof sites] ?? liveCitySpots.find((s) => s.id === id)
+      if (!target) return false
+      if (distance(location, target) <= 25) return true
+      const buildingCenter = sites[id as keyof typeof sites]
+      return !!buildingCenter && distance(location, buildingCenter) <= 25
+    }
+    let arrivedId: string | undefined
+    if (location.arrived && location.id) {
+      arrivedId = location.id
+    } else if (location.accuracy !== undefined || location.manual) {
+      if (nearPlace(active.id)) {
+        arrivedId = active.id
+      } else if (!city && !sheetOpen && location.accuracy !== undefined) {
+        arrivedId = places.find((p) => nearPlace(p.id))?.id
+      }
+    }
+    if (!arrivedId) {
+      dismissedArrival.current = ''
+      return
+    }
+    const token = `${arrivedId}:${location.id ?? ''}:${location.arrived ? '1' : '0'}:${Math.round(location.lng * 1e4)}:${Math.round(location.lat * 1e4)}`
+    if (token === dismissedArrival.current) return
+    dismissedArrival.current = token
+    if (arrivedId === 'zoo') {
+      setSelectedId('zoo')
+      setSheetOpen(true)
+      openZoo(true)
+      return
+    }
+    if (arrivedId === 'napier' || arrivedId === 'gallery' || arrivedId === 'palace') {
+      setSelectedId(arrivedId)
+    }
+    setSheetOpen(true)
+    setModalTab('inside')
+    setShow3DModal(true)
+  }, [location, active.id, city, sheetOpen, places, liveCitySpots])
   function viewer(tab: '3d' | 'inside') {
     setModalTab(tab)
     setShow3DModal(true)
@@ -306,7 +359,7 @@ export function Explore({
   )
   return (
     <section
-      className={'riq-explore' + (expanded ? ' is-expanded' : '')}
+      className={'riq-explore' + (expanded ? ' is-expanded' : '') + (sheetOpen ? ' is-sheet-open' : '')}
       aria-label="Trivandrum Heritage Walk Crowd Map"
     >
       {zoo && <ZooGuide close={() => openZoo(false)} />}
@@ -401,17 +454,30 @@ export function Explore({
         className="riq-sheet"
         aria-label={city ? 'All Thiruvananthapuram spots' : 'Selected landmark details'}
       >
-        <button
-          className="sheet-toggle"
-          aria-expanded={expanded}
-          aria-label={expanded ? 'Show map' : 'Expand place details'}
-          onClick={() => {
-            setExpanded(!expanded)
-            sheet.current?.scrollTo(0, 0)
-          }}
-        >
-          <ChevronUp size={18} />
-        </button>
+        <div className="sheet-controls">
+          <button
+            type="button"
+            className="sheet-back"
+            onClick={() => {
+              setSheetOpen(false)
+              setExpanded(false)
+            }}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            Back to map
+          </button>
+          <button
+            className="sheet-toggle"
+            aria-expanded={expanded}
+            aria-label={expanded ? 'Collapse place details' : 'Expand place details'}
+            onClick={() => {
+              setExpanded(!expanded)
+              sheet.current?.scrollTo(0, 0)
+            }}
+          >
+            <ChevronUp size={18} />
+          </button>
+        </div>
         <header className="walk-head">
           <h1>{city ? 'Trivandrum' : 'Museum Quarter'}</h1>
           <div>
@@ -588,6 +654,8 @@ export function Explore({
           close={closeSuggestions}
           choose={choose}
           stale={isStale}
+          session={session}
+          online={online}
         />
       )}
       {show3DModal && (
@@ -599,6 +667,11 @@ export function Explore({
           subtitle={active.area + ' · ' + active.era}
           initialTab={modalTab}
           onClose={() => setShow3DModal(false)}
+          onBackToMap={() => {
+            setShow3DModal(false)
+            setSheetOpen(false)
+            setExpanded(false)
+          }}
         />
       )}
     </section>

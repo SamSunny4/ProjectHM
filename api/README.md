@@ -31,15 +31,17 @@ Paths below are relative to `/api/v1`. See [client types](../web/src/contracts.t
   `napier-YYYY-MM-DD-{0..3}` / `gallery-YYYY-MM-DD-{0..3}` (with extra 90-min slots generated when opening/closing hours expand); status is `open`, `full`, `blocked`, `expired`, `outside_hours`, or a [booking restriction](#booking-settings).
   `passPairs[]` uses `{slotIds, pricePaise:13000}` and contains only eligible pairs.
 - `POST/GET/DELETE /session` → `{role, visitorId, csrfToken, authenticated, username, displayName}`.
-  `POST /session/register` creates a salted `scrypt` account in SQLite `users` and issues a session cookie;
-  `POST /session/login` authenticates registered users or operator credentials. State-changing requests
+  `POST /session` enforces role-separated authentication for `role: "operator"` (admin credentials) and `role: "staff"` (active scanner staff account created under `/admin/staff`).
+  `POST /session/register` creates a salted `scrypt` visitor account in SQLite `users` and issues a session cookie;
+  `POST /session/login` authenticates registered visitor accounts (`role: "visitor"`, rejecting `staff` logins). State-changing requests
   need `X-CSRF-Token` when a session exists. Origins `:5173`, `:8000` and `:4173` are accepted for localhost and 127.0.0.1.
 - `POST /bookings` requires an authenticated visitor session, `Idempotency-Key`, and `{product, slotIds}`; returns a booking with
   `tickets[{id, bookingRef, slotId, placeId, startsAt, endsAt, status, invalidReason, exitedAt, crowdRating, qrToken}]`.
   Tokens remain on `entered` tickets so exit validation works. Unentered `issued` tickets (and bookings whose legs all missed entry) become `invalid` with `qrToken: null` once the entry window or venue closing time passes. `GET /me/bookings` returns the same shape under `{bookings:[]}`.
 - `GET /admin/bookings`, `GET /admin/bookings/{ref}` (with `history`), `PATCH /admin/slots/{id}`,
-  `PUT /admin/places/{id}/days/{date}`, `POST /admin/bookings/{ref}/cancel`, `POST /admin/scans`,
-  `GET /admin/metrics`, `GET /events` (public SSE).
+  `PUT /admin/places/{id}/days/{date}`, `POST /admin/bookings/{ref}/cancel`, `GET/POST /admin/staff`,
+  `PATCH /admin/staff/{staffId}` (all `operator`-only), `POST /admin/scans` and `GET /admin/metrics`
+  (`operator` or `staff`), `GET /events` (public SSE).
 - `POST /admin/scans` → `{accepted, reason, occupancy, code, ticketStatus, snapshot}`.
 - `GET /admin/metrics` → `{bookings, pausedSlots, acceptedScans, rejectedScans, latencyMs,
   feedAgeSec, alert, cacheHits, ...diagnostics}`.

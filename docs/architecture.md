@@ -12,7 +12,7 @@ flowchart TB
     Ranker["On-Device 'For you' Ranker (recommend.ts · localStorage)"]
     Counter["On-Device Crowd Counter (YOLOX Nano ONNX · WebAssembly Worker)"]
     Account["User Accounts & Wallet (Account.tsx, Booking.tsx, Wallet.tsx)"]
-    Ops["Operator & Gate UI (Admin.tsx: Bookings, Booking settings, Slots, Events, Crowd Lab, Scanner)"]
+    Ops["Operator & Gate UI (Admin.tsx: Bookings, Booking settings, Slots, Events, Staff, Crowd Lab, Scanner)"]
     GuideMFE["Independent Guide MFE (/guide/entry.js · Vanilla TS)"]
     SW["Service Worker + Cache Storage (sw.js, offline.ts)"]
   end
@@ -72,7 +72,9 @@ The [Android preview](../README.md#install-on-android-chrome) starts a temporary
   - `/book` and `/book/:id`: Timed single-ticket and ₹130 city-pass checkout ([Booking.tsx](../web/src/Booking.tsx)) with `Idempotency-Key` retry protection and ML slot recommendations.
   - `/wallet`: Signed QR pass display ([Wallet.tsx](../web/src/Wallet.tsx)), account banner, and post-exit crowdness rating prompts ([CrowdRating.tsx](../web/src/CrowdRating.tsx)).
   - `/walk` loads [Audio Walk](../web/src/Walk.tsx) with image cards, nearby stop selection, the heritage guide and a separate [zoo player](../web/src/explore/ZooAudioStop.tsx). The offline pack includes six heritage tracks and 44 zoo tracks. The host verifies the pack before replacing a previous download.
-  - `/operator`, `/scanner`, `/scanner/entry`, `/scanner/exit`: Staff console ([Admin.tsx](../web/src/Admin.tsx)) with bookings (including automatic `invalid` status after missed entry or closing time), slot/day blocks, booking cancellation, audit log, metrics, event management ([Forecast.tsx](../web/src/Forecast.tsx)), QR scanner (`BarcodeDetector` + `jsQR`), and multi-camera on-device YOLOX Nano counter + nearby Wi-Fi estimator (`counter/CrowdCounter.tsx`, `detector.ts`, `yolo.worker.ts`, `count.ts`).
+  - `/navigation`, `/nav`, `/urls`: Role-aware Navigation Hub ([NavigationLanding.tsx](../web/src/NavigationLanding.tsx)) grouping Visitor, Scanner Staff, Admin & Operations, Presentation & API portals alongside live venue capacity/hour cards and route search/filters.
+  - `/operator`: Admin console ([Admin.tsx](../web/src/Admin.tsx)) gated to `operator` credentials (`admin`) with bookings (including automatic `invalid` status after missed entry or closing time), slot/day blocks, booking cancellation, audit log, metrics, event management ([Forecast.tsx](../web/src/Forecast.tsx)), scanner staff account management (**Staff** tab), and multi-camera on-device YOLOX Nano counter + nearby Wi-Fi estimator (`counter/CrowdCounter.tsx`, `detector.ts`, `yolo.worker.ts`, `count.ts`).
+  - `/staff`, `/scanner`, `/scanner/entry`, `/scanner/exit`: Dedicated scanner staff portal ([Admin.tsx](../web/src/Admin.tsx)) gated to `staff` credentials (`BarcodeDetector` + `jsQR`), isolated from admin login and administrative tabs.
   - `/demo`: Standalone presentation showcase ([Demo.tsx](../web/src/Demo.tsx)) bundling Map, YOLOX demo, Forecast, simulated Scan/Admin, and public SQLite/TinyDB snapshot view.
 
 ### Location and routing
@@ -85,8 +87,8 @@ The [Android preview](../README.md#install-on-android-chrome) starts a temporary
 
 - **FastAPI Assembly ([main.py](../api/app/main.py)):** Configures settings (`config.py`), WAL-mode SQLite `Store` (`db.py`), `MemoryCache` (`cache.py`), `Metrics` (`metrics.py`), `EventBus` (`bus.py`), `TicketSigner` (`security.py`), request ID/latency middleware, and uniform `{code, message}` error handlers (`errors.py`).
 - **Authentication & Users ([auth.py](../api/app/auth.py), [routes/session.py](../api/app/routes/session.py)):**
-  - Visitor and staff sessions use `HttpOnly` cookie `roamiq_sid` stored in `sessions`, paired with `X-CSRF-Token` validation and `Origin` checks on mutating requests, plus an in-memory per-IP login failure lockout (`5` failures → `60s` `429`).
-  - Registered users are persisted in SQLite `users` with `scrypt` salted password hashes (`register_user`, `authenticate_user`). Guest bookings created under `v-...` sessions migrate to the new user ID upon registration.
+  - Visitor, scanner staff, and operator sessions use `HttpOnly` cookie `roamiq_sid` stored in `sessions`, paired with `X-CSRF-Token` validation and `Origin` checks on mutating requests, plus an in-memory per-IP login failure lockout (`5` failures → `60s` `429`).
+  - Registered visitor and scanner-level staff accounts are persisted in SQLite `users` with `scrypt` salted password hashes (`register_user`, `authenticate_user`, `verify_staff`). `POST /api/v1/session` separates `role: "operator"` (`verify_operator`) and `role: "staff"` (`verify_staff`) so admin credentials cannot authenticate on scanner staff pages and vice versa. Guest bookings created under `v-...` sessions migrate to the new user ID upon visitor registration.
 - **Ticketing & Gate Scans ([services/booking.py](../api/app/services/booking.py), [services/scans.py](../api/app/services/scans.py)):**
   - [Booking rules](../api/app/services/policy.py) govern availability, per-location opening/closing hours (`locationHours`), pass eligibility, invalidation of unentered tickets after slot end or closing time, and checkout. [Operator writes](../api/app/services/admin.py) check the revision, create missing inventory, save the new rules and record the reason in one transaction. The service invalidates the place, slot, and forecast caches. [The clock module](../api/app/clock.py) uses the live UTC/IST clock by default (or `meta.demo_now_utc` when `ROAMIQ_SIMULATED_CLOCK=1`). The [API reference](../api/README.md#booking-settings) describes the limits and conflicts.
   - `create_booking` runs inside `BEGIN IMMEDIATE` transactions, verifies slot availability, enforces per-`(visitor_id, idempotency_key)` idempotency, prices orders server-side, and signs deterministic QR payloads (`itsdangerous.URLSafeSerializer`).
@@ -101,7 +103,7 @@ The [Android preview](../README.md#install-on-android-chrome) starts a temporary
 
 | Store | Table / Collection | Purpose |
 | --- | --- | --- |
-| **SQLite** | `users` | Registered user accounts (`id`, `username`, `display_name`, `role`, `password_hash`, `created_at`) |
+| **SQLite** | `users` | Registered visitor and scanner staff accounts (`id`, `username`, `display_name`, `role`, `active`, `password_hash`, `created_at`) |
 | **SQLite** | `sessions` | Active cookie + CSRF sessions (`id`, `role`, `visitor_id`, `csrf`, `created_at`) |
 | **SQLite** | `places`, `slots`, `date_blocks` | Venues, 30-min IST booking windows, capacity, and operator blocks |
 | **SQLite** | `bookings`, `tickets` | Confirmed/cancelled orders (`visitor_id`, `idempotency_key`) and signed QR ticket states (`issued`/`entered`/`exited`/`cancelled`) |

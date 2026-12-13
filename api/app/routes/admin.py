@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from .. import auth, clock
 from ..errors import ApiError
-from ..models import CancelRequest, DayBlockRequest, ScanRequest, SlotPatch
+from ..models import CancelRequest, DayBlockRequest, ScanRequest, SlotPatch, StaffCreateRequest, StaffUpdateRequest
 from ..services import admin, forecast, scans
 from ..services.policy import RuleChange, rules
 
@@ -75,7 +75,7 @@ def cancel_booking(
 def scan(
     body: ScanRequest,
     request: Request,
-    operator: dict = Depends(auth.require_operator),
+    staff: dict = Depends(auth.require_scanner),
 ) -> dict:
     app = request.app
     return scans.run_scan(
@@ -83,13 +83,13 @@ def scan(
         app.state.signer,
         app.state.cache,
         app.state.metrics,
-        operator["visitor_id"],
+        staff["visitor_id"],
         body,
     )
 
 
 @router.get("/metrics", summary="Operational counters, latency and alert state")
-def metrics(request: Request, operator: dict = Depends(auth.require_operator)) -> dict:
+def metrics(request: Request, staff: dict = Depends(auth.require_scanner)) -> dict:
     app = request.app
     with app.state.store.read() as conn:
         now = clock.demo_now(conn)
@@ -201,3 +201,28 @@ def booking_settings(request: Request, operator: dict = Depends(auth.require_ope
 def save_booking_settings(body: RuleChange, request: Request, operator: dict = Depends(auth.require_operator)) -> dict:
     state = request.app.state
     return admin.save_rules(state.store, state.cache, body, operator["visitor_id"])
+
+
+@router.get("/staff", summary="List scanner staff accounts")
+def list_staff(request: Request, operator: dict = Depends(auth.require_operator)) -> dict:
+    return admin.list_staff(request.app.state.store)
+
+
+@router.post("/staff", summary="Create a scanner-level staff account")
+def create_staff(
+    body: StaffCreateRequest,
+    request: Request,
+    operator: dict = Depends(auth.require_operator),
+) -> dict:
+    state = request.app.state
+    return admin.create_staff(state.store, state.settings, body, operator["visitor_id"])
+
+
+@router.patch("/staff/{staff_id}", summary="Enable, disable, or update a scanner staff account")
+def update_staff(
+    staff_id: str,
+    body: StaffUpdateRequest,
+    request: Request,
+    operator: dict = Depends(auth.require_operator),
+) -> dict:
+    return admin.update_staff(request.app.state.store, staff_id, body, operator["visitor_id"])

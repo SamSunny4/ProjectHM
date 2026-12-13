@@ -8,7 +8,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || origin !== self.location.origin || pathname.startsWith('/api/')) return
   const navigation =
     request.mode === 'navigate' &&
-    /^\/(account|book(\/[\w-]+)?|walk|wallet|demo|operator|scanner(\/(entry|exit))?)?\/?$/.test(pathname)
+    /^\/(account|book(\/[\w-]+)?|walk|wallet|demo|operator|staff|scanner(\/(entry|exit))?|nav|navigation|urls)?\/?$/.test(pathname)
   if (
     !navigation &&
     !/^\/(guide|map|assets)\//.test(pathname) &&

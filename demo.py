@@ -315,14 +315,15 @@ def main() -> None:
             print("Use this same link on both phones. Ctrl+C ends access and clears preview data.", flush=True)
         else:
             print(f"Visitor URL:  http://127.0.0.1:{args.web_port}/ (API docs: {origin}/docs)", flush=True)
+        print(f"Navigation hub: http://127.0.0.1:{args.web_port}/navigation  (/nav , /urls)", flush=True)
         print(f"Operator URL: http://127.0.0.1:{args.web_port}/operator", flush=True)
         if not env.get("ROAMIQ_OPERATOR_PASSWORD"):
             print(f"Operator password file: {Path(env['ROAMIQ_STATE_DIR']) / 'operator.key'}", flush=True)
-        print(f"Scanner URL:  http://127.0.0.1:{args.web_port}/scanner  (/scanner/entry , /scanner/exit)", flush=True)
+        print(f"Scanner URL:  http://127.0.0.1:{args.web_port}/scanner  (/staff , /scanner/entry , /scanner/exit)", flush=True)
         for ip in lan_ips:
-            print(f"LAN HTTP:     http://{ip}:{args.web_port}/  (/operator , /scanner , /scanner/entry , /scanner/exit)", flush=True)
+            print(f"LAN HTTP:     http://{ip}:{args.web_port}/  (/navigation , /operator , /staff , /scanner)", flush=True)
             if args.https:
-                print(f"LAN HTTPS:    https://{ip}:{args.https_port}/  (/operator , /scanner , /scanner/entry , /scanner/exit · SW + GPS + Camera)", flush=True)
+                print(f"LAN HTTPS:    https://{ip}:{args.https_port}/  (/navigation , /operator , /staff , /scanner · SW + GPS + Camera)", flush=True)
         print("Press Ctrl+C to stop.", flush=True)
         while all(child.poll() is None for child in processes):
             time.sleep(0.5)

@@ -4,6 +4,7 @@ test("paths require a start and manual location follows the visitor into Audio w
   page,
 }) => {
   await page.goto("/");
+  await page.locator('[data-stop-id="napier"]').click();
   const simple = page.getByRole("button", { name: /Switch to 2D/ });
   await expect(
     page.locator(".riq-marker-btn, .riq-svg-pin").first(),
@@ -79,4 +80,20 @@ test("directions stay visible above the map and fit the selected path", async ({
   await dialog.getByText("Pick start on map").click();
   await page.locator(".map-frame").click({ position: { x: 180, y: 175 } });
   await expect(page.getByText("Pinned on map").last()).toBeVisible();
+});
+
+test("reaching a building opens its inside map with a Back to map button", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".riq-sheet")).toBeHidden();
+  await page.locator('[data-stop-id="napier"]').click();
+  await expect(page.locator(".riq-sheet")).toBeVisible();
+  await page.getByRole("button", { name: "I’m at Napier Museum" }).click();
+  const viewer = page.getByRole("dialog", { name: /Interactive 3D and indoor view of Napier Museum/ });
+  await expect(viewer).toBeVisible();
+  await expect(viewer.getByRole("tab", { name: "Inside Building" })).toHaveAttribute("aria-selected", "true");
+  await viewer.getByRole("button", { name: "Back to map" }).click();
+  await expect(viewer).toBeHidden();
+  await expect(page.locator(".riq-sheet")).toBeHidden();
 });

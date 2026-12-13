@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request, Response
 
 from .. import auth
+from ..errors import ApiError
 from ..models import LoginRequest, RegisterRequest, SessionRequest
 
 router = APIRouter(prefix="/session", tags=["session"])
@@ -42,6 +43,19 @@ def start_session(body: SessionRequest, request: Request, response: Response) ->
             "authenticated": True,
             "username": settings.operator_user,
             "displayName": "Operator",
+            "demoData": True,
+        }
+    if body.role == "staff":
+        staff = auth.verify_staff(store, settings, body.username or "", body.password or "", key)
+        session = auth.create_session(store, staff["role"], visitor_id=staff["id"])
+        _issue_session_cookie(request, response, session["id"])
+        return {
+            "role": session["role"],
+            "visitorId": session["visitorId"],
+            "csrfToken": session["csrf"],
+            "authenticated": True,
+            "username": staff["username"],
+            "displayName": staff["displayName"],
             "demoData": True,
         }
     if body.username or body.password:
@@ -100,13 +114,19 @@ def register_account(body: RegisterRequest, request: Request, response: Response
     }
 
 
-@router.post("/login", summary="Sign in with username and password")
+@router.post("/login", summary="Sign in with a visitor username and password")
 def login_account(body: LoginRequest, request: Request, response: Response) -> dict:
     settings = request.app.state.settings
     store = request.app.state.store
     auth.check_origin(request)
     key = request.client.host if request.client else "unknown"
     user = auth.authenticate_user(store, settings, body.username, body.password, key)
+    if user["role"] == "staff":
+        raise ApiError(
+            403,
+            "forbidden",
+            "use Staff login (/staff) for scanner staff accounts",
+        )
     existing = auth.resolve(request)
     if existing:
         auth.destroy_session(store, existing["id"])

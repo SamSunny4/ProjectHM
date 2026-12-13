@@ -32,6 +32,8 @@ test("separate visitor and operator profiles · sales controls, atomic pass, gat
   for (const p of [page, ops, scanner]) p.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await expect(page.getByRole("button", { name: /Operator|QR scanner|Gate/i })).toHaveCount(0);
+  await expect(page.locator(".riq-sheet")).toBeHidden();
+  await page.locator('[data-stop-id="napier"]').click();
   await expect(page.locator(".riq-card-main")).toContainText("74/100");
   await expect(page.locator(".riq-quieter-box")).toContainText("Gallery");
   await page.getByRole("tab", { name: /Kanakakkunnu/ }).click();
@@ -131,10 +133,14 @@ test("separate visitor and operator profiles · sales controls, atomic pass, gat
   expect([409, 422]).toContain(capacity.status());
   await page.getByRole("button", { name: "Explore", exact: true }).click();
   await expect(page.locator(".riq-card-main")).toContainText("74/100");
+  await ops.request.post(path + "/admin/staff", {
+    headers: staff,
+    data: { username: "gate_e2e", password: "staffpass123", displayName: "Gate E2E" },
+  });
   await scanner.goto("/scanner/entry");
-  await expect(scanner.getByRole("heading", { name: "Entry QR scanner sign in" })).toBeVisible();
-  await scanner.getByLabel("Username").fill("admin");
-  await scanner.getByLabel("Password").fill(process.env.ROAMIQ_E2E_PASSWORD!);
+  await expect(scanner.getByRole("heading", { name: "Entry QR scanner · Staff sign in" })).toBeVisible();
+  await scanner.getByLabel("Username").fill("gate_e2e");
+  await scanner.getByLabel("Password").fill("staffpass123");
   await btn(scanner, "Sign in").click();
   await expect(scanner.getByRole("heading", { name: "Entry QR scanner" })).toBeVisible();
   await expect(btn(scanner, "Exit")).toHaveCount(0);

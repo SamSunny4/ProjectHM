@@ -276,7 +276,7 @@ export function MapView({
           pinStart({ lng: lngLat.lng, lat: lngLat.lat })
           return
         }
-        if (gl.getZoom() < 14.45) return
+        if (gl.getZoom() < 13.5) return
         if (!latest.current.city) {
           for (const { id } of latest.current.places) {
             const site = sites[id]

@@ -104,3 +104,128 @@ def test_sign_out(env):
     visitor = role_client(env, "visitor")
     assert mutate(visitor, "DELETE", "/api/v1/session").status_code == 200
     assert visitor.get("/api/v1/me/bookings").status_code == 401
+
+
+def test_staff_level_scanner_access_and_management(env):
+    op = role_client(env, "operator")
+    visitor = auth_visitor(env)
+
+    # Visitors cannot manage staff.
+    assert visitor.get("/api/v1/admin/staff").status_code == 403
+    assert (
+        mutate(
+            visitor,
+            "POST",
+            "/api/v1/admin/staff",
+            json={"username": "gate1", "password": "staffpass123"},
+        ).status_code
+        == 403
+    )
+
+    # Operator creates a scanner staff account.
+    created = mutate(
+        op,
+        "POST",
+        "/api/v1/admin/staff",
+        json={"username": "gate_staff_1", "password": "staffpass123", "displayName": "Gate 1"},
+    )
+    assert created.status_code == 200, created.text
+    staff_info = created.json()
+    assert staff_info["username"] == "gate_staff_1"
+    assert staff_info["role"] == "staff"
+    assert staff_info["active"] is True
+    assert "password_hash" not in str(staff_info)
+
+    # Staff login rejects admin (operator) and visitor accounts; Admin login rejects staff accounts.
+    assert (
+        TestClient(env.app)
+        .post(
+            "/api/v1/session",
+            json={"role": "staff", "username": env.settings.operator_user, "password": env.settings.operator_password},
+        )
+        .status_code
+        == 403
+    )
+    assert (
+        TestClient(env.app)
+        .post(
+            "/api/v1/session",
+            json={"role": "operator", "username": "gate_staff_1", "password": "staffpass123"},
+        )
+        .status_code
+        == 401
+    )
+    assert (
+        TestClient(env.app)
+        .post(
+            "/api/v1/session/login",
+            json={"username": "gate_staff_1", "password": "staffpass123"},
+        )
+        .status_code
+        == 403
+    )
+
+    # Staff signs in to scanner role.
+    staff_client = TestClient(env.app)
+    login = staff_client.post(
+        "/api/v1/session",
+        json={"role": "staff", "username": "gate_staff_1", "password": "staffpass123"},
+    )
+    assert login.status_code == 200, login.text
+    assert login.json()["role"] == "staff"
+    staff_client.csrf = login.json()["csrfToken"]  # type: ignore[attr-defined]
+
+    # Staff can view scanner metrics and validate QR scans, but cannot access admin-only routes.
+    assert staff_client.get("/api/v1/admin/metrics").status_code == 200
+    assert staff_client.get("/api/v1/admin/bookings").status_code == 403
+    assert staff_client.get("/api/v1/admin/booking-settings").status_code == 403
+    assert staff_client.get("/api/v1/admin/staff").status_code == 403
+    assert (
+        mutate(
+            staff_client,
+            "PATCH",
+            f"/api/v1/admin/slots/napier-{env.day1}-0",
+            json={"blocked": True, "reason": "nope"},
+        ).status_code
+        == 403
+    )
+
+    order = mutate(
+        visitor,
+        "POST",
+        "/api/v1/bookings",
+        json={"product": "single", "slotIds": [f"napier-{env.day1}-0"]},
+        headers={"Idempotency-Key": "staff-scan-test"},
+    )
+    assert order.status_code == 200
+    token = order.json()["tickets"][0]["qrToken"]
+    scan_res = mutate(
+        staff_client,
+        "POST",
+        "/api/v1/admin/scans",
+        json={"token": token, "placeId": "napier", "direction": "entry"},
+    )
+    assert scan_res.status_code == 200
+    assert scan_res.json()["accepted"] is True
+
+    # Operator sees scan count on staff list, then disables staff -> session revoked immediately.
+    listing = op.get("/api/v1/admin/staff").json()["staff"]
+    assert listing[0]["scanCount"] == 1
+    disabled = mutate(
+        op,
+        "PATCH",
+        f"/api/v1/admin/staff/{staff_info['id']}",
+        json={"active": False, "reason": "Shift ended"},
+    )
+    assert disabled.status_code == 200
+    assert disabled.json()["active"] is False
+    assert staff_client.get("/api/v1/admin/metrics").status_code == 401
+    assert (
+        TestClient(env.app)
+        .post(
+            "/api/v1/session",
+            json={"role": "staff", "username": "gate_staff_1", "password": "staffpass123"},
+        )
+        .status_code
+        == 403
+    )

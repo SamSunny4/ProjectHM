@@ -13,6 +13,7 @@ import {
   ArrowRight,
   MapPin,
   Sparkles,
+  UserCog,
 } from 'lucide-react'
 import type {
   Booking,
@@ -28,6 +29,7 @@ import type {
   Session,
   Schedule,
   Slot,
+  StaffMember,
 } from './contracts'
 import { api, ApiError, explain, refresh, useFeed } from './data'
 import { dateLabel, istDay, time, price } from './domain'
@@ -44,6 +46,7 @@ interface Props {
   days: string[]
   crowdRecords?: CrowdRecord[]
   gpsCheckIns?: GpsCheckIns
+  onNavigate?: (path: string) => void
 }
 type Staff = Omit<Props, 'session'> & { session: Session }
 type Action = {
@@ -58,7 +61,8 @@ function SignIn({
   session,
   setSession,
   online,
-  heading = 'Operator sign in',
+  onNavigate,
+  heading = 'Admin sign in',
   scanner = false,
 }: Props & { heading?: string; scanner?: boolean }) {
   const [error, setError] = useState('')
@@ -67,9 +71,13 @@ function SignIn({
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.currentTarget))
     setBusy(true)
+    setError('')
     try {
-      const staff = await api<Session>('/session', 'POST', { role: 'operator', ...data })
-      if (staff.role !== 'operator') throw new Error()
+      const targetRole = scanner ? 'staff' : 'operator'
+      const staff = await api<Session>('/session', 'POST', { role: targetRole, ...data })
+      if (staff.role !== targetRole) {
+        throw new Error()
+      }
       setSession(staff)
       sessionStorage.removeItem('roamiq.order')
     } catch (e) {
@@ -84,9 +92,15 @@ function SignIn({
         {scanner ? <ScanLine size={36} color="var(--cyan)" /> : <ShieldCheck size={36} color="var(--cyan)" />}
         <h1>{heading}</h1>
         <p className="sub">
-          {session
-            ? 'Signing in replaces this visitor session. Open this URL in a separate browser profile to keep your wallet.'
-            : 'Use a separate browser profile for visitor tickets.'}
+          {session?.role === 'staff' && !scanner
+            ? 'Signed in as scanner staff. Enter admin credentials here, or switch to Staff login.'
+            : session?.role === 'operator' && scanner
+              ? 'Signed in as admin. Enter a scanner staff account here, or return to Admin console.'
+              : session
+                ? 'Signing in replaces this visitor session. Open this URL in a separate browser profile to keep your wallet.'
+                : scanner
+                  ? 'Staff portal · Sign in with your scanner staff credentials.'
+                  : 'Admin portal · Sign in with your administrator credentials.'}
         </p>
         <label>
           Username
@@ -105,6 +119,15 @@ function SignIn({
           Sign in
           <ArrowRight size={18} />
         </button>
+        {onNavigate && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => onNavigate(scanner ? '/operator' : '/staff')}
+          >
+            {scanner ? 'Administrator? Open Admin login' : 'Scanner staff? Open Staff login'}
+          </button>
+        )}
       </form>
     </section>
   )
@@ -127,11 +150,11 @@ export function Admin(props: Props) {
 export function Scanner(props: Props & { lockedDirection?: 'entry' | 'exit' }) {
   const heading =
     props.lockedDirection === 'entry'
-      ? 'Entry QR scanner sign in'
+      ? 'Entry QR scanner · Staff sign in'
       : props.lockedDirection === 'exit'
-        ? 'Exit QR scanner sign in'
-        : 'QR scanner sign in'
-  return props.session?.role === 'operator' ? (
+        ? 'Exit QR scanner · Staff sign in'
+        : 'Staff scanner sign in'
+  return props.session?.role === 'staff' ? (
     <ScannerConsole {...props} session={props.session} />
   ) : (
     <SignIn {...props} heading={heading} scanner />
@@ -178,6 +201,7 @@ function Console(props: Staff) {
             ['Booking settings', Settings2],
             ['Events', CalendarClock],
             ['Crowd Lab', Activity],
+            ['Staff', UserCog],
           ] as const
         ).map(([t, Icon]) => (
           <button
@@ -230,6 +254,8 @@ function Console(props: Staff) {
           records={crowdRecords ?? []}
           gpsCheckIns={gpsCheckIns}
         />
+      ) : tab === 'Staff' ? (
+        <StaffManager session={session} disabled={stale} confirm={confirm} />
       ) : (
         <div className="ops-grid">
           <aside className="stack box">
@@ -564,7 +590,13 @@ function ScannerConsole({
   return (
     <section className="page console stack">
       <div className="row apart wrap">
-        <h1>{title}</h1>
+        <div>
+          <h1>{title}</h1>
+          <small className="sub">
+            Signed in as {session.displayName || session.username || 'Staff'} (
+            {session.role === 'staff' ? 'Scanner staff' : 'Operator'})
+          </small>
+        </div>
         <span className="sub">
           {stale
             ? 'Last known'
@@ -711,6 +743,234 @@ function Inventory({
           </button>
         </article>
       ))}
+    </div>
+  )
+}
+function StaffManager({
+  session,
+  disabled,
+  confirm,
+}: {
+  session: Session
+  disabled: boolean
+  confirm: (a: Action) => void
+}) {
+  const staffFeed = useFeed<{ staff: StaffMember[] }>('/admin/staff')
+  const [displayName, setDisplayName] = useState('')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [resetId, setResetId] = useState<string | null>(null)
+  const [newPassword, setNewPassword] = useState('')
+
+  async function createStaff(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (disabled || busy) return
+    setError('')
+    setNotice('')
+    const cleanUser = username.trim()
+    if (cleanUser.length < 3 || !/^[a-zA-Z0-9._-]+$/.test(cleanUser)) {
+      setError('Username must be 3–32 characters using letters, numbers, dots, underscores, or hyphens.')
+      return
+    }
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.')
+      return
+    }
+    setBusy(true)
+    try {
+      const created = await api<StaffMember>(
+        '/admin/staff',
+        'POST',
+        { username: cleanUser, password, displayName: displayName.trim() || undefined },
+        session,
+      )
+      setDisplayName('')
+      setUsername('')
+      setPassword('')
+      setNotice(`Created scanner staff @${created.username}. They can sign in at /scanner, /scanner/entry, or /scanner/exit.`)
+      refresh()
+    } catch (err) {
+      setError(explain(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitPasswordReset(member: StaffMember) {
+    if (disabled || busy || newPassword.length < 6) {
+      setError('New password must be at least 6 characters.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await api<StaffMember>(
+        `/admin/staff/${encodeURIComponent(member.id)}`,
+        'PATCH',
+        { password: newPassword, reason: `Password reset for @${member.username}` },
+        session,
+      )
+      setResetId(null)
+      setNewPassword('')
+      setNotice(`Updated password for @${member.username}.`)
+      refresh()
+    } catch (err) {
+      setError(explain(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const members = staffFeed.data?.staff ?? []
+  return (
+    <div className="ops-grid">
+      <form className="box stack" onSubmit={createStaff}>
+        <h2>Add scanner staff</h2>
+        <p className="sub">
+          Staff accounts can sign in to <code>/scanner</code>, <code>/scanner/entry</code>, and{' '}
+          <code>/scanner/exit</code> to validate QR tickets without access to Bookings, Slots, Settings, or Crowd Lab.
+        </p>
+        <label>
+          Display name
+          <input
+            maxLength={64}
+            placeholder="e.g. Gate 1 Attendant"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+          />
+        </label>
+        <label>
+          Username
+          <input
+            required
+            minLength={3}
+            maxLength={32}
+            placeholder="Letters, numbers, . _ -"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+        </label>
+        <label>
+          Initial password
+          <input
+            required
+            type="password"
+            minLength={6}
+            maxLength={128}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p role="status" className="success">
+            {notice}
+          </p>
+        )}
+        <button className="btn primary" disabled={disabled || busy}>
+          {busy ? 'Creating…' : 'Create scanner staff'}
+        </button>
+      </form>
+
+      <section className="box stack">
+        <div className="row apart wrap">
+          <h2>Scanner staff accounts</h2>
+          <span className="sub">{members.length} total</span>
+        </div>
+        {staffFeed.error ? (
+          <p role="alert" className="error">
+            Could not load staff accounts.{' '}
+            <button type="button" className="btn" onClick={refresh}>
+              Retry
+            </button>
+          </p>
+        ) : !staffFeed.data ? (
+          <SkeletonCard rows={3} label="Loading staff accounts…" />
+        ) : members.length === 0 ? (
+          <p className="sub">
+            No scanner staff accounts yet. Create one on the left, or use operator credentials directly.
+          </p>
+        ) : (
+          <div className="stack">
+            {members.map((m) => (
+              <article className="slot-line stack" key={m.id}>
+                <div className="row apart wrap">
+                  <div className="grow">
+                    <b>{m.displayName}</b> · <code>@{m.username}</code>
+                    <div className="sub">
+                      <span className={m.active ? 'success' : 'error'}>
+                        {m.active ? 'Active' : 'Disabled'}
+                      </span>{' '}
+                      · {m.scanCount} {m.scanCount === 1 ? 'scan' : 'scans'}
+                    </div>
+                  </div>
+                  <div className="row wrap">
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={disabled || busy}
+                      onClick={() => {
+                        setResetId(resetId === m.id ? null : m.id)
+                        setNewPassword('')
+                        setError('')
+                      }}
+                    >
+                      Reset password
+                    </button>
+                    <button
+                      type="button"
+                      className={m.active ? 'btn danger' : 'btn'}
+                      disabled={disabled || busy}
+                      onClick={() =>
+                        confirm({
+                          title: (m.active ? 'Disable ' : 'Enable ') + m.displayName,
+                          summary: m.active
+                            ? `Revoke @${m.username}'s access to all QR scanners immediately.`
+                            : `Restore @${m.username}'s access to QR scanners.`,
+                          url: `/admin/staff/${encodeURIComponent(m.id)}`,
+                          method: 'PATCH',
+                          changes: { active: !m.active },
+                        })
+                      }
+                    >
+                      {m.active ? 'Disable' : 'Enable'}
+                    </button>
+                  </div>
+                </div>
+                {resetId === m.id && (
+                  <div className="row wrap">
+                    <input
+                      type="password"
+                      minLength={6}
+                      maxLength={128}
+                      placeholder="New password (min 6 chars)"
+                      aria-label={`New password for ${m.username}`}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="btn primary"
+                      disabled={disabled || busy}
+                      onClick={() => void submitPasswordReset(m)}
+                    >
+                      Save password
+                    </button>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   )
 }

@@ -58,6 +58,43 @@
   gap: 12px;
   padding: 12px 0;
 }
+.ai-pref-box {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  margin-top: 4px;
+}
+.ai-pref-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ai-pref-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  background: white;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.suggestions .ai-pref-btn[aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.ai-pref-note {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
 .suggestion-filters label {
   display: grid;
   gap: 5px;
