@@ -3,10 +3,12 @@
 import argparse
 import ipaddress
 import os
+import re
 import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -95,6 +97,30 @@ def ensure_dev_certs(cert_dir: Path, lan_ips: list[str]) -> tuple[Path, Path]:
     return cert_path, key_path
 
 
+def start_android_preview(port: int, processes: list) -> str:
+    """Start an explicitly requested Quick Tunnel and allow only its assigned origin."""
+    local = ROOT / ".local" / "cloudflared-windows-amd64.exe"
+    binary = str(local) if os.name == "nt" and local.is_file() else shutil.which("cloudflared")
+    if not binary:
+        sys.exit("Install cloudflared to use --android-preview.")
+    with tempfile.TemporaryFile() as log:
+        tunnel = subprocess.Popen(
+            [binary, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"],
+            stdout=log, stderr=subprocess.STDOUT,
+        )
+        processes.append(tunnel)
+        for _ in range(160):
+            time.sleep(0.25)
+            log.seek(0)
+            output = log.read().decode(errors="replace")
+            match = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com\b", output)
+            if tunnel.poll() is not None:
+                break
+            if match:
+                return match.group()
+        sys.exit("Could not start the HTTPS preview. " + output[-600:])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -128,11 +154,22 @@ def main() -> None:
         help="also launch an HTTPS preview listener with a local self-signed dev certificate",
     )
     parser.add_argument(
+        "--android-preview", action="store_true",
+        help="publish an isolated demo via a temporary public Cloudflare HTTPS link",
+    )
+    parser.add_argument(
         "--state-dir",
         default="",
         help="override ROAMIQ_STATE_DIR (default .local/demo)",
     )
     args = parser.parse_args()
+    if args.android_preview:
+        if args.lan or args.https or args.state_dir or args.reset:
+            parser.error("--android-preview uses its own isolated state and loopback listeners")
+        if args.web_port == 4173:
+            args.web_port = 4174
+        if args.api_port == 8173:
+            args.api_port = 8174
     node = shutil.which("node")
     if not node:
         sys.exit("Install Node.js 22 before starting.")
@@ -203,7 +240,22 @@ def main() -> None:
             [sys.executable, "-m", "scripts.reset"], cwd=API, env=env, check=True
         )
     processes = []
+    preview_state = None
+    public_url = None
     try:
+        if args.android_preview:
+            preview_state = tempfile.TemporaryDirectory(prefix="roamio-android-")
+            for key in ("ROAMIQ_DB_PATH", "ROAMIQ_GUIDE_DB", "ROAMIQ_OPERATOR_PASSWORD",
+                        "ROAMIQ_SIGNING_SECRET", "HTTPS_CERT", "HTTPS_KEY"):
+                env.pop(key, None)
+            public_url = start_android_preview(args.web_port, processes)
+            env.update({
+                "ROAMIQ_STATE_DIR": preview_state.name,
+                "ROAMIQ_SECURE_COOKIES": "1",
+                "ROAMIQ_ALLOWED_ORIGINS": public_url,
+                "ROAMIQ_NATS_URL": "",
+                "__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS": public_url.removeprefix("https://"),
+            })
         backend = subprocess.Popen([sys.executable, "-m", "app.run"], cwd=API, env=env)
         processes.append(backend)
         for _ in range(100):
@@ -258,7 +310,11 @@ def main() -> None:
                     env=https_env,
                 )
             )
-        print(f"Visitor URL:  http://127.0.0.1:{args.web_port}/ (API docs: {origin}/docs)", flush=True)
+        if public_url:
+            print(f"Android Chrome · temporary public demo: {public_url}/", flush=True)
+            print("Use this same link on both phones. Ctrl+C ends access and clears preview data.", flush=True)
+        else:
+            print(f"Visitor URL:  http://127.0.0.1:{args.web_port}/ (API docs: {origin}/docs)", flush=True)
         print(f"Operator URL: http://127.0.0.1:{args.web_port}/operator", flush=True)
         if not env.get("ROAMIQ_OPERATOR_PASSWORD"):
             print(f"Operator password file: {Path(env['ROAMIQ_STATE_DIR']) / 'operator.key'}", flush=True)
@@ -282,6 +338,8 @@ def main() -> None:
             except subprocess.TimeoutExpired:
                 child.kill()
                 child.wait()
+        if preview_state:
+            preview_state.cleanup()
 
 
 if __name__ == "__main__":

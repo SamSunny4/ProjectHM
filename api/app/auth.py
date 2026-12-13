@@ -100,14 +100,29 @@ def require_visitor(request: Request) -> dict:
     return require(request, role="visitor")
 
 
+def require_authenticated_visitor(request: Request) -> dict:
+    """Require a visitor session backed by a registered user account."""
+    session = require_visitor(request)
+    with request.app.state.store.read() as conn:
+        user = conn.execute("SELECT id FROM users WHERE id=?", (session["visitor_id"],)).fetchone()
+    if user is None:
+        raise ApiError(401, "auth_required", "sign in or register to book tickets")
+    return session
+
+
 def require_any(request: Request) -> dict:
     return require(request)
+
+
+def session_fingerprint(sid: str) -> str:
+    return hashlib.sha256(sid.encode("utf-8")).hexdigest()[:24]
 
 
 def destroy_session(store, sid: str | None) -> None:
     if not sid:
         return
     with store.write() as (conn, _):
+        conn.execute("DELETE FROM geofence_pings WHERE session_hash=?", (session_fingerprint(sid),))
         conn.execute("DELETE FROM sessions WHERE id=?", (sid,))
 
 

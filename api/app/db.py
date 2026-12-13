@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -171,6 +172,7 @@ CREATE TABLE IF NOT EXISTS geofence_pings (
     inside       INTEGER NOT NULL,
     simulated    INTEGER NOT NULL DEFAULT 0,
     pinged_at    TEXT NOT NULL,
+    expires_at   INTEGER,
     PRIMARY KEY (session_hash, place_id)
 );
 
@@ -243,6 +245,10 @@ class Store:
             fb_cols = {row["name"] for row in conn.execute("PRAGMA table_info(crowd_feedback)")}
             if "sensor_occupancy_pct" not in fb_cols:
                 conn.execute("ALTER TABLE crowd_feedback ADD COLUMN sensor_occupancy_pct INTEGER")
+            gps_cols = {row["name"] for row in conn.execute("PRAGMA table_info(geofence_pings)")}
+            if "expires_at" not in gps_cols:
+                conn.execute("ALTER TABLE geofence_pings ADD COLUMN expires_at INTEGER")
+            conn.execute("DELETE FROM geofence_pings WHERE expires_at IS NULL OR expires_at <= ?", (int(time.time()),))
             conn.commit()
         finally:
             conn.close()

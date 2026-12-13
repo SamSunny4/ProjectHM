@@ -24,6 +24,12 @@ On [Museum Walk](http://127.0.0.1:4173/), tap a building to select it. Open **Ma
 
 ## Start on Windows
 
+### Install on Android Chrome
+
+After building the project, run `python demo.py --android-preview` with Cloudflare’s `cloudflared` on PATH or at `.local/cloudflared-windows-amd64.exe`. Open the printed HTTPS link in a regular Chrome tab on each phone and choose **Install app**. The launcher uses ports 4174 and 8174 and a fresh temporary database. Anyone with the link can reach this preview. Ctrl+C stops the preview and removes its data. Restarting creates a new address. Use a stable HTTPS host for ongoing installations. [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+
+### Local setup
+
 From the repository root, use Node.js 22.22 or a compatible newer runtime with npm, Python 3.13 and two browser profiles. The 50 heritage and zoo recordings are bundled in English and Malayalam.
 
 ```powershell
@@ -34,7 +40,7 @@ npm.cmd --prefix web ci
 .\.venv\Scripts\python.exe demo.py --build
 ```
 
-Open [the visitor app](http://127.0.0.1:4173/), [user account sign-in/register](http://127.0.0.1:4173/account), [the operator console](http://127.0.0.1:4173/operator), and the standalone QR gate scanners (`/scanner`, `/scanner/entry`, `/scanner/exit`) in separate browser profiles. Visitors can browse and book as guests or create an account to keep tickets and ratings across logins. Guest bookings in the current browser session carry over on registration. The default operator username is `admin`. Read the generated password locally with `Get-Content .local/demo/operator.key`, or set `ROAMIQ_OPERATOR_USER` and `ROAMIQ_OPERATOR_PASSWORD` before startup. For a custom state directory, use the password file path printed by the launcher. Open [FastAPI docs](http://127.0.0.1:8173/docs) for the REST interface. In **Operator → Crowd Lab**, select **Play YOLO demo** to count people in the bundled video. The [counter guide](docs/crowd-counter.md) covers optional live input, Wi-Fi calibration and limitations.
+Open [the visitor app](http://127.0.0.1:4173/), [user account sign-in/register](http://127.0.0.1:4173/account), [the operator console](http://127.0.0.1:4173/operator), and the standalone QR gate scanners (`/scanner`, `/scanner/entry`, `/scanner/exit`) in separate browser profiles. Visitors can browse as guests and sign in or register an account to book timed entry and keep tickets and ratings across logins. The default operator username is `admin`. Read the generated password locally with `Get-Content .local/demo/operator.key`, or set `ROAMIQ_OPERATOR_USER` and `ROAMIQ_OPERATOR_PASSWORD` before startup. For a custom state directory, use the password file path printed by the launcher. Open [FastAPI docs](http://127.0.0.1:8173/docs) for the REST interface. In **Operator → Crowd Lab**, select **Play YOLO demo** to count people in the bundled video. The [counter guide](docs/crowd-counter.md) covers optional live input, Wi-Fi calibration and limitations.
 
 After sightseeing (scanning out of a venue at `/scanner/exit`, completing an audio walk stop on `/walk`, or toggling **Visited? Rate actual crowd** on the map), visitors are prompted to rate how crowded the venue felt (1–5). Submitted ratings persist in SQLite (`crowd_feedback`), retrain the Random Forest forecast model immediately, and shift that venue's `Low`/`Moderate`/`High` crowd thresholds (`attraction_sources`).
 
@@ -63,7 +69,9 @@ For a rehearsal with installed Chrome, run `npm.cmd --prefix web run walkthrough
 
 ## Explore the map and find your next stop
 
-**Museum Walk** shows three numbered photo pins. Select a pin or stop tab to see the crowd level, estimated wait, audio guide and available booking actions. On a phone, use the chevron above the stop tabs to expand the details. Switch to **All Trivandrum** to search 32 places, filter by category or open a cluster. **Map layers** contains satellite and orbit controls. **2D** opens the simple map, which also works without WebGL.
+**Museum Walk** shows three numbered walk stops and a **Zoo** marker at the ticket gate. Select a marker to see the venue’s crowd level and available actions. On a phone, use the chevron above the stop tabs to expand the details. Switch to **All Trivandrum** to search 32 places, filter by category or open a cluster. **Map layers** contains satellite and orbit controls. **2D** opens the simple map, which also works without WebGL. The Zoo pin and entrance model use the gate approach beside the [mapped Zoo ticket booth](https://mapcarta.com/N4678591099) and the [geotagged entrance photo](https://commons.wikimedia.org/wiki/File:Trivandrum_Zoo_entrance.jpg).
+
+On the web or in the installed Roamio app, open **Kanakakkunnu Palace grounds** or select the **Zoo** marker. Choose **Opt-in GPS check-in** and allow precise location. A fix inside the outdoor boundary adds one active check-in for five minutes. Use **End GPS check-in** to remove it sooner. The feature uses a single location fix each time you tap and requires a trusted HTTPS origin or localhost. The crowd panel shows how many visitors have active GPS check-ins. Venue occupancy continues to come from the configured crowd source.
 
 Select a starting place and open **For you**. Set an adult fare limit, distance, time to entry and interest. Rate suggestions with the thumbs buttons, then select a name to see it on the map. **Reset preferences** clears filters and ratings for this browser.
 

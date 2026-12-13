@@ -5,7 +5,7 @@ import { emitHuman } from './humanModel'
 // Local metres, x along the facade, y towards its forecourt, z up.
 // Rounded roof envelopes follow the mapped footprints. See scripts/README.md.
 export const sites = {
-  napier: { lng: 76.95515, lat: 8.50893, angle: -37, span: 88, depth: 56, forecourt: 17 },
+  napier: { lng: 76.95515, lat: 8.50893, angle: 143, span: 88, depth: 56, forecourt: 17 },
   gallery: { lng: 76.95518, lat: 8.51104, angle: -24, span: 56, depth: 61, forecourt: 22 },
   palace: { lng: 76.9581, lat: 8.51068, angle: 1, span: 74, depth: 70, forecourt: 28 },
 }

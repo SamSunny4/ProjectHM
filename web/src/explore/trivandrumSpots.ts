@@ -1,5 +1,8 @@
 import type { Level, StopId } from '../contracts'
 
+// Zoo ticket gate approach, using the mapped ticket booth and adjoining footpath.
+export const ZOO_ENTRANCE = { lng: 76.95554, lat: 8.51029 } as const
+
 export type SpotCategory = 'Museum Walk' | 'Heritage' | 'Museums & Science' | 'Coast & Lakes' | 'Sacred'
 
 export type Monument3DKind =
@@ -112,8 +115,7 @@ export const TRIVANDRUM_SPOTS: TrivandrumSpot[] = [
     id: 'zoo',
     name: 'Thiruvananthapuram Zoo & Gardens',
     category: 'Museums & Science',
-    lng: 76.955,
-    lat: 8.512,
+    ...ZOO_ENTRANCE,
     area: 'Museum Compound',
     era: '1857 · Botanical Park',
     summary: 'One of India’s oldest zoological and botanical gardens nestled beside Napier Museum.',

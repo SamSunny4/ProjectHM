@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
-from conftest import mutate, role_client, slot_id
+from conftest import auth_visitor, mutate, slot_id
 
 from app import clock
 
@@ -20,7 +20,7 @@ def book(client, day, product, slots, key):
 
 
 def test_single_booking_and_wallet(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     sid = slot_id(env, env.day1, "napier", "0")
     r = book(visitor, env.day1, "single", [sid], "k1")
     assert r.status_code == 200, r.text
@@ -40,7 +40,7 @@ def test_single_booking_and_wallet(env):
 
 
 def test_pass_booking_pricing(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     slots = [slot_id(env, env.day1, "napier", "0"), slot_id(env, env.day1, "gallery", "1")]
     r = book(visitor, env.day1, "pass", slots, "k-pass")
     assert r.status_code == 200, r.text
@@ -50,7 +50,7 @@ def test_pass_booking_pricing(env):
 
 
 def test_invalid_products_and_pairs(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     nap = slot_id(env, env.day1, "napier", "0")
     gal = slot_id(env, env.day1, "gallery", "0")
     assert book(visitor, env.day1, "single", [nap, gal], "bad1").status_code == 422
@@ -60,7 +60,7 @@ def test_invalid_products_and_pairs(env):
 
 
 def test_idempotency(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     sid = slot_id(env, env.day1, "gallery", "0")
     first = book(visitor, env.day1, "single", [sid], "same-key")
     second = book(visitor, env.day1, "single", [sid], "same-key")
@@ -75,7 +75,7 @@ def test_idempotency(env):
 
 
 def test_failed_second_leg_reserves_nothing(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     nap = slot_id(env, env.day2, "napier", "2")  # full
     gal = slot_id(env, env.day2, "gallery", "3")  # one seat left
     r = book(visitor, env.day2, "pass", [nap, gal], "failed-pass")
@@ -86,7 +86,7 @@ def test_failed_second_leg_reserves_nothing(env):
 
 
 def test_expired_slot_cannot_be_booked(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     with env.store.write() as (conn, _):
         clock.advance(conn, 30)
     sid = slot_id(env, env.day1, "napier", "0")
@@ -97,7 +97,7 @@ def test_concurrent_last_seat(env):
     sid = slot_id(env, env.day2, "gallery", "3")
 
     def attempt(index: int):
-        client = role_client(env, "visitor")
+        client = auth_visitor(env)
         return book(client, env.day2, "single", [sid], f"contend-{index}").status_code
 
     with ThreadPoolExecutor(max_workers=4) as pool:

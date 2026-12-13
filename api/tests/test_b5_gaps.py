@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
-from conftest import mutate, role_client, slot_id
+from conftest import auth_visitor, mutate, role_client, slot_id
 from test_booking import book
 
 
 def test_client_cannot_set_price(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     response = mutate(
         visitor,
         "POST",
@@ -27,7 +27,7 @@ def test_client_cannot_set_price(env):
 
 
 def test_concurrent_scans_single_winner(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     order = book(visitor, env.day1, "single", [slot_id(env, env.day1, "napier", "0")], "scan-once")
     assert order.status_code == 200
     token = order.json()["tickets"][0]["qrToken"]
@@ -53,7 +53,7 @@ def test_concurrent_scans_single_winner(env):
 
 
 def test_blocked_pair_preserves_ticket_and_reserves_no_new_seat(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     op = role_client(env, "operator")
     slots = [slot_id(env, env.day1, "napier", "0"), slot_id(env, env.day1, "gallery", "1")]
     existing = book(visitor, env.day1, "pass", slots, "existing-pass")
@@ -93,7 +93,7 @@ def test_blocked_pair_preserves_ticket_and_reserves_no_new_seat(env):
 
 
 def test_notification_replay_does_not_change_occupancy(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     op = role_client(env, "operator")
     ticket = book(visitor, env.day1, "single", [slot_id(env, env.day1, "napier", "0")], "replay-safe").json()[
         "tickets"

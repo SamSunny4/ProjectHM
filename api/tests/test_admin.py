@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from conftest import mutate, role_client, slot_id
+from conftest import auth_visitor, mutate, role_client, slot_id
 from test_booking import book
 from test_scans import _book_napier, _scan
 
 
 def test_block_preserves_ticket_and_rejects_stale_checkout(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     op = role_client(env, "operator")
     sid = slot_id(env, env.day1, "napier", "0")
     order = book(visitor, env.day1, "single", [sid], "before-block")
@@ -72,7 +72,7 @@ def test_capacity_guard(env):
 
 
 def test_cancel_unused_and_reject_part_used(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     op = role_client(env, "operator")
     unused = book(visitor, env.day1, "single", [slot_id(env, env.day1, "gallery", "0")], "cancel-me")
     assert unused.status_code == 200
@@ -104,7 +104,7 @@ def test_cancel_unused_and_reject_part_used(env):
 
 
 def test_search_filters_and_metrics(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     op = role_client(env, "operator")
     first = book(visitor, env.day1, "single", [slot_id(env, env.day1, "napier", "0")], "find-1")
     book(visitor, env.day1, "single", [slot_id(env, env.day1, "gallery", "0")], "find-2")

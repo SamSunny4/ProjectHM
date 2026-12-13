@@ -35,6 +35,13 @@ def initial_demo_now(day1_ist_date) -> datetime:
 def advance(conn, minutes: int) -> datetime:
     current = demo_now(conn)
     updated = current + timedelta(minutes=minutes)
+    if current.astimezone(IST).date() != updated.astimezone(IST).date():
+        from .seed import ensure_inventory
+        from .services.policy import rules
+
+        today = updated.astimezone(IST).date()
+        for offset in range(rules(conn)["maxDaysAhead"] + 1):
+            ensure_inventory(conn, (today + timedelta(days=offset)).isoformat())
     set_demo_now(conn, updated)
     return updated
 

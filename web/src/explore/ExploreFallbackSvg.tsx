@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { TrivandrumSpot } from './trivandrumSpots'
-import { DEFAULT_WALK_ROUTE } from './data'
+
 import { land, paper, street, trail } from './mapStyle'
 
 export interface Point {
@@ -29,7 +29,7 @@ export function insets({ width, height }: Size, city: boolean) {
       : small
         ? 58
         : Math.min(height * 0.21, 127)
-  const side = Math.min(width * 0.24, city ? 60 : small ? 82 : 134)
+  const side = Math.min(width * 0.24, city ? 60 : small ? 92 : 134)
   return { left: side, right: side, top, bottom }
 }
 function projection(size: Size, city: boolean, points: Point[]) {
@@ -75,7 +75,37 @@ function pathData(shape: GeoJSON.Geometry, project: ReturnType<typeof projection
   }
 }
 
-function Basemap({ city, project }: { city: boolean; project: ReturnType<typeof projection> }) {
+export function RouteLine({
+  line,
+  project,
+}: {
+  line: GeoJSON.LineString
+  project: (lng: number, lat: number) => number[]
+}) {
+  const d = pathData(line, project)
+  const [lng, lat] = line.coordinates.at(-1)!
+  const [x, y] = project(lng, lat)
+  const [sx, sy] = project(line.coordinates[0][0], line.coordinates[0][1])
+  return (
+    <g fill="none" strokeLinejoin="round" strokeLinecap="round" data-walk-route>
+      <path stroke="white" strokeWidth="10" d={d} />
+      <path stroke={trail} strokeWidth="6" d={d} />
+      <path stroke="#b8ddff" strokeWidth="2.5" strokeDasharray="1 14" d={d} />
+      <circle cx={sx} cy={sy} r="7" fill={trail} stroke="white" strokeWidth="3" />
+      <circle cx={x} cy={y} r="8" stroke="white" strokeWidth="3" fill="#ce3c39" />
+      <circle cx={x} cy={y} r="2.5" fill="white" />
+    </g>
+  )
+}
+function Basemap({
+  city,
+  project,
+  line,
+}: {
+  line?: GeoJSON.LineString
+  city: boolean
+  project: ReturnType<typeof projection>
+}) {
   const [data, setData] = useState<GeoJSON.FeatureCollection>()
   useEffect(() => {
     const controller = new AbortController()
@@ -93,7 +123,7 @@ function Basemap({ city, project }: { city: boolean; project: ReturnType<typeof 
       if (!paths.has(kind)) paths.set(kind, [])
       paths.get(kind)!.push(pathData(f.geometry, project))
     }
-    const route = pathData(DEFAULT_WALK_ROUTE.features[0].geometry, project)
+
     return (
       <>
         {Object.entries(land).map(([kind, color]) => (
@@ -107,15 +137,10 @@ function Basemap({ city, project }: { city: boolean; project: ReturnType<typeof 
             d={paths.get(kind)?.join('')}
           />
         ))}
-        {!city && (
-          <>
-            <path stroke="white" strokeWidth="7" d={route} />
-            <path stroke={trail} strokeWidth="4" strokeDasharray="7 8" d={route} />
-          </>
-        )}
+        {line && <RouteLine line={line} project={project} />}
       </>
     )
-  }, [city, data, project])
+  }, [city, data, project, line])
 }
 
 // At overview scale several city stops share the same few pixels. A native
@@ -177,10 +202,16 @@ export function CityPins({
 
 export function ExploreFallbackSvg({
   points,
+  line,
+  location,
+  onPick,
   city,
   children,
 }: {
   points: Point[]
+  line?: GeoJSON.LineString
+  location?: Point
+  onPick?: (point: Point) => void
   city: boolean
   children: (project: ReturnType<typeof projection>) => ReactNode
 }) {
@@ -195,6 +226,14 @@ export function ExploreFallbackSvg({
   return (
     <div
       ref={ref}
+      onClick={(e) => {
+        if (!onPick) return
+        const box = e.currentTarget.getBoundingClientRect()
+        const [x, y] = project(0, 0)
+        const scale = project(1, 0)[0] - x
+        if (scale > 0)
+          onPick({ lng: (e.clientX - box.left - x) / scale, lat: (y - e.clientY + box.top) / scale })
+      }}
       className="riq-svg-fallback"
       role="region"
       aria-label={city ? '2D city overview' : '2D museum walk diagram'}
@@ -207,7 +246,18 @@ export function ExploreFallbackSvg({
         strokeLinecap="round"
         aria-hidden="true"
       >
-        <Basemap key={String(city)} city={city} project={project} />
+        <Basemap key={String(city)} city={city} project={project} line={line} />
+        {location && (
+          <circle
+            aria-label="Your location"
+            cx={project(location.lng, location.lat)[0]}
+            cy={project(location.lng, location.lat)[1]}
+            r="7"
+            fill="#195ed6"
+            stroke="white"
+            strokeWidth="2"
+          />
+        )}
       </svg>
       {children(project)}
     </div>

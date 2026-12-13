@@ -42,6 +42,15 @@ test("separate visitor and operator profiles · sales controls, atomic pass, gat
   ).toBeVisible({ timeout: 9000 });
   await snapshot(page, "map");
   await btn(page, /Book Timed/).click();
+  await expect(btn(page, /Confirm booking/)).toBeDisabled();
+  await btn(page, "Sign in to book").click();
+  await page.getByRole("tab", { name: "Register" }).click();
+  await page.getByLabel("Display name").fill("Asha Nair");
+  await page.getByLabel("Username").fill("asha_live");
+  await page.getByLabel("Password", { exact: true }).fill("visitor123");
+  await page.getByLabel("Confirm password").fill("visitor123");
+  await btn(page, "Create account").click();
+  await expect(btn(page, /Confirm booking/)).toBeEnabled();
   await btn(page, /City pass/).click();
   await expect(page.locator(".summary")).toContainText("10:00");
   await expect(page.locator(".summary")).toContainText("11:30");

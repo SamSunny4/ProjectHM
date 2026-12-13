@@ -1,4 +1,5 @@
 import { emitHuman, type HumanBuilder } from './humanModel'
+import { ZOO_ENTRANCE } from './trivandrumSpots'
 import type { ZooAudioId } from './zooAudio'
 
 export const ZOO_ORIGIN = { lng: 76.955, lat: 8.5115 } as const
@@ -1069,10 +1070,11 @@ export function buildZooMesh(): ZooMeshData {
   addRockCluster(76.95478, 8.51148, -2.5, -1.5)
   addRockCluster(76.95575, 8.51188, 2.5, 1.8)
 
-  // Zoo entrance welcome arch near gate (76.95547, 8.51040)
+  // Zoo entrance welcome arch.
   {
-    const [gx, gy] = lngLatToZooMeters(76.95547, 8.5104)
-    setPose(gx, gy, -0.5, 0, 0, 0, 0, 0)
+    const [gx, gy] = lngLatToZooMeters(ZOO_ENTRANCE.lng, ZOO_ENTRANCE.lat)
+    // Local X follows the approach between the two adjacent lane nodes.
+    setPose(gx, gy, Math.atan2(169, 100), 0, 0, 0, 0, 0)
     swing = 0
     box(0, -3.6, 0, 1.3, 1.3, 4.6, 0x8b4630)
     box(0, 3.6, 0, 1.3, 1.3, 4.6, 0x8b4630)

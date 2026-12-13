@@ -26,6 +26,11 @@ export interface CrowdSnapshot {
   asOf: string
   demoNow: string
   records: CrowdRecord[]
+  gpsCheckIns?: GpsCheckIns
+}
+export interface GpsCheckIns {
+  windowMinutes: number
+  byPlace: Record<string, number>
 }
 export interface CrowdDiagnostics {
   placeId: string
@@ -135,18 +140,9 @@ export interface YoloRunResponse {
   annotatedImageBase64?: string
   primary: CrowdRecord
 }
-export interface GeofencePingResult {
+export interface GpsCheckInResult {
   placeId: string
-  optIn: boolean
   inside: boolean
-  distanceMeters: number
-  optInVisitors: number
-  simulatedVisitors: number
-  count: number
-  source: 'geofencing'
-  confidence: number
-  estimated: boolean
-  primary: CrowdRecord
 }
 export interface Place {
   id: StopId
@@ -173,12 +169,8 @@ export interface ExploreProps {
   crowdRecords?: CrowdRecord[]
   session?: Session | null
   online?: boolean
-  onGeofencePing?: (payload: {
-    placeId: string
-    optIn: boolean
-    lng?: number
-    lat?: number
-  }) => Promise<GeofencePingResult | void>
+  gpsCheckIns?: GpsCheckIns
+  gpsLive?: boolean
   places: Place[]
   onBook: (id: StopId) => void
   onListen: (id: StopId) => void
@@ -198,7 +190,16 @@ export type Mount = (
   element: HTMLElement,
   options: { walk: Walk; stopId: StopId; locale: Locale },
 ) => () => void
+export interface BookingRules {
+  closedWeekdays: number[]
+  maxDaysAhead: number
+  minNoticeMinutes: number
+  salesPaused: boolean
+  passEnabled: boolean
+  revision: number
+}
 export interface Snapshot {
+  bookingRules?: BookingRules
   asOf: string
   demoNow: string
   places: Place[]
@@ -213,7 +214,7 @@ export interface Slot {
   remaining: number
   slotBlocked: boolean
   dayBlocked: boolean
-  status: 'open' | 'full' | 'blocked' | 'expired'
+  status: 'open' | 'full' | 'blocked' | 'expired' | 'notice_required' | 'sales_paused' | 'outside_window' | 'weekly_closure'
   waitMin: number
   level: Level
   pricePaise: number
@@ -236,6 +237,7 @@ export interface AgentRecommendation {
   reason: string
 }
 export interface Schedule {
+  bookingRules?: BookingRules
   date: string
   slots: Slot[]
   passPairs: Array<{ slotIds: string[]; pricePaise: number }>

@@ -31,6 +31,7 @@ export function computeInstallBannerVisible(params: {
 
 let deferredPrompt: BeforeInstallPromptEvent | null = null
 let standaloneState = false
+let promptFailed = false
 const subscribers = new Set<() => void>()
 
 function emitChange() {
@@ -41,6 +42,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault()
     deferredPrompt = event as BeforeInstallPromptEvent
+    promptFailed = false
     emitChange()
   })
   window.addEventListener('appinstalled', () => {
@@ -62,11 +64,15 @@ export function usePwaInstall() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(() => deferredPrompt)
   const [installed, setInstalled] = useState<boolean>(() => standaloneState || isStandaloneMode())
   const [dismissed, setDismissed] = useState<boolean>(() => readDismissed())
+  const [failed, setFailed] = useState(promptFailed)
   const isIos = detectIosInstallable()
+  const android = /Android/i.test(navigator.userAgent)
+  const insecure = !window.isSecureContext
 
   useEffect(() => {
     const sync = () => {
       setDeferred(deferredPrompt)
+      setFailed(promptFailed)
       setInstalled(standaloneState || isStandaloneMode())
     }
     subscribers.add(sync)
@@ -88,13 +94,12 @@ export function usePwaInstall() {
     try {
       await active.prompt()
       const choice = await active.userChoice
-      if (choice.outcome === 'accepted') {
-        standaloneState = true
-        emitChange()
-      }
+      // Android can still fail after acceptance. Only appinstalled confirms installation.
       return choice.outcome
     } catch {
-      return 'dismissed'
+      promptFailed = true
+      emitChange()
+      return 'unavailable'
     }
   }, [])
 
@@ -107,11 +112,11 @@ export function usePwaInstall() {
     setDismissed(true)
   }, [])
 
-  const canPrompt = !installed && deferred !== null
+  const canPrompt = !installed && !insecure && deferred !== null
   const showAutoBanner = computeInstallBannerVisible({
     installed,
     dismissed,
-    hasDeferredPrompt: deferred !== null,
+    hasDeferredPrompt: canPrompt,
     isIos,
   })
 
@@ -119,7 +124,16 @@ export function usePwaInstall() {
     installed,
     isIos,
     canPrompt,
-    showAutoBanner,
+    showAutoBanner: showAutoBanner || (!installed && !dismissed && (failed || (android && insecure))),
+    installHelp: insecure
+      ? 'Installation needs trusted HTTPS. On Wi-Fi, use Chrome ⋮ → Install and create shortcut → Create shortcut.'
+      : failed
+        ? 'Chrome couldn’t start installation. Reload to retry or use the browser menu.'
+        : isIos
+          ? 'Tap Share → Add to Home Screen.'
+          : android
+            ? 'In Chrome, tap ⋮ → Install and create shortcut → Install. If Chrome can’t install, open the trusted HTTPS link or choose Create shortcut.'
+            : 'Open the browser menu and choose Install app or Add to home screen.',
     promptInstall,
     dismiss,
   }

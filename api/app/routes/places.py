@@ -47,8 +47,9 @@ def _day(store, requested: str | None) -> str:
             raise ApiError(422, "invalid_date", "date must be YYYY-MM-DD") from None
         return requested
     with store.read() as conn:
-        row = conn.execute("SELECT value FROM meta WHERE key='day1'").fetchone()
-    return row["value"] if row else ""
+        from ..config import IST
+
+        return clock.demo_now(conn).astimezone(IST).date().isoformat()
 
 
 @router.get("/places", summary="Crowd levels for the three landmarks")

@@ -1,5 +1,5 @@
 import type { LayerSpecification, StyleSpecification, ExpressionSpecification } from 'maplibre-gl'
-import { DEFAULT_WALK_ROUTE } from './data'
+
 import { CITY_MONUMENTS_3D_GEOJSON } from './trivandrumSpots'
 
 export const land = {
@@ -12,7 +12,7 @@ export const land = {
 }
 export const street = { path: 2.6, lane: 5, road: 8, main: 14 }
 export const paper = '#f3f0e8'
-export const trail = '#087769'
+export const trail = '#1765ed'
 const city = 'city'
 const local = 'quarter'
 const byKind = (kind: string): ExpressionSpecification => ['==', ['get', 'kind'], kind]
@@ -194,7 +194,6 @@ export function mapStyle(): StyleSpecification {
           })),
         },
       },
-      walkRoute: { type: 'geojson', data: DEFAULT_WALK_ROUTE },
       cityMonuments: { type: 'geojson', data: CITY_MONUMENTS_3D_GEOJSON },
     },
     layers: [
@@ -202,20 +201,6 @@ export function mapStyle(): StyleSpecification {
       ...baseLayers.map((layer) =>
         'source' in layer && layer.source === local ? { ...layer, minzoom: layer.minzoom ?? 14 } : layer,
       ),
-      {
-        id: 'walk-border',
-        type: 'line',
-        source: 'walkRoute',
-        layout: round,
-        paint: { 'line-color': '#fff', 'line-width': 8 },
-      },
-      {
-        id: 'walk-trail',
-        type: 'line',
-        source: 'walkRoute',
-        layout: round,
-        paint: { 'line-color': trail, 'line-width': 4.5, 'line-dasharray': [1.6, 1.8] },
-      },
       {
         id: 'cityMonuments',
         source: 'cityMonuments',

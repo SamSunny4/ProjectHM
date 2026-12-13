@@ -138,7 +138,7 @@ export function Wallet({
       {session?.role === 'visitor' && !session.authenticated && (
         <div className="account-banner row apart wrap">
           <span className="sub">
-            Guest session · Create an account or sign in to keep your tickets and crowd ratings across devices.
+            Guest session · Sign in or create an account to book tickets and keep your passes across devices.
           </span>
           <button className="btn" onClick={openAccount}>
             Sign in / Register

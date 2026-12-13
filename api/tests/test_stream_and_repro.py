@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 
-from conftest import role_client
+from conftest import auth_visitor, role_client
 from test_scans import _book_napier, _scan
 
 from app.cache import MemoryCache
@@ -13,7 +13,7 @@ from app.seed import reset
 
 
 def test_refresh_bus_delivers_accepted_scan(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     op = role_client(env, "operator")
     ticket = _book_napier(env, visitor)
     queue, subject = env.app.state.bus.subscribe()

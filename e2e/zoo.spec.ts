@@ -1,4 +1,37 @@
 import { test, expect } from "../web/testing";
+
+test("the Zoo entrance pin opens its own crowd card in both map views", async ({ page }) => {
+  await page.route("**/api/v1/crowd", async (route) => {
+    const response = await route.fetch();
+    const snapshot = await response.json();
+    const zoo = snapshot.records.find((record: { placeId: string }) => record.placeId === "zoo");
+    Object.assign(zoo, {
+      count: 84,
+      occupancyPercent: 84,
+      source: "computer_vision",
+      level: "High",
+      estimated: true,
+    });
+    await route.fulfill({ response, json: snapshot });
+  });
+  await page.goto("/");
+  const pin = page.getByRole("button", { name: "Zoo entrance, High crowd, 84 of 100" });
+  const card = page.locator(".riq-card-main");
+  await pin.click();
+  await expect(card).toContainText("Thiruvananthapuram Zoo & Gardens");
+  await expect(card).toContainText("84/100");
+  await expect(card).toContainText("Estimated · YOLO CV");
+  await expect(page.getByRole("region", { name: "GPS crowd check-ins" })).toBeAttached();
+  await page.getByRole("tab", { name: /Gallery/ }).click();
+  await expect(card).toContainText("Sree Chithra Art Gallery");
+
+  const flat = page.getByRole("button", { name: /Switch to 2D/ });
+  if (await flat.count()) await flat.click();
+  await expect(pin).toHaveClass(/flat-zoo-entrance/);
+  await pin.click();
+  await expect(card).toContainText("84/100");
+});
+
 test("visitor and presentation zoo routes", async ({ page }) => {
   for (const demo of [false, true]) {
     await page.setViewportSize(
@@ -21,6 +54,8 @@ test("visitor and presentation zoo routes", async ({ page }) => {
       "/map/zoo-skeleton.png",
     );
     await expect(dialog.getByText("Zoo lake", { exact: true })).toBeVisible();
+    await expect(dialog.locator("polyline")).toHaveCount(0);
+    await dialog.getByLabel("Walking from").selectOption({ label: "Zoo entrance" });
     await dialog.getByRole("button", { name: /Tiger,/ }).click();
     await expect(dialog.locator("polyline").first()).toHaveAttribute(
       "points",

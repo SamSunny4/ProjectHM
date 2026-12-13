@@ -38,7 +38,8 @@ def _day(requested: str | None) -> str:
 @router.get("", summary="Normalized primary crowd record per attraction (anti-double-counting)")
 def get_crowd(request: Request) -> dict:
     app = request.app
-    return crowd.crowd_snapshot(app.state.store, app.state.cache, _now(app.state.store))
+    snapshot = crowd.crowd_snapshot(app.state.store, app.state.cache, _now(app.state.store))
+    return {**snapshot, "gpsCheckIns": geofence.check_in_counts(app.state.store)}
 
 
 @router.get("/forecast", summary="Random Forest crowd forecasts for future booking slots")
@@ -164,11 +165,22 @@ def run_yolo_frame(
     return {**analysis, **ingested}
 
 
-@router.post("/geofence/ping", summary="Opt-in open-space GPS geofence check-in or simulator update")
+@router.get("/geofence/status", summary="Current visitor GPS check-in")
+def get_geofence_status(request: Request, session: dict = Depends(auth.require_visitor)) -> dict:
+    return geofence.check_in_status(request.app.state.store, session["id"])
+
+
+@router.post("/geofence/ping", summary="Opt-in outdoor GPS check-in or operator GPS demo update")
 def ping_geofence(
     body: GeofencePingRequest,
     request: Request,
     session: dict = Depends(auth.require_any),
 ) -> dict:
     app = request.app
-    return geofence.process_ping(app.state.store, app.state.cache, session["id"], body)
+    if body.simulatedVisitors is not None:
+        if session["role"] != "operator":
+            raise ApiError(403, "forbidden", "Only operators can publish simulated GPS readings.")
+        return geofence.publish_demo(app.state.store, app.state.cache, body)
+    if session["role"] != "visitor":
+        raise ApiError(403, "forbidden", "A visitor session is required to check in.")
+    return geofence.process_ping(app.state.store, session["id"], body)

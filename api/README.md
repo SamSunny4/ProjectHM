@@ -31,11 +31,10 @@ Source of truth: `contracts/demo.json` and `web/src/contracts.ts` (owned by Code
   `napier-YYYY-MM-DD-{0..3}` / `gallery-YYYY-MM-DD-{0..3}`; status is `open|full|blocked|expired`;
   `passPairs[]` uses `{slotIds, pricePaise:13000}` and contains only eligible pairs.
 - `POST/GET/DELETE /session` → `{role, visitorId, csrfToken, authenticated, username, displayName}`.
-  `POST /session/register` creates a salted `scrypt` account in SQLite `users` (migrating any active guest
-  bookings in the current session) and issues a session cookie; `POST /session/login` authenticates
-  registered users or operator credentials. State-changing requests need `X-CSRF-Token` when a session
-  exists. Origins `:5173`, `:8000` and `:4173` are accepted for localhost and 127.0.0.1.
-- `POST /bookings` needs `Idempotency-Key` and `{product, slotIds}`; returns a booking with
+  `POST /session/register` creates a salted `scrypt` account in SQLite `users` and issues a session cookie;
+  `POST /session/login` authenticates registered users or operator credentials. State-changing requests
+  need `X-CSRF-Token` when a session exists. Origins `:5173`, `:8000` and `:4173` are accepted for localhost and 127.0.0.1.
+- `POST /bookings` requires an authenticated visitor session, `Idempotency-Key`, and `{product, slotIds}`; returns a booking with
   `tickets[{id, bookingRef, slotId, placeId, startsAt, endsAt, status, exitedAt, crowdRating, qrToken}]`.
   Tokens remain on entered tickets so exit validation works. `GET /me/bookings` returns the same shape under `{bookings:[]}`.
 - `GET /admin/bookings`, `GET /admin/bookings/{ref}` (with `history`), `PATCH /admin/slots/{id}`,
@@ -46,7 +45,7 @@ Source of truth: `contracts/demo.json` and `web/src/contracts.ts` (owned by Code
   feedAgeSec, alert, cacheHits, ...diagnostics}`.
 - `GET /walk` serves the Antigravity manifest unchanged; six base tracks, optional Napier Malayalam
   `demoUrl`. No speech-generation endpoint exists.
-- `GET /crowd` → `{asOf, demoNow, records[]}` returning one primary normalized `CrowdRecord` per
+- `GET /crowd` → `{asOf, demoNow, records[], gpsCheckIns}` returning one primary normalized `CrowdRecord` per
   attraction (`qr_scan`, `computer_vision`, `geofencing`, `prediction`, `simulation`) along with its
   calibrated `thresholds` (`{lowMaxPct, moderateMaxPct}`) without summing overlapping sources.
 - `GET /crowd/{placeId}` → primary record plus auxiliary non-summed source diagnostics.
@@ -55,8 +54,14 @@ Source of truth: `contracts/demo.json` and `web/src/contracts.ts` (owned by Code
   SQLite `crowd_feedback`; retrains the Random Forest model (`sample_weight=35.0`), calibrates
   `attraction_sources.low_threshold` / `high_threshold`, and invalidates `places`, `crowd`, `forecast:`,
   and `slots:` caches.
-- `POST /crowd/ingest`, `POST /crowd/yolo/sample`, `POST /crowd/yolo/frame` (operator-only) and
-  `POST /crowd/geofence/ping` (session opt-in/simulated) feed `crowd_observations` and `crowd_change_log`.
+- `POST /crowd/ingest`, `POST /crowd/yolo/sample`, `POST /crowd/yolo/frame` and operator GPS demos
+  feed `crowd_observations` and `crowd_change_log`.
+- `POST /crowd/geofence/ping` accepts `{placeId, optIn, lng, lat, accuracy}` from a visitor session.
+  An inside fix with accuracy of 50 meters or better adds an active check-in for five minutes. The
+  accuracy radius must fit inside the venue polygon. Send `{placeId, optIn: false}` to remove it.
+  `GET /crowd/geofence/status` returns the visitor session’s active place ID. The public
+  `gpsCheckIns.byPlace` contains only per-venue counts. An operator can pass `simulatedVisitors`
+  to publish a demo reading. Demo readings only affect the occupancy demo.
 
 Errors are `{code, message}`; 401/403 for access, 409 for conflicts (`slot_blocked` when paused),
 422 for invalid input. Money is integer paise, dates are IST `YYYY-MM-DD`, timestamps are ISO 8601
@@ -100,3 +105,9 @@ $env:ROAMIQ_NATS_URL = 'nats://127.0.0.1:4222'
 ```
 
 Sign in to **Operator → Crowd Lab**, validate a scan, and check that the event mode is `nats-jetstream` and the published and consumed counts advance. Stop the broker, validate a second scan, and restart it. The pending change should publish from SQLite while the scan continues to count once. Use a fresh broker storage directory when starting a blank rehearsal.
+
+### Booking settings
+
+Under Operator desk → Booking settings, choose a maximum of 0–90 days ahead (inclusive, IST), 0–1,440 minutes of advance notice, weekly closures, a new-sales pause and City Pass availability. Defaults keep today and tomorrow available through the end of each slot, with no weekly closures. New dates use the demo timetable. Existing tickets, blocks and capacity edits survive changes.
+
+Operators read `GET /admin/booking-settings` and submit the returned `rules` object plus a reason to `PUT /admin/booking-settings`. Weekdays run from Monday (0) to Sunday (6). A stale revision returns HTTP 409. Changes appear in the audit log under `booking_rules`. The visitor API returns the active rules in `bookingRules` and checks them again at checkout.

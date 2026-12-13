@@ -6,7 +6,7 @@ import base64
 
 import cv2
 import numpy as np
-from conftest import mutate, role_client, slot_id
+from conftest import auth_visitor, mutate, role_client, slot_id
 from test_booking import book
 
 
@@ -36,7 +36,7 @@ def test_unified_crowd_schema_and_provenance(env):
 
 
 def test_anti_double_counting_preserves_primary_qr_source(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     op = role_client(env, "operator")
 
     # Ingest overlapping computer_vision and geofencing signals for Napier.
@@ -151,36 +151,51 @@ def test_random_forest_forecast_and_smart_booking_agent(env):
     assert "forecastOccupancyPercent" in slots_body["slots"][0]
 
 
-def test_gps_geofencing_opt_in_and_out(env):
+def test_gps_geofencing_opt_in_and_out(env, monkeypatch):
+    from app.services import geofence
+
     visitor = role_client(env, "visitor")
-    ping_in = mutate(
-        visitor,
-        "POST",
-        "/api/v1/crowd/geofence/ping",
-        json={"placeId": "palace", "optIn": True, "lng": 76.95810, "lat": 8.51068, "simulatedVisitors": 62},
-    )
-    assert ping_in.status_code == 200, ping_in.text
-    pin_data = ping_in.json()
-    assert pin_data["inside"] is True
-    assert pin_data["distanceMeters"] < 5.0
-    assert pin_data["optInVisitors"] == 1
-    assert pin_data["count"] == 63
-    assert pin_data["primary"]["source"] == "geofencing"
-    assert pin_data["primary"]["estimated"] is True
+    other = role_client(env, "visitor")
+    operator = role_client(env, "operator")
+    url = "/api/v1/crowd/geofence/ping"
+    status = "/api/v1/crowd/geofence/status"
+    palace = {"placeId": "palace", "lng": 76.95810, "lat": 8.51068, "accuracy": 12}
 
-    # /places reflects live geofencing occupancy for palace.
+    def check_ins():
+        return env.client.get("/api/v1/crowd").json()["gpsCheckIns"]["byPlace"]
+
+    assert check_ins() == {"palace": 0, "zoo": 0}
+    for _ in range(2):
+        assert mutate(visitor, "POST", url, json=palace).json()["inside"] is True
+    assert check_ins() == {"palace": 1, "zoo": 0}
+    assert visitor.get(status).json() == {"placeId": "palace"}
+    assert other.get(status).json() == {"placeId": None}
+    assert mutate(other, "POST", url, json=palace).json()["inside"] is True
+    assert check_ins()["palace"] == 2
+
+    # A second venue replaces the same session's previous check-in.
+    zoo = {"placeId": "zoo", "lng": 76.95554, "lat": 8.51029, "accuracy": 12}
+    assert mutate(visitor, "POST", url, json=zoo).json()["inside"] is True
+    assert check_ins() == {"palace": 1, "zoo": 1}
+    assert mutate(visitor, "POST", url, json={"placeId": "zoo", "optIn": False}).json()["inside"] is False
+    assert check_ins() == {"palace": 1, "zoo": 0}
+
+    # Live GPS participation is independent of the primary venue occupancy.
     palace_place = next(p for p in env.client.get("/api/v1/places").json()["places"] if p["id"] == "palace")
-    assert palace_place["occupancy"] == 63
-    assert palace_place["source"] == "geofencing"
+    assert palace_place["occupancy"] == 81
+    assert palace_place["source"] == "simulation"
+    demo = mutate(operator, "POST", url, json={"placeId": "palace", "simulatedVisitors": 62})
+    assert demo.status_code == 200
+    assert demo.json()["primary"]["dataClass"] == "simulated"
+    assert check_ins()["palace"] == 1
 
-    # Opting out removes this visitor's ping cleanly.
-    ping_out = mutate(
-        visitor,
-        "POST",
-        "/api/v1/crowd/geofence/ping",
-        json={"placeId": "palace", "optIn": False, "simulatedVisitors": 62},
-    )
-    assert ping_out.status_code == 200, ping_out.text
-    assert ping_out.json()["inside"] is False
-    assert ping_out.json()["optInVisitors"] == 0
-    assert ping_out.json()["count"] == 62
+    # Signing out ends a check-in immediately.
+    assert mutate(visitor, "POST", url, json=zoo).json()["inside"] is True
+    assert mutate(visitor, "DELETE", "/api/v1/session").status_code == 200
+    assert check_ins()["zoo"] == 0
+
+    # Expiry applies even while the primary crowd snapshot is cached.
+    expiry = env.store.scalar("SELECT expires_at FROM geofence_pings WHERE place_id='palace'")
+    monkeypatch.setattr(geofence.time, "time", lambda: expiry)
+    assert check_ins() == {"palace": 0, "zoo": 0}
+    assert other.get(status).json() == {"placeId": None}

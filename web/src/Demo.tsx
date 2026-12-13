@@ -19,8 +19,8 @@ import {
 import { QRCodeCanvas } from 'qrcode.react'
 import jsQR from 'jsqr'
 import './mapWorker'
-import { sample } from './data'
-import type { Place } from './contracts'
+import { sample, useFeed } from './data'
+import type { CrowdSnapshot, Place } from './contracts'
 import { detect, type Source } from './counter/detector'
 import { density } from './counter/count'
 import { MapView } from './explore/MapView'
@@ -49,7 +49,16 @@ function currentSection() {
 function DemoMap({ places: base }: { places: Place[] }) {
   const park = usePark(base)
   const { places } = park
+  const crowd = useFeed<CrowdSnapshot>('/crowd', sample.crowd)
+  const zooCrowd = crowd.data?.records.find((record) => record.placeId === 'zoo')
   const spots = catalog.map((s) => {
+    if (s.id === 'zoo' && zooCrowd)
+      return {
+        ...s,
+        syntheticOccupancy: zooCrowd.count,
+        capacity: zooCrowd.capacity,
+        syntheticLevel: zooCrowd.level ?? s.syntheticLevel,
+      }
     const p = places.find((p) => p.id === s.id)
     return p ? { ...s, syntheticOccupancy: p.occupancy, capacity: p.capacity, syntheticLevel: p.level } : s
   })
@@ -57,7 +66,7 @@ function DemoMap({ places: base }: { places: Place[] }) {
   const [city, setCity] = useState(false)
   const [selected, setSelected] = useState('napier')
   const [focus, setFocus] = useState<Place | (typeof spots)[number]>()
-  const choices = city ? spots : places
+  const choices = city ? spots : [...places, ...spots.filter((s) => s.id === 'zoo')]
   function choose(id: string) {
     if (id === 'zoo') openZoo(true)
     setSelected(id)

@@ -1,21 +1,21 @@
-"""P2 GPS geofencing for open public spaces (opt-in tracking + simulated visitors)."""
+"""Opt-in, short-lived GPS check-ins at mapped outdoor venues."""
 
 from __future__ import annotations
 
-import hashlib
 import math
+import time
 
-from .. import clock
+from .. import auth, clock
 from ..errors import ApiError
 from . import crowd
 
-# Approximate centers, bounding polygons and radii (meters) for open public spaces.
+CHECK_IN_MINUTES = 5
+MAX_ACCURACY_METERS = 50
+METERS_PER_DEGREE = math.pi * 6371000 / 180
+
+# Approximate polygons for venue-wide outdoor check-ins.
 GEOFENCE_ZONES: dict[str, dict] = {
     "palace": {
-        "name": "Kanakakkunnu Palace grounds",
-        "lng": 76.95810,
-        "lat": 8.51068,
-        "radiusMeters": 240.0,
         "polygon": [
             (76.9566, 8.5094),
             (76.9596, 8.5094),
@@ -23,22 +23,20 @@ GEOFENCE_ZONES: dict[str, dict] = {
             (76.9587, 8.5122),
             (76.9568, 8.5119),
         ],
-        "defaultSimulatedVisitors": 78,
         "capacity": 100,
     },
     "zoo": {
-        "name": "Thiruvananthapuram Zoo & Gardens",
-        "lng": 76.95500,
-        "lat": 8.51200,
-        "radiusMeters": 260.0,
         "polygon": [
             (76.9532, 8.5108),
+            (76.9550, 8.5108),
+            (76.95518, 8.50998),
+            (76.95595, 8.50998),
+            (76.95612, 8.5108),
             (76.9566, 8.5108),
             (76.9568, 8.5135),
             (76.9542, 8.5138),
             (76.9530, 8.5126),
         ],
-        "defaultSimulatedVisitors": 48,
         "capacity": 100,
     },
 }
@@ -63,88 +61,103 @@ def point_in_polygon(lng: float, lat: float, polygon: list[tuple[float, float]])
     return inside
 
 
-def haversine_meters(lng1: float, lat1: float, lng2: float, lat2: float) -> float:
-    """Great-circle distance in meters between two WGS84 points."""
-    r = 6371000.0
-    phi1, phi2 = math.radians(lat1), math.radians(lat2)
-    dphi = math.radians(lat2 - lat1)
-    dlambda = math.radians(lng2 - lng1)
-    a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
-    return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+def boundary_distance(lng: float, lat: float, polygon: list[tuple[float, float]]) -> float:
+    """Distance to the nearest edge using a local projection for these small polygons."""
+    lng_scale = METERS_PER_DEGREE * math.cos(math.radians(lat))
+    points = [((x - lng) * lng_scale, (y - lat) * METERS_PER_DEGREE) for x, y in polygon]
+    distances = []
+    for (x, y), (next_x, next_y) in zip(points, points[1:] + points[:1], strict=True):
+        dx, dy = next_x - x, next_y - y
+        fraction = max(0.0, min(1.0, -(x * dx + y * dy) / (dx * dx + dy * dy)))
+        distances.append(math.hypot(x + fraction * dx, y + fraction * dy))
+    return min(distances)
 
 
-def process_ping(store, cache, session_id: str, body) -> dict:
-    """Update anonymized opt-in polygon geofence state and publish aggregate occupancy."""
-    zone = GEOFENCE_ZONES.get(body.placeId)
+def _zone(place_id: str) -> dict:
+    zone = GEOFENCE_ZONES.get(place_id)
     if zone is None:
         supported = ", ".join(GEOFENCE_ZONES)
         raise ApiError(422, "geofence_unsupported", f"geofencing is configured only for open spaces ({supported})")
 
-    if body.lng is not None and body.lat is not None:
-        distance = haversine_meters(body.lng, body.lat, zone["lng"], zone["lat"])
-        in_zone = point_in_polygon(body.lng, body.lat, zone["polygon"])
-    else:
-        distance = 0.0 if body.optIn else zone["radiusMeters"] + 100.0
-        in_zone = bool(body.optIn)
+    return zone
 
-    inside = bool(body.optIn and in_zone)
-    session_hash = hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:24]
-    sim_count = (
-        int(body.simulatedVisitors)
-        if body.simulatedVisitors is not None
-        else int(zone["defaultSimulatedVisitors"])
-    )
 
-    with store.write() as (conn, _events):
-        if body.optIn:
+def check_in_counts(store) -> dict:
+    """Return live aggregates without caching them past check-in expiry."""
+    by_place = dict.fromkeys(GEOFENCE_ZONES, 0)
+    with store.read() as conn:
+        rows = conn.execute(
+            "SELECT place_id, COUNT(*) AS n FROM geofence_pings "
+            "WHERE inside=1 AND simulated=0 AND expires_at>? GROUP BY place_id",
+            (int(time.time()),),
+        ).fetchall()
+    for row in rows:
+        if row["place_id"] in by_place:
+            by_place[row["place_id"]] = row["n"]
+    return {"windowMinutes": CHECK_IN_MINUTES, "byPlace": by_place}
+
+
+def check_in_status(store, session_id: str) -> dict:
+    with store.read() as conn:
+        row = conn.execute(
+            "SELECT place_id FROM geofence_pings WHERE session_hash=? "
+            "AND inside=1 AND simulated=0 AND expires_at>? LIMIT 1",
+            (auth.session_fingerprint(session_id), int(time.time())),
+        ).fetchone()
+    return {"placeId": row["place_id"] if row else None}
+
+
+def process_ping(store, session_id: str, body) -> dict:
+    polygon = _zone(body.placeId)["polygon"]
+    inside = False
+    if body.optIn:
+        if body.lng is None or body.lat is None or body.accuracy is None:
+            raise ApiError(422, "gps_required", "A device location and its accuracy are required.")
+        if body.accuracy > MAX_ACCURACY_METERS:
+            raise ApiError(422, "gps_accuracy", "Location is too imprecise. Try again outdoors with precise location.")
+        if boundary_distance(body.lng, body.lat, polygon) <= body.accuracy:
+            raise ApiError(422, "gps_boundary", "Location overlaps the venue boundary. Try again farther inside.")
+        inside = point_in_polygon(body.lng, body.lat, polygon)
+
+    session_hash = auth.session_fingerprint(session_id)
+    with store.write() as (conn, events):
+        now = int(time.time())
+        conn.execute("DELETE FROM geofence_pings WHERE expires_at IS NULL OR expires_at <= ?", (now,))
+        if inside:
+            if conn.execute("SELECT 1 FROM sessions WHERE id=?", (session_id,)).fetchone() is None:
+                raise ApiError(401, "unauthorized", "A valid visitor session is required.")
+            conn.execute("DELETE FROM geofence_pings WHERE session_hash=?", (session_hash,))
             conn.execute(
-                "INSERT INTO geofence_pings(session_hash, place_id, inside, simulated, pinged_at) "
-                "VALUES(?,?,?,0,?) "
-                "ON CONFLICT(session_hash, place_id) DO UPDATE "
-                "SET inside=excluded.inside, pinged_at=excluded.pinged_at",
-                (session_hash, body.placeId, int(inside), clock.wall_iso()),
+                "INSERT INTO geofence_pings(session_hash, place_id, inside, pinged_at, expires_at) "
+                "VALUES(?,?,1,?,?)",
+                (session_hash, body.placeId, clock.wall_iso(), now + CHECK_IN_MINUTES * 60),
             )
+            events.append({"type": "refresh", "placeId": body.placeId, "source": "geofencing", "at": clock.wall_iso()})
         else:
-            conn.execute(
+            removed = conn.execute(
                 "DELETE FROM geofence_pings WHERE session_hash=? AND place_id=?",
                 (session_hash, body.placeId),
             )
-        opt_in_inside = conn.execute(
-            "SELECT COUNT(*) AS n FROM geofence_pings WHERE place_id=? AND inside=1",
-            (body.placeId,),
-        ).fetchone()["n"]
+            if removed.rowcount:
+                events.append(
+                    {"type": "refresh", "placeId": body.placeId, "source": "geofencing", "at": clock.wall_iso()}
+                )
+    return {"placeId": body.placeId, "inside": inside, "zoneMode": "polygon"}
 
-    total_count = min(zone["capacity"], max(0, sim_count + int(opt_in_inside)))
-    confidence = round(min(0.92, 0.72 + min(0.20, int(opt_in_inside) * 0.04)), 2)
 
-    ingest_res = crowd.record_observation(
+def publish_demo(store, cache, body) -> dict:
+    """Publish the operator's simulation without adding a live GPS check-in."""
+    zone = _zone(body.placeId)
+    sim_count = body.simulatedVisitors
+    count = min(zone["capacity"], sim_count + int(body.optIn))
+    result = crowd.record_observation(
         store,
         cache,
         place_id=body.placeId,
-        count=total_count,
+        count=count,
         capacity=zone["capacity"],
         source="geofencing",
-        confidence=confidence,
-        estimated=True,
-        details={
-            "zoneMode": "polygon",
-            "optInVisitors": int(opt_in_inside),
-            "simulatedVisitors": sim_count,
-            "radiusMeters": zone["radiusMeters"],
-        },
+        confidence=0.5,
+        details={"simulatedVisitors": sim_count, "simulatedCheckIns": int(body.optIn)},
     )
-
-    return {
-        "placeId": body.placeId,
-        "optIn": bool(body.optIn),
-        "inside": inside,
-        "zoneMode": "polygon",
-        "distanceMeters": round(distance, 1),
-        "optInVisitors": int(opt_in_inside),
-        "simulatedVisitors": sim_count,
-        "count": total_count,
-        "source": "geofencing",
-        "confidence": confidence,
-        "estimated": True,
-        "primary": ingest_res["primary"],
-    }
+    return {"count": count, "simulatedVisitors": sim_count, "primary": result["primary"]}

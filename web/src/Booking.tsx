@@ -32,6 +32,7 @@ interface Props {
   onBook: (id: StopId) => void
   onListen: (id: StopId) => void
   openWallet: (order: Booking) => void
+  openAccount: () => void
   back: () => void
 }
 export function BookingScreen(props: Props) {
@@ -75,10 +76,14 @@ export function BookingScreen(props: Props) {
           <span>~{props.place.waitMin} min wait</span>
         </div>
         {data && <Alternative {...props} schedule={data} />}
-        {spotMeta&&<details className="venue-info">
-          <summary>Hours &amp; counter fees</summary>
-          <p>{spotMeta.timings}</p><p>{spotMeta.closedDay}</p><p>{spotMeta.officialFee}</p>
-        </details>}
+        {spotMeta && (
+          <details className="venue-info">
+            <summary>Hours &amp; counter fees</summary>
+            <p>{spotMeta.timings}</p>
+            <p>{spotMeta.closedDay}</p>
+            <p>{spotMeta.officialFee}</p>
+          </details>
+        )}
       </aside>
       <div className="checkout stack">
         <div className="row apart">
@@ -89,13 +94,18 @@ export function BookingScreen(props: Props) {
           <span className="sub">All times in IST</span>
         </div>
         <div className="duo">
-          {props.days.map((d, i) => {
+          {props.days.slice(0, 2).map((d, i) => {
             const parts = dateLabel(d).split(' ')
             const wk = parts[0]?.replace(',', '') ?? ''
             const num = parts[1] ?? ''
             const mon = parts[2] ?? ''
             return (
-              <button key={d} className="btn date-tile" aria-pressed={i === props.day} onClick={() => props.setDay(i)}>
+              <button
+                key={d}
+                className="btn date-tile"
+                aria-pressed={i === props.day}
+                onClick={() => props.setDay(i)}
+              >
                 <small>{wk}</small>
                 <b>{num}</b>
                 <small>{mon}</small>
@@ -106,6 +116,31 @@ export function BookingScreen(props: Props) {
             )
           })}
         </div>
+        {props.days.length > 2 && (
+          <label>
+            Visit date · through {dateLabel(props.days.at(-1)!)}
+            <input
+              type="date"
+              min={props.days[0]}
+              max={props.days.at(-1)}
+              value={date}
+              onChange={(e) => {
+                const i = props.days.indexOf(e.target.value)
+                if (i >= 0) props.setDay(i)
+              }}
+            />
+          </label>
+        )}
+        {data?.bookingRules?.salesPaused ? (
+          <p className="error" role="status">
+            New bookings are paused. Existing tickets remain valid.
+          </p>
+        ) : data?.bookingRules && data.bookingRules.minNoticeMinutes > 0 ? (
+          <small>Book at least {data.bookingRules.minNoticeMinutes} minutes before entry.</small>
+        ) : null}
+        {data?.slots.some((slot) => slot.status === 'weekly_closure') && (
+          <p role="status">Closed on this weekday. Choose another visit date.</p>
+        )}
         {schedule.error && (
           <p className="error">
             Availability could not be refreshed.{' '}
@@ -117,9 +152,9 @@ export function BookingScreen(props: Props) {
         {data ? (
           <Chooser
             {...props}
-            pass={pass}
+            pass={pass && schedule.data?.bookingRules?.passEnabled !== false}
             toggle={toggle}
-            key={props.place.id + date}
+            key={props.place.id + date + String(schedule.data?.bookingRules?.passEnabled ?? true)}
             schedule={data}
             live={props.live && !!schedule.data && !schedule.error}
           />
@@ -181,6 +216,7 @@ function Chooser({
   live,
   places,
   openWallet,
+  openAccount,
   pass,
   toggle,
 }: Props & { schedule: Schedule; pass: boolean; toggle: (value: boolean) => void }) {
@@ -204,6 +240,7 @@ function Chooser({
     : undefined
   const mlAgentSlot = mlTargetOption?.slots[0]
   const single = schedule.slots.find((s) => s.placeId === place.id)
+  const signedInVisitor = session?.role === 'visitor' && !!session.authenticated
   const name = (id: string) => places.find((p) => p.id === id)?.name
   function reset() {
     setError('')
@@ -214,7 +251,15 @@ function Chooser({
     reset()
   }
   async function reserve() {
-    if (!selected?.ok || !session || !live || lock.current) return
+    if (
+      !selected?.ok ||
+      !session ||
+      session.role !== 'visitor' ||
+      !session.authenticated ||
+      !live ||
+      lock.current
+    )
+      return
     lock.current = true
     setBusy(true)
     reset()
@@ -247,7 +292,7 @@ function Chooser({
             key={String(p)}
             className="btn product"
             aria-pressed={pass === p}
-            disabled={busy}
+            disabled={busy || (p && schedule.bookingRules?.passEnabled === false)}
             onClick={() => {
               toggle(p)
               select(options(schedule, place.id, p).find((t) => t.ok)?.id)
@@ -258,9 +303,15 @@ function Chooser({
             <span className="grow">
               <span className="row apart">
                 <span>{p ? 'City pass' : 'Single entry'}</span>
-                {p && <em className="save-pill">Save ₹30</em>}
+                {p && (
+                  <em className="save-pill">
+                    {schedule.bookingRules?.passEnabled === false ? 'Paused' : 'Save ₹30'}
+                  </em>
+                )}
               </span>
-              <small>{p ? '₹130 · Napier + Gallery' : single && price(single.pricePaise) + ' · 1 venue'}</small>
+              <small>
+                {p ? '₹130 · Napier + Gallery' : single && price(single.pricePaise) + ' · 1 venue'}
+              </small>
             </span>
             <span className={'radio-dot ' + (pass === p ? 'on' : '')} aria-hidden="true">
               {pass === p && <Check size={12} />}
@@ -282,11 +333,14 @@ function Chooser({
           >
             <Sparkles size={13} />
             <span>
-              Smart Booking Agent (ML) · {time(mlAgentSlot.startsAt)} ({mlAgentSlot.forecastOccupancyPercent}% forecast)
+              Smart Booking Agent (ML) · {time(mlAgentSlot.startsAt)} ({mlAgentSlot.forecastOccupancyPercent}%
+              forecast)
             </span>
           </button>
         ) : (
-          <small>{single?.forecastOccupancyPercent !== undefined ? 'Est. & ML forecast' : 'Crowd estimates'}</small>
+          <small>
+            {single?.forecastOccupancyPercent !== undefined ? 'Est. & ML forecast' : 'Crowd estimates'}
+          </small>
         )}
       </div>
       <div className={pass ? 'duo pairs' : 'times'}>
@@ -311,8 +365,15 @@ function Chooser({
                 <small>
                   {slot.status === 'open'
                     ? slot.remaining + ' left'
-                    : ({ blocked: 'Paused', expired: 'Expired', full: 'Sold out' }[slot.status] ??
-                      'Unavailable')}
+                    : ({
+                        blocked: 'Paused',
+                        expired: 'Expired',
+                        full: 'Sold out',
+                        notice_required: 'Cutoff passed',
+                        sales_paused: 'Sales paused',
+                        outside_window: 'Outside booking window',
+                        weekly_closure: 'Weekly closure',
+                      }[slot.status] ?? 'Unavailable')}
                 </small>
               </span>
             ))}
@@ -331,7 +392,7 @@ function Chooser({
           <ChevronRight size={16} />
         </button>
       ) : (
-        <p className="error">No {pass ? 'pairs' : 'times'} available. Try the other date.</p>
+        <p className="error">No {pass ? 'pairs' : 'times'} available. Check another date or try later.</p>
       )}
       {selected?.ok ? (
         <section className="summary box">
@@ -365,6 +426,15 @@ function Chooser({
         <p className="error">Connect to the booking service to reserve.</p>
       ) : session?.role === 'operator' ? (
         <p>Open a visitor profile to book.</p>
+      ) : session && !session.authenticated ? (
+        <div className="account-banner row apart wrap" role="status">
+          <span className="sub">
+            Sign in or create an account to confirm your booking and save QR tickets.
+          </span>
+          <button type="button" className="btn primary" onClick={openAccount}>
+            Sign in to book
+          </button>
+        </div>
       ) : null}
       {error && (
         <p className="error" role="alert">
@@ -373,7 +443,7 @@ function Chooser({
       )}
       <button
         className="btn primary"
-        disabled={busy || conflict || !selected?.ok || !live || session?.role !== 'visitor'}
+        disabled={busy || conflict || !selected?.ok || !live || !signedInVisitor}
         onClick={reserve}
       >
         {busy ? 'Confirming…' : error && !conflict ? 'Retry booking' : 'Confirm booking'}

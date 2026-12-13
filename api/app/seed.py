@@ -97,6 +97,30 @@ def _slot_datetimes(day: str, start_min: int) -> tuple[str, str]:
     return clock.utc_iso(start_local), clock.utc_iso(start_local + timedelta(minutes=30))
 
 
+def ensure_inventory(conn, day: str) -> None:
+    """Create missing windows without reopening or resizing existing inventory."""
+    for place_id in ("napier", "gallery"):
+        conn.execute(
+            "INSERT OR IGNORE INTO date_blocks(place_id,day,blocked,reason,updated_at) VALUES(?,?,0,NULL,?)",
+            (place_id, day, clock.wall_iso()),
+        )
+        for index, (start_min, label) in enumerate(WINDOWS):
+            starts, ends = _slot_datetimes(day, start_min)
+            conn.execute(
+                "INSERT OR IGNORE INTO slots(id,place_id,day,starts_at,ends_at,start_min,capacity,wait_min,"
+                "blocked,block_reason) VALUES(?,?,?,?,?,?,12,?,0,NULL)",
+                (
+                    f"{place_id}-{day}-{label}",
+                    place_id,
+                    day,
+                    starts,
+                    ends,
+                    start_min,
+                    WAITS[place_id][index],
+                ),
+            )
+
+
 def ensure_attraction_sources(store) -> None:
     """Populate attraction_sources additively for databases created before hybrid crowd tracking."""
     with store.write() as (conn, _events):
@@ -141,26 +165,7 @@ def reset(settings, store, manifest: dict | None = None) -> dict:
         )
 
         for day in (day1, day2):
-            for place_id in ("napier", "gallery"):
-                conn.execute(
-                    "INSERT INTO date_blocks(place_id,day,blocked,reason,updated_at) VALUES(?,?,0,NULL,?)",
-                    (place_id, day, clock.wall_iso()),
-                )
-                for index, (start_min, label) in enumerate(WINDOWS):
-                    starts, ends = _slot_datetimes(day, start_min)
-                    conn.execute(
-                        "INSERT INTO slots(id,place_id,day,starts_at,ends_at,start_min,capacity,wait_min,"
-                        "blocked,block_reason) VALUES(?,?,?,?,?,?,12,?,0,NULL)",
-                        (
-                            f"{place_id}-{day}-{label}",
-                            place_id,
-                            day,
-                            starts,
-                            ends,
-                            start_min,
-                            WAITS[place_id][index],
-                        ),
-                    )
+            ensure_inventory(conn, day)
 
         for (place_id, start_min), count in SEEDED_ALLOCATIONS.items():
             label = next(index for minute, index in WINDOWS if minute == start_min)

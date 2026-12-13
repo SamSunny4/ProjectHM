@@ -15,6 +15,7 @@ from .. import auth, clock
 from ..errors import ApiError
 from ..models import CancelRequest, DayBlockRequest, ScanRequest, SlotPatch
 from ..services import admin, forecast, scans
+from ..services.policy import RuleChange, rules
 
 router = APIRouter(prefix="/admin", tags=["operator"])
 
@@ -187,3 +188,16 @@ def download_history(request: Request, operator: dict = Depends(auth.require_ope
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=synthetic-history.csv"},
     )
+
+
+@router.get("/booking-settings")
+def booking_settings(request: Request, operator: dict = Depends(auth.require_operator)) -> dict:
+    with request.app.state.store.read() as conn:
+        days = [row["day"] for row in conn.execute("SELECT DISTINCT day FROM slots ORDER BY day")]
+        return {"rules": rules(conn), "inventoryDays": days}
+
+
+@router.put("/booking-settings")
+def save_booking_settings(body: RuleChange, request: Request, operator: dict = Depends(auth.require_operator)) -> dict:
+    state = request.app.state
+    return admin.save_rules(state.store, state.cache, body, operator["visitor_id"])

@@ -21,7 +21,6 @@ import type {
   CrowdFeedbackStatus,
   CrowdSnapshot,
   ExploreProps,
-  GeofencePingResult,
   Schedule,
   Session,
   Snapshot,
@@ -33,6 +32,7 @@ import { BookingScreen } from './Booking'
 import { Wallet } from './Wallet'
 import { Admin, Scanner } from './Admin'
 import { AudioWalk } from './Walk'
+import { UrlMap } from './UrlMap'
 import { LoadingStage } from './Skeleton'
 
 const routes = [
@@ -90,9 +90,10 @@ const lastCrowd = localStorage.getItem('roamiq.crowd')
 export function App() {
   const [path, setPath] = useState(location.pathname)
   const [suggestions, setSuggestions] = useState(false)
-  const [day, setDay] = useState(0)
+  const [requestedDay, setDay] = useState(0)
   const pwa = usePwaInstall()
   const [session, setSession] = useState<Session | null>(null)
+  const [returnTo, setReturnTo] = useState<string | null>(null)
   const [order, setOrder] = useState<{ booking: Booking; owner: string }>()
   const [problem, setProblem] = useState('')
   const [attempt, retry] = useState(0)
@@ -112,11 +113,14 @@ export function App() {
   )
   const snapshot = feed.data ?? sample.places
   const crowdRecords = crowdFeed.data?.records ?? sample.crowd.records
+  const gpsCheckIns = crowdFeed.data?.gpsCheckIns
+  const gpsLive = online && !!crowdFeed.received && !crowdFeed.error
   const pendingRating = feedbackFeed.data?.pendingTickets?.[0]
   const { places, demoNow } = snapshot
   const id = path.split('/')[2] as StopId
   const place = places.find((p) => p.id === id && p.bookable) ?? places[0]
-  const days = [istDay(demoNow), istDay(demoNow, 1)]
+  const days = Array.from({length: (feed.data?.bookingRules?.maxDaysAhead ?? 1) + 1}, (_,i)=>istDay(demoNow,i))
+  const day = requestedDay < days.length ? requestedDay : 0
   const mapDay = useFeed<Schedule>(path === '/' ? '/slots?date=' + days[day] : null)
   const live = online && !!feed.received && !feed.error
   useEffect(() => {
@@ -137,6 +141,7 @@ export function App() {
     function navigate() {
       setSuggestions(false)
       setPath(location.pathname)
+      if (location.pathname !== '/account') setReturnTo(null)
       window.scrollTo(0, 0)
     }
     window.addEventListener('popstate', navigate)
@@ -175,15 +180,13 @@ export function App() {
   function book(stop: StopId) {
     go('/book/' + stop)
   }
+  function openAccount(nextPath?: string) {
+    setReturnTo(nextPath && nextPath.startsWith('/') ? nextPath : null)
+    go('/account')
+  }
   function listen(stop: StopId) {
     localStorage.setItem('roamiq.stopId', stop)
-    go('/walk')
-  }
-  async function pingGeofence(payload: { placeId: string; optIn: boolean; lng?: number; lat?: number }) {
-    if (!session || !online) return
-    const res = await api<GeofencePingResult>('/crowd/geofence/ping', 'POST', payload, session)
-    refresh()
-    return res
+    go('/walk?stop=' + stop)
   }
   return (
     <div className={'host ' + (path === '/' ? 'on-map' : '')}>
@@ -236,7 +239,7 @@ export function App() {
           <button
             className={'btn account-chip' + (session?.authenticated ? ' is-signed-in' : '')}
             aria-current={path === '/account' ? 'page' : undefined}
-            onClick={() => go('/account')}
+            onClick={() => openAccount()}
           >
             {session?.authenticated ? <UserCheck size={16} /> : <User size={16} />}
             <span>{session?.authenticated ? session.displayName || session.username || 'Account' : 'Sign in'}</span>
@@ -252,11 +255,11 @@ export function App() {
         pwa.showAutoBanner &&
         !(online && pendingRating && !promptDismissed && path !== '/wallet' && path !== '/account') && (
           <div role="status" className="install-prompt">
-            {pwa.canPrompt ? <Smartphone size={16} /> : <Share size={16} />}
+            {pwa.isIos ? <Share size={16} /> : <Smartphone size={16} />}
             <span>
               {pwa.canPrompt
                 ? 'Install Roamio for quick launch & offline walk.'
-                : 'Install Roamio: tap Share → Add to Home Screen.'}
+                : pwa.installHelp}
             </span>
             {pwa.canPrompt && (
               <button className="btn primary" onClick={() => void pwa.promptInstall()}>
@@ -314,7 +317,8 @@ export function App() {
               crowdRecords={crowdRecords}
               session={session}
               online={online}
-              onGeofencePing={session ? pingGeofence : undefined}
+              gpsCheckIns={gpsCheckIns}
+              gpsLive={gpsLive}
               isStale={!live}
               asOf={snapshot.asOf}
               availableIds={mapDay.data?.slots.filter(available).map((s) => s.placeId)}
@@ -322,7 +326,11 @@ export function App() {
               onListen={listen}
             />
           ) : isOperator ? (
-            <Admin {...{ session, setSession, places, days, online }} crowdRecords={crowdRecords} />
+            <Admin
+              {...{ session, setSession, places, days, online }}
+              crowdRecords={crowdRecords}
+              gpsCheckIns={gpsLive ? gpsCheckIns : undefined}
+            />
           ) : isScanner ? (
             <Scanner
               key={scannerDirection ?? 'both'}
@@ -336,6 +344,8 @@ export function App() {
               online={online}
               places={places}
               feedback={feedbackFeed.data}
+              returnTo={returnTo}
+              clearReturnTo={() => setReturnTo(null)}
               logout={logout}
               onNavigate={go}
             />
@@ -350,16 +360,19 @@ export function App() {
                 if (session) setOrder({ booking: b, owner: session.csrfToken })
                 go('/wallet')
               }}
+              openAccount={() => openAccount(path)}
               back={() => go('/')}
             />
           ) : path === '/wallet' ? (
             <Wallet
               {...{ session, places, online, logout }}
               feedback={feedbackFeed.data}
-              openAccount={() => go('/account')}
+              openAccount={() => openAccount()}
               order={order && order.owner === session?.csrfToken ? order.booking : undefined}
               book={() => go('/book')}
             />
+          ) : path === '/urls' ? (
+            <UrlMap onNavigate={go} />
           ) : (
             <div className="page">{routes.find((r) => r[0] === path)?.[1] ?? 'Explore'}</div>
           )}

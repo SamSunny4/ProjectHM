@@ -6,36 +6,6 @@
     {
       "type": "Feature",
       "properties": {
-        "kind": "route",
-        "id": "trivandrum-heritage-loop",
-        "label": "Illustrative walk",
-        "distanceKm": 0.95,
-        "estimatedWalkMin": 14
-      },
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [76.95515, 8.50893],
-          [76.95508, 8.50942],
-          [76.95505, 8.50998],
-          [76.95507, 8.51052],
-          [76.95513, 8.51105],
-          [76.95565, 8.51112],
-          [76.95632, 8.51104],
-          [76.95702, 8.51092],
-          [76.95762, 8.51080],
-          [76.95810, 8.51068],
-          [76.95782, 8.51015],
-          [76.95725, 8.50958],
-          [76.95655, 8.50918],
-          [76.95585, 8.50896],
-          [76.95515, 8.50893]
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
         "kind": "stop",
         "id": "napier",
         "order": 1,
@@ -45,7 +15,7 @@
       },
       "geometry": {
         "type": "Point",
-        "coordinates": [76.95515, 8.50893]
+        "coordinates": [76.95505, 8.509077]
       }
     },
     {
@@ -60,7 +30,7 @@
       },
       "geometry": {
         "type": "Point",
-        "coordinates": [76.95513, 8.51105]
+        "coordinates": [76.955278, 8.510841]
       }
     },
     {
@@ -75,7 +45,7 @@
       },
       "geometry": {
         "type": "Point",
-        "coordinates": [76.9581, 8.51068]
+        "coordinates": [76.958309, 8.510748]
       }
     }
   ]

@@ -1,3 +1,5 @@
+import { AudioSwitch, nearby, useAudioEnabled, useLocation, visitAnimal, visitEntrance } from './Location'
+import { getZooAudioStop } from './zooAudio'
 import { useRef, useEffect, useState, useMemo } from 'react'
 import { PawPrint, X, Users, ArrowRight, Plus, Minus } from 'lucide-react'
 import { entrance, quietChoice, stops, routesFrom, zooCrowd } from './zoo'
@@ -17,11 +19,24 @@ const labels: Record<string, string> = {
   'Butterfly park': 'Butterfly',
   Blackbuck: 'Buck',
 }
-export function ZooGuide({ close }: { close: () => void }) {
+export function ZooGuide({ close, pickLocation = false }: { close: () => void; pickLocation?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const pane = useRef<HTMLDivElement>(null)
   const [now, setNow] = useState(Date.now)
-  const [from, move] = useState<number>(entrance)
+  const current = nearby(useLocation())
+  const enabled = useAudioEnabled()
+  const [demo, setDemo] = useState(pickLocation)
+  const start = current.animal
+    ? (getZooAudioStop(current.animal).exhibitIndex ?? undefined)
+    : current.id === 'zoo'
+      ? entrance
+      : undefined
+  function move(index?: number) {
+    const exhibit = index !== undefined && index !== entrance ? getZooAudioStopByExhibit(index) : undefined
+    if (exhibit) visitAnimal(exhibit.id)
+    else visitEntrance(index === entrance ? 'zoo' : undefined)
+  }
+  const from = start ?? entrance
   const [visited, mark] = useState<number[]>([])
   const [choice, pick] = useState<number>()
   const [zoom, scale] = useState(1)
@@ -43,7 +58,11 @@ export function ZooGuide({ close }: { close: () => void }) {
   const routes = useMemo(() => routesFrom(from), [from])
   const best = quietChoice(rows, from, visited, routes)
   const target = choice === undefined ? best : rows[choice]
-  const targetAudio = target ? getZooAudioStopByExhibit(target.index) : undefined
+  const targetAudio = current.animal
+    ? getZooAudioStop(current.animal)
+    : choice !== undefined
+      ? getZooAudioStopByExhibit(choice)
+      : undefined
   const route = routes[target?.index ?? entrance].path
   const name = (i: number) => rows[i]?.species ?? 'Zoo entrance'
   const line = route.map((i) => points[i].join(',')).join(' ')
@@ -90,17 +109,19 @@ export function ZooGuide({ close }: { close: () => void }) {
               {pins && (
                 <>
                   <svg viewBox={'0 0 ' + width + ' ' + height} aria-hidden="true">
-                    <g fill="none" strokeLinejoin="round" strokeLinecap="round">
-                      <polyline points={line} stroke="white" strokeWidth="22" />
-                      <polyline points={line} stroke="#00534a" strokeWidth="15" />
-                      <polyline
-                        points={line}
-                        stroke="#a7ffd6"
-                        strokeWidth="6"
-                        strokeDasharray="9 19"
-                        className="zoo-flow"
-                      />
-                    </g>
+                    {start !== undefined && (
+                      <g fill="none" strokeLinejoin="round" strokeLinecap="round">
+                        <polyline points={line} stroke="white" strokeWidth="22" />
+                        <polyline points={line} stroke="#00534a" strokeWidth="15" />
+                        <polyline
+                          points={line}
+                          stroke="#a7ffd6"
+                          strokeWidth="6"
+                          strokeDasharray="9 19"
+                          className="zoo-flow"
+                        />
+                      </g>
+                    )}
                     {rows.map((r) => (
                       <g key={r.index}>
                         {Array.from({ length: Math.ceil(r.count / 3) }, (_, i) => {
@@ -122,14 +143,16 @@ export function ZooGuide({ close }: { close: () => void }) {
                         })}
                       </g>
                     ))}
-                    <circle
-                      cx={points[from][0]}
-                      cy={points[from][1]}
-                      r="17"
-                      fill="#195ed6"
-                      stroke="white"
-                      strokeWidth="6"
-                    />
+                    {start !== undefined && (
+                      <circle
+                        cx={points[from][0]}
+                        cy={points[from][1]}
+                        r="17"
+                        fill="#195ed6"
+                        stroke="white"
+                        strokeWidth="6"
+                      />
+                    )}
                   </svg>
                   {anchors && (
                     <ZooAnimals anchors={anchors} moving={moving} scene={layer.file === 'zoo-skeleton'} />
@@ -150,7 +173,13 @@ export function ZooGuide({ close }: { close: () => void }) {
                         top: ((anchors?.[r.index][3] ?? r.y) * 100) / height + '%',
                       }}
                       aria-pressed={r.index === target?.index}
-                      onClick={() => select(r.index)}
+                      onClick={() => {
+                        if (demo) {
+                          move(r.index)
+                          if (pickLocation) close()
+                          pick(undefined)
+                        } else select(r.index)
+                      }}
                       aria-label={r.species + ', ' + r.percent + '% occupied'}
                     >
                       <strong>{zoom === 1 || anchors ? (labels[r.species] ?? r.species) : r.species}</strong>
@@ -204,16 +233,23 @@ export function ZooGuide({ close }: { close: () => void }) {
               {moving ? 'Pause animals' : 'Animate animals'}
             </button>
           )}
+          <AudioSwitch />
+          {start === undefined && <small>Choose a starting point to see the suggested zoo route.</small>}
+          <label>
+            <input type="checkbox" checked={demo} onChange={(e) => setDemo(e.target.checked)} /> Demo · tap
+            map to set location
+          </label>
           <label>
             Walking from
             <select
-              value={from}
+              value={start ?? ''}
               onChange={(e) => {
-                move(+e.target.value)
+                move(e.target.value === '' ? undefined : +e.target.value)
                 pick(undefined)
                 scale(1)
               }}
             >
+              <option value="">Select current location</option>
               {stops.slice(0, entrance + 1).map((_, i) => (
                 <option key={i} value={i}>
                   {name(i)}
@@ -221,6 +257,14 @@ export function ZooGuide({ close }: { close: () => void }) {
               ))}
             </select>
           </label>
+          {enabled && targetAudio && (
+            <div>
+              <small>
+                {current.animal ? 'CURRENT AUDIO STOP' : 'AUDIO PREVIEW'} · {targetAudio.nameEn}
+              </small>
+              <ZooAudioStop compact stop={targetAudio} />
+            </div>
+          )}
           <label>
             Exhibit
             <select
@@ -248,21 +292,22 @@ export function ZooGuide({ close }: { close: () => void }) {
                 </strong>
                 <progress max={target.capacity} value={target.count} />
               </div>
-              {targetAudio && <ZooAudioStop compact stop={targetAudio} />}
             </>
           ) : (
             <strong>Visit complete · Return to the gate</strong>
           )}
-          <div className="zoo-steps">
-            {route
-              .filter((i) => i <= entrance || i === 40 || i === 28 || i === 31)
-              .map((i, k) => (
-                <span key={i}>
-                  {k > 0 && <ArrowRight size={13} />}
-                  {i === 40 ? 'Coffee shop' : i === 28 ? 'Lakeside' : i === 31 ? 'Lake bend' : name(i)}
-                </span>
-              ))}
-          </div>
+          {start !== undefined && (
+            <div className="zoo-steps">
+              {route
+                .filter((i) => i <= entrance || i === 40 || i === 28 || i === 31)
+                .map((i, k) => (
+                  <span key={i}>
+                    {k > 0 && <ArrowRight size={13} />}
+                    {i === 40 ? 'Coffee shop' : i === 28 ? 'Lakeside' : i === 31 ? 'Lake bend' : name(i)}
+                  </span>
+                ))}
+            </div>
+          )}
           {target &&
             (choice === undefined ? (
               <button
@@ -306,7 +351,7 @@ export function ZooGuide({ close }: { close: () => void }) {
             </span>
             <button
               onClick={() => {
-                move(entrance)
+                move(undefined)
                 mark([])
                 pick(undefined)
                 scale(1)

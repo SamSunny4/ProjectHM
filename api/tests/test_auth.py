@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from conftest import mutate, role_client
+from conftest import auth_visitor, mutate, role_client
 from fastapi.testclient import TestClient
 
 from app.config import Settings
@@ -68,8 +68,18 @@ def _login_response(env, password: str):
     )
 
 
+def test_guest_visitor_must_sign_in_to_book(env):
+    body = {"product": "single", "slotIds": [f"napier-{env.day1}-0"]}
+    assert env.client.post("/api/v1/bookings", json=body, headers={"Idempotency-Key": "anon"}).status_code == 401
+    guest = role_client(env, "visitor")
+    assert guest.get("/api/v1/session").json()["authenticated"] is False
+    denied = mutate(guest, "POST", "/api/v1/bookings", json=body, headers={"Idempotency-Key": "guest-deny"})
+    assert denied.status_code == 401
+    assert denied.json()["code"] == "auth_required"
+
+
 def test_csrf_required_for_booking(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     body = {"product": "single", "slotIds": [f"napier-{env.day1}-0"]}
     assert visitor.post("/api/v1/bookings", json=body, headers={"Idempotency-Key": "no-csrf"}).status_code == 403
     ok = mutate(

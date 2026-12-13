@@ -10,6 +10,7 @@ from datetime import datetime
 from .. import clock
 from ..errors import ApiError
 from ..security import token_hash
+from . import policy
 from .places import allocated, day_blocked
 
 
@@ -91,7 +92,13 @@ def create_booking(store, signer, session, body, idempotency_key: str | None, ca
                 raise ApiError(422, "invalid_pair", "this is not an eligible pass pairing")
 
         now = clock.demo_now(conn)
+        rules = policy.rules(conn)
+        if product == "pass" and not rules["passEnabled"]:
+            raise ApiError(409, "pass_disabled", "City Pass sales are paused. Choose single entry.")
         for slot in slots:
+            issue = policy.restriction(rules, slot, now)
+            if issue:
+                raise ApiError(409, issue, policy.MESSAGES[issue])
             if day_blocked(conn, slot["place_id"], slot["day"]) or slot["blocked"]:
                 # Public error hides the operator's reason.
                 raise ApiError(409, "slot_blocked", "Sales are paused for this time.")

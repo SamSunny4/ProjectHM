@@ -80,6 +80,7 @@ flowchart TB
   - `run_scan` verifies signatures, venue match, cancellation status, demo-clock time windows (`clock.py`), and one-way ticket transitions (`issued` → `entered` → `exited`), writing accepted/rejected events to `scan_ledger`.
 - **Hybrid Crowd Engine & ML Forecasting ([services/crowd.py](../api/app/services/crowd.py), [services/forecast.py](../api/app/services/forecast.py), [services/places.py](../api/app/services/places.py)):**
   - **Anti-double-counting:** Each attraction resolves one primary source from `attraction_sources` (`qr_scan` for Napier/Gallery, `computer_vision` for Zoo, `geofencing` with `simulation` fallback for Kanakakkunnu Palace). Overlapping auxiliary feeds are stored separately in `crowd_observations`.
+  - **GPS participation:** The browser requests a fresh fix on demand at the Palace grounds and Zoo & Gardens. The server validates it against the approximate outdoor polygon and stores the venue, expiry and hashed session ID. Each session can have one active check-in. The crowd feed reports the five-minute aggregates independently of primary occupancy and demo observations.
   - **Random Forest Forecast:** Trains a 40-tree `RandomForestRegressor` on `synthetic_history` (`180` days × `24` hours × `4` venues) combined with `crowd_feedback` visitor ratings (`sample_weight = 35.0`), incorporating weather (`conditions.py` / Open-Meteo), Kerala holidays, and operator `venue_events`.
   - **Threshold Calibration:** Visitor post-sightseeing ratings (`crowd_feedback`) compare perceived crowdness (`15% / 30% / 55% / 78% / 95%`) against `sensor_occupancy_pct` at visit time, shifting per-venue `low_threshold` (`[15, 60]`) and `high_threshold` (`[low + 15, 92]`) in `attraction_sources`. Both backend level evaluation (`places.py`, `crowd.py`, `scans.py`, `forecast.py`) and frontend map display (`Explore.tsx`) use these per-venue thresholds.
 
@@ -92,7 +93,7 @@ flowchart TB
 | **SQLite** | `places`, `slots`, `date_blocks` | Venues, 30-min IST booking windows, capacity, and operator blocks |
 | **SQLite** | `bookings`, `tickets` | Confirmed/cancelled orders (`visitor_id`, `idempotency_key`) and signed QR ticket states (`issued`/`entered`/`exited`/`cancelled`) |
 | **SQLite** | `scan_ledger`, `audit_log` | Immutable gate scan log and operator audit trail |
-| **SQLite** | `attraction_sources`, `crowd_observations`, `geofence_pings` | Primary crowd source config, calibrated `low_threshold`/`high_threshold`, sensor readings, and anonymized polygon check-ins |
+| **SQLite** | `attraction_sources`, `crowd_observations`, `geofence_pings` | Primary crowd source config, calibrated `low_threshold`/`high_threshold`, sensor readings, and expiring polygon check-ins keyed by hashed session |
 | **SQLite** | `synthetic_history`, `venue_events`, `crowd_feedback` | 180-day synthetic training dataset, scheduled events, and post-sightseeing user crowdness ratings |
 | **SQLite** | `change_log`, `crowd_change_log`, `meta` | CDC outbox tables populated by SQLite `AFTER INSERT` triggers, plus `demo_now_utc` / seed metadata |
 | **TinyDB** | `walk` (`guide.json`) | Validated bilingual 3-stop audio walk manifest (`api/app/walk.py`) |

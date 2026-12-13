@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 
 from .. import clock
+from ..config import IST
 from ..errors import ApiError
+from ..seed import ensure_inventory
 from . import crowd, forecast
 from .places import allocated, occupancy
+from .policy import rules
 
 
 def _qr_status(status: str) -> str:
@@ -351,3 +355,28 @@ def metrics_snapshot(store, cache, bus, metrics, now) -> dict:
         "crowdSources": crowd.summary_by_class(store, now),
         "forecastModel": metadata,
     }
+
+
+def save_rules(store, cache, body, actor):
+    reason = body.reason.strip()
+    if not reason:
+        raise ApiError(422, "missing_reason", "Enter a reason.")
+    with store.write() as (conn, events):
+        before = rules(conn)
+        if before["revision"] != body.revision:
+            raise ApiError(409, "stale_rules", "Booking settings changed. Go back and review the latest values.")
+        after = body.model_dump(exclude={"reason"})
+        after["closedWeekdays"] = sorted(set(after["closedWeekdays"]))
+        after["revision"] += 1
+        today = clock.demo_now(conn).astimezone(IST).date()
+        for offset in range(after["maxDaysAhead"] + 1):
+            ensure_inventory(conn, (today + timedelta(days=offset)).isoformat())
+        conn.execute(
+            "INSERT INTO meta(key,value) VALUES('booking_rules',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (json.dumps(after),),
+        )
+        _audit(conn, actor, "booking_rules", "booking_rules", reason, before, after)
+        events.append({"type": "refresh", "at": clock.wall_iso()})
+    cache.invalidate("places")
+    cache.invalidate("slots:")
+    return after

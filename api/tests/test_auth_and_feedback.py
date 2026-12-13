@@ -11,15 +11,16 @@ from app import auth
 from app.services import forecast
 
 
-def test_register_login_and_guest_booking_migration(env):
-    # Guest books a ticket first.
+def test_guest_blocked_until_register_and_login_persists_wallet(env):
+    # Guest session cannot book until signed in or registered.
     guest = role_client(env, "visitor")
     sid = slot_id(env, env.day1, "napier", "0")
-    booked = book(guest, env.day1, "single", [sid], "guest-to-user")
-    assert booked.status_code == 200, booked.text
-    ref = booked.json()["ref"]
+    denied = book(guest, env.day1, "single", [sid], "guest-denied")
+    assert denied.status_code == 401
+    assert denied.json()["code"] == "auth_required"
+    assert guest.get("/api/v1/me/bookings").json()["bookings"] == []
 
-    # Registering while holding the guest session migrates the booking to the new account.
+    # Registering upgrades the visitor session and enables booking.
     reg = mutate(
         guest,
         "POST",
@@ -33,6 +34,10 @@ def test_register_login_and_guest_booking_migration(env):
     assert reg_body["username"] == "asha_nair"
     assert reg_body["displayName"] == "Asha Nair"
     guest.csrf = reg_body["csrfToken"]
+
+    booked = book(guest, env.day1, "single", [sid], "user-booked")
+    assert booked.status_code == 200, booked.text
+    ref = booked.json()["ref"]
 
     wallet = guest.get("/api/v1/me/bookings").json()["bookings"]
     assert [b["ref"] for b in wallet] == [ref]

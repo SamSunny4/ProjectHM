@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from conftest import mutate, role_client, slot_id
+from conftest import auth_visitor, mutate, role_client, slot_id
 from test_booking import book
 
 from app import clock
@@ -29,7 +29,7 @@ def _occupancy(env, place_id):
 
 
 def test_entry_replay_exit(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     op = role_client(env, "operator")
     ticket = _book_napier(env, visitor)
     assert _occupancy(env, "napier")["occupancy"] == 74
@@ -61,7 +61,7 @@ def test_entry_replay_exit(env):
 
 
 def test_wrong_venue_and_early_entry(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     op = role_client(env, "operator")
     nap = _book_napier(env, visitor)
     assert _scan(op, nap["qrToken"], place="gallery").json()["code"] == "wrong_venue"
@@ -76,14 +76,14 @@ def test_wrong_venue_and_early_entry(env):
 def test_tampered_and_unknown_tokens(env):
     op = role_client(env, "operator")
     assert _scan(op, "a.b.c-not-signed").json()["code"] == "invalid_signature"
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     ticket = _book_napier(env, visitor)
     broken = ticket["qrToken"][:-2] + "xx"
     assert _scan(op, broken).json()["accepted"] is False
 
 
 def test_expired_entry_but_exit_allowed(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     op = role_client(env, "operator")
     ticket = _book_napier(env, visitor)
     with env.store.write() as (conn, _):
@@ -95,7 +95,7 @@ def test_expired_entry_but_exit_allowed(env):
 
 
 def test_canceled_ticket_rejected(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     op = role_client(env, "operator")
     ticket = _book_napier(env, visitor)
     cancelled = mutate(
@@ -118,7 +118,7 @@ def test_three_rejections_raise_alert(env):
 
 
 def test_cdc_change_log_records_only_accepted(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     op = role_client(env, "operator")
     ticket = _book_napier(env, visitor)
     _scan(op, ticket["qrToken"])

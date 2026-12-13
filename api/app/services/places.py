@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from .. import clock
-from . import crowd, forecast
+from . import crowd, forecast, policy
 
 
 def allocated(conn, slot_id: str) -> int:
@@ -53,14 +53,14 @@ def day_blocked(conn, place_id: str, day: str) -> bool:
     return bool(row and row["blocked"])
 
 
-def slot_status(conn, slot, now: datetime) -> str:
+def slot_status(conn, slot, now: datetime, rules=None) -> str:
     if day_blocked(conn, slot["place_id"], slot["day"]) or slot["blocked"]:
         return "blocked"
     if allocated(conn, slot["id"]) >= slot["capacity"]:
         return "full"
     if now > datetime.fromisoformat(slot["ends_at"].replace("Z", "+00:00")):
         return "expired"
-    return "open"
+    return policy.restriction(rules or policy.rules(conn), slot, now) or "open"
 
 
 def _place_row(conn, place, now: datetime) -> dict:
@@ -102,6 +102,7 @@ def places_snapshot(store, cache, now: datetime) -> dict:
             return {
                 "asOf": clock.wall_iso(),
                 "demoNow": clock.utc_iso(now),
+                "bookingRules": policy.rules(conn),
                 "places": [_place_row(conn, p, now) for p in places],
             }
 
@@ -110,6 +111,8 @@ def places_snapshot(store, cache, now: datetime) -> dict:
 
 def pass_pairs(conn, day: str, eligible_only: bool = False) -> list[dict]:
     pairs = []
+    rules = policy.rules(conn)
+    now = clock.demo_now(conn)
     for label, am, pm in (("am", "0", "1"), ("pm", "2", "3")):
         first = f"napier-{day}-{am}"
         second = f"gallery-{day}-{pm}"
@@ -119,13 +122,7 @@ def pass_pairs(conn, day: str, eligible_only: bool = False) -> list[dict]:
         ).fetchall()
         if len(rows) != 2:
             continue
-        eligible = all(
-            not r["blocked"]
-            and not day_blocked(conn, r["place_id"], day)
-            and allocated(conn, r["id"]) < r["capacity"]
-            and clock.demo_now(conn) <= datetime.fromisoformat(r["ends_at"].replace("Z", "+00:00"))
-            for r in rows
-        )
+        eligible = rules["passEnabled"] and all(slot_status(conn, r, now, rules) == "open" for r in rows)
         if eligible_only and not eligible:
             continue
         by_id = {r["id"]: r for r in rows}
@@ -235,6 +232,7 @@ def slots_snapshot(store, cache, day: str, now: datetime) -> dict:
             eligible_pairs = pass_pairs(conn, day, eligible_only=True)
             return {
                 "date": day,
+                "bookingRules": policy.rules(conn),
                 "demoNow": clock.utc_iso(now),
                 "slots": items,
                 "passPairs": eligible_pairs,

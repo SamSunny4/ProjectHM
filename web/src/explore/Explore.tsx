@@ -1,3 +1,4 @@
+import { WalkingDirections } from './Location'
 import { useMemo, useState, useRef } from 'react'
 import {
   Box,
@@ -26,6 +27,7 @@ import { Suggestions } from './Suggestions'
 import { usePark } from './park'
 import { ZooGuide } from './ZooGuide'
 import { CrowdRatingCard } from '../CrowdRating'
+import { GpsCheckIn } from './GpsCheckIn'
 import './Explore.css'
 export interface ExtendedExploreProps extends ExploreProps {
   suggestions?: boolean
@@ -41,7 +43,7 @@ const SPOT_CATEGORIES: ReadonlyArray<'All' | SpotCategory> = [
   'Sacred',
 ]
 
-function sourceLabel(rec?: { source?: string; confidence?: number; estimated?: boolean }): {
+function sourceLabel(rec?: Partial<CrowdRecord>): {
   text: string
   tone: 'measured' | 'estimated' | 'simulated'
 } {
@@ -54,6 +56,7 @@ function sourceLabel(rec?: { source?: string; confidence?: number; estimated?: b
     return { text: `Estimated · YOLO CV${pct}`, tone: 'estimated' }
   }
   if (src === 'geofencing') {
+    if (rec?.dataClass === 'simulated') return { text: 'Simulated · GPS demo', tone: 'simulated' }
     return { text: `Estimated · GPS geofence${pct}`, tone: 'estimated' }
   }
   if (src === 'prediction') {
@@ -82,7 +85,8 @@ export function Explore({
   crowdRecords,
   session,
   online = true,
-  onGeofencePing,
+  gpsCheckIns,
+  gpsLive,
 }: ExtendedExploreProps) {
   const park = usePark(base, crowdRecords?.find((r) => r.placeId === 'palace')?.source)
   const { places } = park
@@ -90,18 +94,13 @@ export function Explore({
   const [ratingOpen, setRatingOpen] = useState(false)
   const [scope, setScope] = useState<'walk' | 'city'>('walk')
   const [category, setCategory] = useState<'All' | SpotCategory>('All')
-  const [selectedId, setSelectedId] = useState<StopId>(() => places[0]?.id ?? 'napier')
+  const [selectedId, setSelectedId] = useState<StopId | 'zoo'>(() => places[0]?.id ?? 'napier')
   const [selectedCitySpotId, setSelectedCitySpotId] = useState<string>('napier')
   const [show3DModal, setShow3DModal] = useState<boolean>(false)
   const [modalTab, setModalTab] = useState<'3d' | 'inside'>('3d')
   const [query, setQuery] = useState<string>('')
-  const [geoState, setGeoState] = useState<{ optIn: boolean; busy: boolean; note: string }>({
-    optIn: false,
-    busy: false,
-    note: '',
-  })
-  const effectiveSelectedId = useMemo<StopId>(() => {
-    if (places.some((p) => p.id === selectedId)) return selectedId
+  const effectiveSelectedId = useMemo(() => {
+    if (selectedId === 'zoo' || places.some((p) => p.id === selectedId)) return selectedId
     return places[0]?.id ?? 'napier'
   }, [places, selectedId])
 
@@ -149,37 +148,6 @@ export function Explore({
     [selectedPlace, places, availableIds],
   )
 
-  const toggleGeofenceOptIn = async (placeId: string, fallbackLng: number, fallbackLat: number) => {
-    if (!onGeofencePing || geoState.busy) return
-    const nextOptIn = !geoState.optIn
-    setGeoState({ optIn: geoState.optIn, busy: true, note: '' })
-    let lng = fallbackLng
-    let lat = fallbackLat
-    if (nextOptIn && typeof navigator !== 'undefined' && navigator.geolocation) {
-      try {
-        const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 2000 }),
-        )
-        lng = pos.coords.longitude
-        lat = pos.coords.latitude
-      } catch {
-        // Headless or denied geolocation falls back to the open-space demo anchor.
-      }
-    }
-    try {
-      const res = await onGeofencePing({ placeId, optIn: nextOptIn, lng, lat })
-      setGeoState({
-        optIn: nextOptIn,
-        busy: false,
-        note: nextOptIn
-          ? `GPS opt-in active (${res?.inside ? 'inside zone' : 'near zone'}) · ${res?.count ?? ''}`
-          : 'GPS check-in stopped',
-      })
-    } catch {
-      setGeoState({ optIn: geoState.optIn, busy: false, note: 'Geofence update failed' })
-    }
-  }
-
   const [focus, setFocus] = useState<{ lng: number; lat: number }>()
   const [searching, setSearching] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -194,7 +162,19 @@ export function Explore({
   const active = city
     ? (spots.find((s) => s.id === selectedCitySpotId) ?? spots[0])
     : liveCitySpots.find((s) => s.id === effectiveSelectedId)!
-  const source = sourceLabel(crowdByPlace.get(active.id) ?? (!city ? selectedPlace : undefined))
+  const atZoo = active.id === 'zoo'
+  const walkPlace = city || atZoo ? undefined : selectedPlace
+  const source = sourceLabel(crowdByPlace.get(active.id) ?? walkPlace)
+  const gps = gpsCheckIns && active.id in gpsCheckIns.byPlace && (
+    <GpsCheckIn
+      key={active.id + ':' + session?.csrfToken}
+      placeId={active.id}
+      count={gpsLive ? gpsCheckIns.byPlace[active.id] : undefined}
+      windowMinutes={gpsCheckIns.windowMinutes}
+      online={online}
+      session={session}
+    />
+  )
   const search = query.trim().toLowerCase()
   const matches = liveCitySpots
     .filter((s) => (s.name + ' ' + s.area + ' ' + s.category).toLowerCase().includes(search))
@@ -226,8 +206,11 @@ export function Explore({
     sheet.current?.scrollTo(0, 0)
   }
   function choose(spot: TrivandrumSpot) {
-    switchScope(spot.coreStopId ? 'walk' : 'city')
-    if (spot.coreStopId) selectStop(spot.coreStopId)
+    switchScope(spot.coreStopId || spot.id === 'zoo' ? 'walk' : 'city')
+    if (spot.id === 'zoo') {
+      setSelectedId('zoo')
+      setFocus(spot)
+    } else if (spot.coreStopId) selectStop(spot.coreStopId)
     else selectCity(spot)
   }
   function viewer(tab: '3d' | 'inside') {
@@ -285,10 +268,10 @@ export function Explore({
       </button>
     </div>
   )
-  const activeThresholds = crowdByPlace.get(active.id)?.thresholds ?? (!city ? selectedPlace.thresholds : undefined)
-  const level = city ? active.syntheticLevel : selectedPlace.level
-  const count = city ? active.syntheticOccupancy : selectedPlace.occupancy
-  const capacity = city ? (crowdByPlace.get(active.id)?.capacity ?? 100) : selectedPlace.capacity
+  const activeThresholds = crowdByPlace.get(active.id)?.thresholds ?? walkPlace?.thresholds
+  const level = walkPlace?.level ?? active.syntheticLevel
+  const count = walkPlace?.occupancy ?? active.syntheticOccupancy
+  const capacity = walkPlace?.capacity ?? active.capacity ?? 100
   const stats = (
     <div className={'crowd ' + level}>
       <div className="crowd-line">
@@ -302,7 +285,7 @@ export function Explore({
         </span>
         <span className="wait">
           <Clock size={15} />
-          {city ? active.syntheticWaitMin : selectedPlace.waitMin} min wait
+          {walkPlace?.waitMin ?? active.syntheticWaitMin} min wait
         </span>
       </div>
       <div className="crowd-meter">
@@ -336,10 +319,10 @@ export function Explore({
         spots={spots}
         focus={focus}
         onSelect={(id) => {
-          const spot = spots.find((s) => s.id === id)
-          if (city) {
-            if (spot) selectCity(spot)
-          } else selectStop(id as StopId)
+          const spot = liveCitySpots.find((s) => s.id === id)
+          if (spot?.id === 'zoo') choose(spot)
+          else if (city && spot) selectCity(spot)
+          else if (spot?.coreStopId) selectStop(spot.coreStopId)
         }}
       >
         <div className={'map-bar' + (searching ? ' searching' : '')}>
@@ -433,7 +416,7 @@ export function Explore({
           <h1>{city ? 'Trivandrum' : 'Museum Quarter'}</h1>
           <div>
             <Footprints size={16} />
-            {city ? 'Kerala, India' : places.length + ' stops · 0.95 km · 14 min walk'}
+            {city ? 'Kerala, India' : places.length + ' stops'}
           </div>
         </header>
         {!city ? (
@@ -459,47 +442,37 @@ export function Explore({
               ))}
             </div>
             <div className="riq-card-main">
-              <div className="venue-photo">
-                <img
-                  key={active.id}
-                  src={'/map/' + active.id + '-hero.jpg'}
-                  alt={selectedPlace.name}
-                  onError={(e) => {
-                    const fallback = PLACE_META[effectiveSelectedId].imageUrl
-                    if (!e.currentTarget.src.endsWith(fallback)) e.currentTarget.src = fallback
-                  }}
-                />
-                {viewButtons}
-              </div>
+              {walkPlace && (
+                <div className="venue-photo">
+                  <img
+                    key={active.id}
+                    src={'/map/' + active.id + '-hero.jpg'}
+                    alt={walkPlace.name}
+                    onError={(e) => {
+                      const fallback = PLACE_META[walkPlace.id].imageUrl
+                      if (!e.currentTarget.src.endsWith(fallback)) e.currentTarget.src = fallback
+                    }}
+                  />
+                  {viewButtons}
+                </div>
+              )}
               <div className="venue-heading">
-                <h2>{selectedPlace.name}</h2>
+                <h2>{active.name}</h2>
                 <div>
                   <MapPin size={15} />
-                  {PLACE_META[effectiveSelectedId].subtitle}
+                  {walkPlace ? PLACE_META[walkPlace.id].subtitle : 'Zoo entrance · Museum Compound'}
                 </div>
               </div>
               {stats}
             </div>
             {actions}
-            {!selectedPlace.bookable && (
-              <div className="geo">
-                <span>Free grounds entry · No ticket needed</span>
-                {onGeofencePing && (
-                  <button
-                    className="btn"
-                    disabled={geoState.busy}
-                    onClick={() =>
-                      toggleGeofenceOptIn(selectedPlace.id, selectedPlace.lng, selectedPlace.lat)
-                    }
-                  >
-                    <MapPin size={15} />
-                    {geoState.optIn ? 'Leave GPS geofence' : 'Opt-in GPS check-in'}
-                  </button>
-                )}
-                {geoState.note && <span role="status">{geoState.note}</span>}
-              </div>
+            {atZoo && viewButtons}
+            {walkPlace && !walkPlace.bookable && (
+              <div className="geo">Free grounds entry · No ticket needed</div>
             )}
-            {quieter && (
+            {gps}
+            <WalkingDirections selected={active.id} />
+            {walkPlace && quieter && (
               <button className="riq-quieter-box" onClick={() => selectStop(quieter.place.id)}>
                 <img src={'/map/' + quieter.place.id + '-hero.jpg'} alt="" />
                 <span>
@@ -520,7 +493,7 @@ export function Explore({
                   <CrowdRatingCard
                     key={active.id}
                     placeId={active.id}
-                    placeName={selectedPlace.name}
+                    placeName={active.name}
                     session={session}
                     online={online}
                     compact
@@ -528,11 +501,13 @@ export function Explore({
                 )}
               </div>
             )}
-            <button className="garden-link" onClick={() => openZoo(true)}>
-              <Trees size={17} />
-              Zoo & Gardens
-              <ChevronRight size={17} />
-            </button>
+            {!atZoo && (
+              <button className="garden-link" onClick={() => openZoo(true)}>
+                <Trees size={17} />
+                Zoo & Gardens
+                <ChevronRight size={17} />
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -561,6 +536,8 @@ export function Explore({
                 {active.category} · {active.area}
               </small>
               {stats}
+              {gps}
+              <WalkingDirections selected={active.id} />
               <p>{active.summary}</p>
               {viewButtons}
               {actions}

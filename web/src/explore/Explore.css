@@ -673,6 +673,51 @@
   width: 80px;
   height: 80px;
 }
+.zoo-entrance-pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+  box-shadow: 0 2px 5px #122e3759;
+}
+.zoo-entrance-pin.flat-zoo-entrance {
+  position: absolute;
+  transform: translate(-50%, -100%);
+}
+.zoo-entrance-pin .pin-caption {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-20%);
+  padding: 5px 7px;
+  box-shadow: 0 2px 7px #123e3026;
+  font-size: 11px;
+  font-weight: 750;
+}
+.zoo-entrance-pin[aria-pressed='true'] .pin-caption {
+  background: var(--accent);
+  color: white;
+}
+@container (max-width:375px) {
+  .zoo-entrance-pin .pin-caption {
+    left: calc(100% + 39px);
+    transform: none;
+  }
+  .zoo-entrance-pin .pin-caption::before {
+    position: absolute;
+    top: 2px;
+    right: 100%;
+    width: 39px;
+    height: 1px;
+    background: var(--accent);
+    content: '';
+  }
+}
 .riq-svg-pin,
 .flat-spot {
   position: absolute;
@@ -1297,4 +1342,25 @@
   border: 1.5px solid white;
   box-shadow: 0 1px 2px #123e3045;
   cursor: pointer;
+}
+
+.walking-dialog {
+  max-width: min(92vw, 360px);
+  border: 0;
+  border-radius: 18px;
+  padding: 22px;
+  color: var(--text);
+}
+.walking-dialog::backdrop { background: #092e3066; }
+.walking-dialog > button { margin-top: 14px; }
+
+.route-overlay {position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+.map-frame.picking :is(.maplibregl-canvas,.riq-svg-fallback) {cursor:crosshair}
+.route-summary {position:absolute;z-index:4;left:var(--edge);bottom:35px;display:flex;align-items:center;background:white;color:#153e37;border:1px solid #aec9f2;border-radius:14px;box-shadow:0 3px 12px #142e4429;padding:6px 9px;max-width:calc(100% - 90px)}
+.route-summary button {display:grid;text-align:left;color:inherit;background:none;border:0;padding:5px;min-width:0}
+.route-summary b {color:#164db1;font-size:14px}
+.route-summary small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:12px}
+.walking-dialog > .btn {margin-right:6px}
+@container (max-height:465px) or (max-width:520px) {
+  .route-summary {left:8px;bottom:75px;padding:3px 6px;max-width:calc(100% - 16px)}
 }

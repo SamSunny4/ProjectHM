@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import cv2
 import numpy as np
-from conftest import mutate, role_client, slot_id
+from conftest import auth_visitor, mutate, role_client, slot_id
 from fastapi.testclient import TestClient
 from test_scans import _book_napier, _scan
 
@@ -72,7 +72,7 @@ class _FakeNatsClient:
 
 
 def test_jetstream_cdc_recovery_and_consumer_replay(env):
-    visitor = role_client(env, "visitor")
+    visitor = auth_visitor(env)
     op = role_client(env, "operator")
 
     # 1. Start with broker offline -> writes still commit locally to change_log & crowd_change_log (published=0).
@@ -131,7 +131,7 @@ def test_jetstream_cdc_recovery_and_consumer_replay(env):
 
     # 3. If broker pauses again during publish, rows remain unpublished (published=0) until recovery.
     fake_js.fail_publish = True
-    visitor2 = role_client(env, "visitor")
+    visitor2 = auth_visitor(env)
     ticket2 = _book_napier(env, visitor2, index="0")
     assert _scan(op, ticket2["qrToken"]).json()["accepted"] is True
     assert asyncio.run(flush_cdc_once(env.store, bus, client_factory=live_factory)) == 0
@@ -186,37 +186,37 @@ def test_geofence_polygon_boundary_and_no_raw_coordinates_stored(env):
     assert geofence.point_in_polygon(76.95810, 8.51068, geofence.GEOFENCE_ZONES["palace"]["polygon"]) is True
     assert geofence.point_in_polygon(76.94000, 8.48000, geofence.GEOFENCE_ZONES["palace"]["polygon"]) is False
 
-    outside = mutate(
-        visitor,
-        "POST",
-        "/api/v1/crowd/geofence/ping",
-        json={"placeId": "palace", "optIn": True, "lng": 76.94000, "lat": 8.48000, "simulatedVisitors": 70},
-    )
-    assert outside.status_code == 200
-    assert outside.json()["inside"] is False
-    assert outside.json()["zoneMode"] == "polygon"
-    assert outside.json()["optInVisitors"] == 0
-    assert outside.json()["count"] == 70
+    url = "/api/v1/crowd/geofence/ping"
+    fix = {"placeId": "palace", "lng": 76.95810, "lat": 8.51068, "accuracy": 10}
+    for payload, code in [
+        ({"placeId": "palace"}, "gps_required"),
+        ({**fix, "accuracy": 200}, "gps_accuracy"),
+        ({**fix, "lng": 76.9571, "lat": 8.5094}, "gps_boundary"),
+        ({**fix, "placeId": "napier"}, "geofence_unsupported"),
+        ({**fix, "simulatedVisitors": 70}, "forbidden"),
+    ]:
+        response = mutate(visitor, "POST", url, json=payload)
+        assert response.status_code == (403 if code == "forbidden" else 422)
+        assert response.json()["code"] == code
+    assert env.store.scalar("SELECT COUNT(*) FROM geofence_pings") == 0
 
-    inside = mutate(
-        visitor,
-        "POST",
-        "/api/v1/crowd/geofence/ping",
-        json={"placeId": "palace", "optIn": True, "lng": 76.95810, "lat": 8.51068, "simulatedVisitors": 70},
-    )
+    inside = mutate(visitor, "POST", url, json=fix)
     assert inside.status_code == 200
     assert inside.json()["inside"] is True
-    assert inside.json()["optInVisitors"] == 1
-    assert inside.json()["count"] == 71
+    assert inside.json()["zoneMode"] == "polygon"
 
     # Verify raw personal coordinates are absent from SQLite and public API responses.
     with env.store.read() as conn:
         cols = [r["name"] for r in conn.execute("PRAGMA table_info(geofence_pings)").fetchall()]
         assert "lng" not in cols and "lat" not in cols
-        obs = conn.execute("SELECT details_json FROM crowd_observations ORDER BY id DESC LIMIT 1").fetchone()
-        assert "8.51068" not in (obs["details_json"] or "")
+        assert conn.execute("SELECT COUNT(*) FROM crowd_observations").fetchone()[0] == 0
     crowd_text = env.client.get("/api/v1/crowd").text
     assert "76.9581" not in crowd_text
+
+    outside = mutate(visitor, "POST", url, json={**fix, "lng": 76.94, "lat": 8.48})
+    assert outside.status_code == 200
+    assert outside.json()["inside"] is False
+    assert env.store.scalar("SELECT COUNT(*) FROM geofence_pings") == 0
 
 
 def test_metrics_rejection_alert_expires_after_window():

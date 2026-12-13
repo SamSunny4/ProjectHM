@@ -47,36 +47,6 @@ export const INITIAL_CAMERA = {
   bearing: 0,
 }
 
-export const DEFAULT_WALK_ROUTE: GeoJSON.FeatureCollection<GeoJSON.LineString> = {
-  type: 'FeatureCollection',
-  features: [
-    {
-      type: 'Feature',
-      properties: { id: 'trivandrum-heritage-loop', label: 'Illustrative walk' },
-      geometry: {
-        type: 'LineString',
-        coordinates: [
-          [76.95515, 8.50893],
-          [76.95508, 8.50942],
-          [76.95505, 8.50998],
-          [76.95507, 8.51052],
-          [76.95513, 8.51105],
-          [76.95565, 8.51112],
-          [76.95632, 8.51104],
-          [76.95702, 8.51092],
-          [76.95762, 8.5108],
-          [76.9581, 8.51068],
-          [76.95782, 8.51015],
-          [76.95725, 8.50958],
-          [76.95655, 8.50918],
-          [76.95585, 8.50896],
-          [76.95515, 8.50893],
-        ],
-      },
-    },
-  ],
-}
-
 export function crowdCountForLevel(level: Level): number {
   if (level === 'Low') return 3
   if (level === 'Moderate') return 7

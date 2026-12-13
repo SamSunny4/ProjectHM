@@ -39,6 +39,7 @@ test("map renders on desktop and switches to an accessible small-screen route", 
   if (await toggle.count()) await toggle.click();
   await page.setViewportSize({ width: 360, height: 740 });
   await expect(page.locator(".riq-svg-pin")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /^Zoo entrance, .* crowd/ })).toBeVisible();
   if (process.env.ROAMIQ_SHOTS)
     await page.screenshot({ path: process.env.ROAMIQ_SHOTS + "/fallback.png" });
   await page.getByRole("tab", { name: /Gallery/ }).click();
@@ -74,7 +75,7 @@ test("phone layouts keep all stop labels and booking actions clear of map contro
 }) => {
   await page.goto("/");
   const captions = page.locator(".pin-caption");
-  await expect(captions).toHaveCount(3);
+  await expect(captions).toHaveCount(4);
   for (const [width, height] of [
     [320, 640],
     [360, 740],
@@ -125,7 +126,7 @@ test("search, city categories and the simple map stay in sync", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.locator(".pin-caption")).toHaveCount(3);
+  await expect(page.locator(".pin-caption")).toHaveCount(4);
   await page
     .getByRole("button", { name: "Search places", exact: true })
     .click();
@@ -175,7 +176,7 @@ test("on-device recommendations work without requests and remember local feedbac
   context,
 }) => {
   await page.goto("/");
-  await expect(page.locator(".pin-caption")).toHaveCount(3);
+  await expect(page.locator(".pin-caption")).toHaveCount(4);
   await context.setOffline(true);
   const calls: string[] = [];
   await page.route("**/*", (r) => {

@@ -90,4 +90,5 @@ class GeofencePingRequest(BaseModel):
     optIn: bool = True
     lng: float | None = Field(default=None, ge=-180.0, le=180.0)
     lat: float | None = Field(default=None, ge=-90.0, le=90.0)
+    accuracy: float | None = Field(default=None, ge=0.0, allow_inf_nan=False)
     simulatedVisitors: int | None = Field(default=None, ge=0, le=500)

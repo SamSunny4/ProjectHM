@@ -15,7 +15,7 @@ router = APIRouter(tags=["booking"])
 def create_booking(
     body: BookingRequest,
     request: Request,
-    session: dict = Depends(auth.require_visitor),
+    session: dict = Depends(auth.require_authenticated_visitor),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> dict:
     app = request.app

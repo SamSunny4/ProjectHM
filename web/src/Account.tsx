@@ -18,6 +18,8 @@ export function AccountScreen({
   online,
   places,
   feedback,
+  returnTo,
+  clearReturnTo,
   logout,
   onNavigate,
 }: {
@@ -26,6 +28,8 @@ export function AccountScreen({
   online: boolean
   places: Place[]
   feedback?: CrowdFeedbackStatus
+  returnTo?: string | null
+  clearReturnTo?: () => void
   logout: () => void
   onNavigate: (path: string) => void
 }) {
@@ -91,6 +95,11 @@ export function AccountScreen({
           : `Signed in as ${next.displayName || next.username}.`,
       )
       refresh()
+      if (returnTo) {
+        const target = returnTo
+        clearReturnTo?.()
+        if (next.role === 'visitor') onNavigate(target)
+      }
     } catch (err) {
       setError(explain(err))
     } finally {
@@ -174,9 +183,11 @@ export function AccountScreen({
           <div>
             <h1>{mode === 'login' ? 'Sign in to Roamio' : 'Create your Roamio account'}</h1>
             <p className="sub">
-              {mode === 'login'
-                ? 'Access your saved passes, QR tickets, and post-visit crowdness ratings.'
-                : 'Save tickets across sessions and help keep crowd forecasts accurate. Existing guest bookings stay in your wallet.'}
+              {returnTo
+                ? 'Sign in or create an account to continue your timed booking.'
+                : mode === 'login'
+                  ? 'Access your saved passes, QR tickets, and post-visit crowdness ratings.'
+                  : 'Book timed tickets, save passes across sessions, and help keep crowd forecasts accurate.'}
             </p>
           </div>
           {mode === 'register' && (

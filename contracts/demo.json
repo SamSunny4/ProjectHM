@@ -5,7 +5,11 @@
   ],
   "session": {
     "role": "visitor",
-    "csrfToken": "sample"
+    "visitorId": "u-sample",
+    "csrfToken": "sample",
+    "authenticated": true,
+    "username": "sample_visitor",
+    "displayName": "Sample Visitor"
   },
   "places": {
     "asOf": "2026-12-12T04:35:00Z",

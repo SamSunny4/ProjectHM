@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -48,6 +49,18 @@ def role_client(env, role: str = "visitor"):
     if role == "operator":
         body.update({"username": env.settings.operator_user, "password": env.settings.operator_password})
     response = client.post("/api/v1/session", json=body)
+    assert response.status_code == 200, response.text
+    client.csrf = response.json()["csrfToken"]  # type: ignore[attr-defined]
+    return client
+
+
+def auth_visitor(env, username: str | None = None, password: str = "visitor123"):
+    client = TestClient(env.app)
+    handle = username or f"user_{secrets.token_hex(6)}"
+    response = client.post(
+        "/api/v1/session/register",
+        json={"username": handle, "password": password, "displayName": handle},
+    )
     assert response.status_code == 200, response.text
     client.csrf = response.json()["csrfToken"]  # type: ignore[attr-defined]
     return client

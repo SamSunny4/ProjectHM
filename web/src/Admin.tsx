@@ -6,6 +6,7 @@ import {
   ClipboardList,
   ScanLine,
   ShieldCheck,
+  Settings2,
   Camera,
   ChevronRight,
   TriangleAlert,
@@ -16,10 +17,11 @@ import {
 } from 'lucide-react'
 import type {
   Booking,
+  BookingRules,
   CrowdDiagnostics,
   CrowdForecastResponse,
   CrowdRecord,
-  GeofencePingResult,
+  GpsCheckIns,
   Metrics,
   Place,
   ScanResult,
@@ -42,6 +44,7 @@ interface Props {
   places: Place[]
   days: string[]
   crowdRecords?: CrowdRecord[]
+  gpsCheckIns?: GpsCheckIns
 }
 type Staff = Omit<Props, 'session'> & { session: Session }
 type Action = {
@@ -136,7 +139,9 @@ export function Scanner(props: Props & { lockedDirection?: 'entry' | 'exit' }) {
   )
 }
 function Console(props: Staff) {
-  const { session, setSession, days, places, online, crowdRecords } = props
+  const { session, setSession, days, places, online, crowdRecords, gpsCheckIns } = props
+  const settings = useFeed<{ rules: BookingRules; inventoryDays: string[] }>('/admin/booking-settings')
+  const inventoryDays = settings.data?.inventoryDays ?? days
   const [tab, setTab] = useState('Bookings')
   const [venue, pickVenue] = useState('napier')
   const [date, pickDate] = useState(days[0])
@@ -171,6 +176,7 @@ function Console(props: Staff) {
           [
             ['Bookings', ClipboardList],
             ['Slots', CalendarClock],
+            ['Booking settings', Settings2],
             ['Events', CalendarClock],
             ['Crowd Lab', Activity],
           ] as const
@@ -195,7 +201,23 @@ function Console(props: Staff) {
         </p>
       )}
       {tab === 'Bookings' ? (
-        <Orders days={days} places={opts} confirm={confirm} disabled={stale} />
+        <Orders days={inventoryDays} places={opts} confirm={confirm} disabled={stale} />
+      ) : tab === 'Booking settings' ? (
+        settings.error ? (
+          <p role="alert" className="error">
+            Booking settings unavailable. Check the API connection.
+          </p>
+        ) : settings.data ? (
+          <RulesEditor
+            key={settings.data.rules.revision}
+            rules={settings.data.rules}
+            today={days[0]}
+            disabled={stale}
+            confirm={confirm}
+          />
+        ) : (
+          <SkeletonCard rows={4} label="Loading booking settings…" />
+        )
       ) : tab === 'Events' ? (
         <Forecast session={session} />
       ) : tab === 'Crowd Lab' ? (
@@ -206,6 +228,7 @@ function Console(props: Staff) {
           session={session}
           disabled={stale}
           records={crowdRecords ?? []}
+          gpsCheckIns={gpsCheckIns}
         />
       ) : (
         <div className="ops-grid">
@@ -235,7 +258,7 @@ function Console(props: Staff) {
                   notify('')
                 }}
               >
-                {days.map((d) => (
+                {inventoryDays.map((d) => (
                   <option value={d} key={d}>
                     {dateLabel(d)}
                   </option>
@@ -277,6 +300,150 @@ function Console(props: Staff) {
         />
       )}
     </section>
+  )
+}
+function RulesEditor({
+  rules,
+  today,
+  disabled,
+  confirm,
+}: {
+  rules: BookingRules
+  today: string
+  disabled: boolean
+  confirm: (a: Action) => void
+}) {
+  const [draft, setDraft] = useState(rules)
+  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+  const closed = weekdays.filter((_, i) => draft.closedWeekdays.includes(i)).join(', ')
+  const changed = JSON.stringify(draft) !== JSON.stringify(rules)
+  const last = istDay(
+    today,
+    Number.isInteger(draft.maxDaysAhead) && draft.maxDaysAhead >= 0 && draft.maxDaysAhead <= 90
+      ? draft.maxDaysAhead
+      : 0,
+  )
+  const windowLabel = draft.maxDaysAhead === 0 ? 'Today only' : 'Through ' + dateLabel(last) + ' inclusive'
+  const notice = draft.minNoticeMinutes
+    ? draft.minNoticeMinutes + ' min before entry'
+    : 'Until the entry window closes'
+  return (
+    <form
+      className="ops-grid booking-rules"
+      onSubmit={(e) => {
+        e.preventDefault()
+        confirm({
+          title: 'Save booking settings',
+          url: '/admin/booking-settings',
+          method: 'PUT',
+          changes: { ...draft },
+          summary: [
+            windowLabel,
+            closed ? 'Closed ' + closed : 'No weekly closures',
+            notice,
+            draft.salesPaused ? 'All new sales paused' : 'New sales open',
+            draft.passEnabled ? 'City Pass enabled' : 'City Pass paused',
+          ].join(' · '),
+        })
+      }}
+    >
+      <section className="box stack">
+        <h2>Booking window</h2>
+        <small>Applies to Napier Museum and the Art Gallery. All dates use IST.</small>
+        <label>
+          Maximum days ahead
+          <input
+            type="number"
+            required
+            min={0}
+            max={90}
+            value={Number.isNaN(draft.maxDaysAhead) ? '' : draft.maxDaysAhead}
+            onChange={(e) => setDraft({ ...draft, maxDaysAhead: e.target.valueAsNumber })}
+          />
+        </label>
+        <small>0 allows today only. 1 adds tomorrow. Choose up to 90 days.</small>
+        <label>
+          Minimum notice in minutes
+          <input
+            type="number"
+            required
+            min={0}
+            max={1440}
+            value={Number.isNaN(draft.minNoticeMinutes) ? '' : draft.minNoticeMinutes}
+            onChange={(e) => setDraft({ ...draft, minNoticeMinutes: e.target.valueAsNumber })}
+          />
+        </label>
+        <small>
+          0 allows booking until the entry window closes. Set up to 1,440 minutes before the start.
+        </small>
+        <div className="stack">
+          <strong>Weekly closures</strong>
+          <div className="row wrap" role="group" aria-label="Closed weekdays">
+            {weekdays.map((label, i) => {
+              const active = draft.closedWeekdays.includes(i)
+              return (
+                <button
+                  type="button"
+                  key={label}
+                  className="btn"
+                  aria-pressed={active}
+                  onClick={() =>
+                    setDraft({
+                      ...draft,
+                      closedWeekdays: active
+                        ? draft.closedWeekdays.filter((d) => d !== i)
+                        : [...draft.closedWeekdays, i].sort(),
+                    })
+                  }
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+          <small>Selected days close both venues every week. For a one-off closure, use Slots.</small>
+        </div>
+        <label className="rule-switch">
+          <input
+            type="checkbox"
+            checked={draft.salesPaused}
+            onChange={(e) => setDraft({ ...draft, salesPaused: e.target.checked })}
+          />{' '}
+          Pause all new bookings
+        </label>
+        <label className="rule-switch">
+          <input
+            type="checkbox"
+            checked={draft.passEnabled}
+            onChange={(e) => setDraft({ ...draft, passEnabled: e.target.checked })}
+          />{' '}
+          Allow City Pass sales
+        </label>
+      </section>
+      <aside className="box stack">
+        <h2>Visitor preview</h2>
+        <strong className={draft.salesPaused ? 'error' : 'success'}>
+          {draft.salesPaused
+            ? 'Sales paused'
+            : draft.passEnabled
+              ? 'Single entry and City Pass'
+              : 'Single entry only'}
+        </strong>
+        <span>{windowLabel}</span>
+        <span>{notice}</span>
+        <span>{closed ? 'Closed every ' + closed : 'No weekly closures'}</span>
+        <p className="sub">
+          Existing tickets, paused dates and capacity changes stay in place. New dates use four entry windows
+          per venue with 12 seats each.
+        </p>
+        <button className="btn primary" disabled={disabled || !changed}>
+          Review changes
+        </button>
+        <button className="btn" type="button" disabled={!changed} onClick={() => setDraft(rules)}>
+          Discard changes
+        </button>
+      </aside>
+    </form>
   )
 }
 function ScannerConsole({
@@ -893,6 +1060,7 @@ function CrowdLab({
   session,
   disabled,
   records,
+  gpsCheckIns,
 }: {
   days: string[]
   date: string
@@ -900,13 +1068,14 @@ function CrowdLab({
   session: Session
   disabled: boolean
   records: CrowdRecord[]
+  gpsCheckIns?: GpsCheckIns
 }) {
   const [diagId, setDiagId] = useState('napier')
   const [diag, setDiag] = useState<CrowdDiagnostics>()
   const [yoloBusy, setYoloBusy] = useState(false)
   const [yoloRes, setYoloRes] = useState<YoloRunResponse>()
   const [geoSim, setGeoSim] = useState(78)
-  const [geoRes, setGeoRes] = useState<GeofencePingResult>()
+  const [geoRes, setGeoRes] = useState<{ count: number }>()
   const [labErr, setLabErr] = useState('')
   const forecast = useFeed<CrowdForecastResponse>('/crowd/forecast?date=' + date)
 
@@ -939,14 +1108,12 @@ function CrowdLab({
   async function updateGeofence(optIn: boolean) {
     setLabErr('')
     try {
-      const res = await api<GeofencePingResult>(
+      const res = await api<{ count: number }>(
         '/crowd/geofence/ping',
         'POST',
         {
           placeId: 'palace',
           optIn,
-          lng: 76.9581,
-          lat: 8.51068,
           simulatedVisitors: geoSim,
         },
         session,
@@ -987,8 +1154,7 @@ function CrowdLab({
               <div className="row apart sub">
                 <span>
                   {rec.count}/{rec.capacity} ({rec.occupancyPercent}%)
-                  {rec.thresholds &&
-                  (rec.thresholds.lowMaxPct !== 40 || rec.thresholds.moderateMaxPct !== 75)
+                  {rec.thresholds && (rec.thresholds.lowMaxPct !== 40 || rec.thresholds.moderateMaxPct !== 75)
                     ? ` · High ≥ ${rec.thresholds.moderateMaxPct}%`
                     : ''}
                 </span>
@@ -1048,9 +1214,21 @@ function CrowdLab({
         <article className="box stack">
           <h3 className="row">
             <MapPin size={17} />
-            P2 · GPS Geofencing (`palace`)
+            GPS crowd check-ins
           </h3>
-          <p className="sub">Opt-in tracking combined with simulated open-space visitors.</p>
+          {gpsCheckIns ? (
+            <div>
+              <p className="sub">Opt-in check-ins in the last {gpsCheckIns.windowMinutes} minutes</p>
+              {Object.entries(gpsCheckIns.byPlace).map(([id, count]) => (
+                <p key={id}>
+                  {records.find((record) => record.placeId === id)?.name ?? id} · {count}
+                </p>
+              ))}
+            </div>
+          ) : (
+            <p className="sub">Live GPS check-ins unavailable</p>
+          )}
+          <h4>Palace grounds simulation</h4>
           <label>
             Simulated open-space visitors ({geoSim})
             <input
@@ -1063,18 +1241,13 @@ function CrowdLab({
           </label>
           <div className="row wrap">
             <button type="button" className="btn" disabled={disabled} onClick={() => updateGeofence(true)}>
-              Publish opt-in + simulated geofence
+              Publish GPS demo
             </button>
             <button type="button" className="btn" disabled={disabled} onClick={() => updateGeofence(false)}>
-              Clear opt-in ping
+              Clear demo check-in
             </button>
           </div>
-          {geoRes && (
-            <div className="success">
-              {geoRes.count}/100 ({geoRes.optInVisitors} opt-in + {geoRes.simulatedVisitors} simulated ·{' '}
-              {geoRes.distanceMeters}m from center)
-            </div>
-          )}
+          {geoRes && <div className="success">{geoRes.count}/100 simulated</div>}
         </article>
       </div>
 

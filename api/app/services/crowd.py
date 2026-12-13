@@ -18,6 +18,7 @@ def crowd_record(
     confidence: float,
     estimated: bool,
     timestamp: str,
+    simulated: bool = False,
     name: str | None = None,
     location_type: str | None = None,
     low_threshold: int = 40,
@@ -27,7 +28,7 @@ def crowd_record(
     safe_count = max(0, int(count))
     safe_capacity = max(1, int(capacity))
     occupancy_percent = min(100, max(0, round((safe_count / safe_capacity) * 100)))
-    data_class = "measured" if not estimated else ("simulated" if source == "simulation" else "estimated")
+    data_class = "simulated" if simulated or source == "simulation" else ("estimated" if estimated else "measured")
     band = (
         "Low"
         if occupancy_percent < low_threshold
@@ -61,6 +62,10 @@ def _qr_occupancy(conn, place_id: str) -> tuple[int, int, str | None]:
         (place_id,),
     ).fetchone()
     return int(place["baseline"]) + int(row["delta"]), int(place["capacity"]), row["last_at"]
+
+
+def _is_gps_demo(source: str, details: dict | None) -> bool:
+    return source == "geofencing" and details is not None and "simulatedVisitors" in details
 
 
 def resolve_primary_record(conn, place_id: str, now: datetime) -> dict | None:
@@ -104,6 +109,7 @@ def resolve_primary_record(conn, place_id: str, now: datetime) -> dict | None:
             confidence=latest["confidence"],
             estimated=bool(latest["estimated"]),
             timestamp=latest["observed_at"],
+            simulated=_is_gps_demo(latest["source"], json.loads(latest["details_json"] or "null")),
             low_threshold=low_t,
             high_threshold=high_t,
         )
@@ -181,6 +187,7 @@ def place_diagnostics(store, place_id: str, now: datetime) -> dict:
                     confidence=row["confidence"],
                     estimated=bool(row["estimated"]),
                     timestamp=row["observed_at"],
+                    simulated=_is_gps_demo(src, json.loads(row["details_json"] or "null")),
                 )
         if "simulation" not in by_source:
             by_source["simulation"] = crowd_record(
@@ -256,6 +263,7 @@ def record_observation(
             confidence=confidence,
             estimated=estimated,
             timestamp=observed_at,
+            simulated=_is_gps_demo(source, details),
         )
         events.append({"type": "refresh", "placeId": place_id, "source": source, "at": observed_at})
 

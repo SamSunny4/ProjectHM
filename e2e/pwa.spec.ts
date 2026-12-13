@@ -7,7 +7,7 @@ test("Android/Desktop beforeinstallprompt shows banner, installs cleanly, and st
   await page.goto("/");
   await expect(page.locator("header .brand")).toHaveText("Roamio");
   await expect(page).toHaveTitle("Roamio · Trivandrum");
-  await expect(page.locator(".pin-caption")).toHaveCount(3);
+  await expect(page.locator(".pin-caption")).toHaveCount(4);
 
   const prevented = await page.evaluate(() => {
     let calls = 0;
@@ -39,7 +39,20 @@ test("Android/Desktop beforeinstallprompt shows banner, installs cleanly, and st
   await expect(banner).toHaveCount(0);
 
   await page.getByRole("button", { name: "Audio walk" }).click();
+  await expect(page.locator(".install-inline")).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
   await expect(page.locator(".install-inline")).toHaveCount(0);
+});
+
+test("Android Chrome offers a shortcut on insecure Wi-Fi", async ({ browser }) => {
+  const page = await browser.newPage({
+    userAgent: "Mozilla/5.0 (Linux; Android 15) Chrome/131.0.0.0 Mobile",
+  });
+  await page.addInitScript(() => Object.defineProperty(window, "isSecureContext", { value: false }));
+  await page.goto("/");
+  await expect(page.locator(".install-prompt")).toContainText("Create shortcut");
+  await expect(page.getByRole("button", { name: "Install app" })).toHaveCount(0);
+  await page.close();
 });
 
 test("iOS Safari automatically shows Add to Home Screen banner and remembers dismissal", async ({
