@@ -12,7 +12,7 @@ flowchart TB
     Ranker["On-Device 'For you' Ranker (recommend.ts · localStorage)"]
     Counter["On-Device Crowd Counter (YOLOX Nano ONNX · WebAssembly Worker)"]
     Account["User Accounts & Wallet (Account.tsx, Booking.tsx, Wallet.tsx)"]
-    Ops["Operator & Gate UI (Admin.tsx: Bookings, Slots, Events, Crowd Lab, Scanner)"]
+    Ops["Operator & Gate UI (Admin.tsx: Bookings, Booking settings, Slots, Events, Crowd Lab, Scanner)"]
     GuideMFE["Independent Guide MFE (/guide/entry.js · Vanilla TS)"]
     SW["Service Worker + Cache Storage (sw.js, offline.ts)"]
   end
@@ -42,8 +42,12 @@ flowchart TB
   Host -->|Dynamic ES Module mount| GuideMFE
   Host --> Explore & Account & Ops
   Explore --> Ranker
+  Explore --> Location["In-memory GPS or manual start"]
+  Location --> Paths["Local path graph and route overlay"]
+  Location --> Audio["Nearby heritage or zoo audio stop"]
+  Audio --> GuideMFE
   Ops --> Counter
-  GuideMFE -->|Cached MP3s + walk.geojson| SW
+  Host -->|Offline pack with tracks and map extracts| SW
   Routes --> Auth & Signer & BookingSvc & ScanSvc & CrowdSvc & ML & Geo & Vision
   BookingSvc & ScanSvc & CrowdSvc & ML & Geo --> Cache
   Auth & BookingSvc & ScanSvc & CrowdSvc & ML & Geo --> SQLite
@@ -58,6 +62,8 @@ flowchart TB
 - **[demo.py](../demo.py):** Local launcher that builds `guide/` and `web/` (`--build`), resets/seeds state (`--reset`), optionally generates self-signed TLS certs for LAN/mobile testing (`--lan --https`), and runs FastAPI (`uvicorn` on `:8173`) plus Vite preview (`:4173` HTTP / `:4443` HTTPS) with `/api/v1` proxying configured in [web/vite.config.ts](../web/vite.config.ts).
 - **[guide/](../guide/):** Independent Vite library build (`guide/src/entry.ts`, `storyData.ts`, `styles.ts`, `content/walk.json`) producing `/guide/entry.js` and serving 6 pre-generated MP3 audio tracks (`/guide/audio/{napier,gallery,palace}/{en-IN,ml-IN}.mp3`).
 
+The [Android preview](../README.md#install-on-android-chrome) starts a temporary Cloudflare tunnel to a loopback web server on port 4174 and uses a separate API on port 8174 by default. Each launch gets its own temporary state directory, operator key and HTTPS origin. Use the same origin on both phones to share the demo inventory.
+
 ## Frontend modules (`web/src/`)
 
 - **Shell & Routing ([App.tsx](../web/src/App.tsx), [main.tsx](../web/src/main.tsx)):**
@@ -65,9 +71,15 @@ flowchart TB
   - `/account`: User registration and sign-in ([Account.tsx](../web/src/Account.tsx)), profile summary, pending post-visit ratings, and submitted crowd ratings history.
   - `/book` and `/book/:id`: Timed single-ticket and ₹130 city-pass checkout ([Booking.tsx](../web/src/Booking.tsx)) with `Idempotency-Key` retry protection and ML slot recommendations.
   - `/wallet`: Signed QR pass display ([Wallet.tsx](../web/src/Wallet.tsx)), account banner, and post-exit crowdness rating prompts ([CrowdRating.tsx](../web/src/CrowdRating.tsx)).
-  - `/walk`: Mounts `/guide/entry.js`, handles Cache Storage offline pack verification (`offline.ts`, `sw.js`), and includes post-sightseeing crowd rating.
+  - `/walk` loads [Audio Walk](../web/src/Walk.tsx) with image cards, nearby stop selection, the heritage guide and a separate [zoo player](../web/src/explore/ZooAudioStop.tsx). The offline pack includes six heritage tracks and 44 zoo tracks. The host verifies the pack before replacing a previous download.
   - `/operator`, `/scanner`, `/scanner/entry`, `/scanner/exit`: Staff console ([Admin.tsx](../web/src/Admin.tsx)) with bookings, slot/day blocks, booking cancellation, audit log, metrics, event management ([Forecast.tsx](../web/src/Forecast.tsx)), QR scanner (`BarcodeDetector` + `jsQR`), and on-device YOLOX Nano counter (`counter/CrowdCounter.tsx`, `detector.ts`, `yolo.worker.ts`, `count.ts`).
   - `/demo`: Standalone presentation showcase ([Demo.tsx](../web/src/Demo.tsx)) bundling Map, YOLOX demo, Forecast, simulated Scan/Admin, and public SQLite/TinyDB snapshot view.
+
+### Location and routing
+
+[Location.tsx](../web/src/explore/Location.tsx) shares a start between the map and audio screens in memory. A manual choice stops the GPS watch. The browser remembers the audio switch as `roamio.audioStops`. GPS fixes with reported accuracy worse than 50 m do not trigger a local route or nearby audio. The proximity search considers zoo exhibits and viewing points within about 25 m and venue approaches within 45 m. The approximate positions can select an adjacent exhibit. Visitors can choose a stop manually.
+
+[Walking directions](../web/scripts/README.md#walking-directions) run in the browser. The external Google Maps link includes the start and destination. The separate opt-in GPS crowd check-in sends a single fix for venue validation. Neither selecting a route nor opening an audio stop contributes to the check-in total.
 
 ## Backend modules (`api/app/`)
 
@@ -76,6 +88,7 @@ flowchart TB
   - Visitor and staff sessions use `HttpOnly` cookie `roamiq_sid` stored in `sessions`, paired with `X-CSRF-Token` validation and `Origin` checks on mutating requests, plus an in-memory per-IP login failure lockout (`5` failures → `60s` `429`).
   - Registered users are persisted in SQLite `users` with `scrypt` salted password hashes (`register_user`, `authenticate_user`). Guest bookings created under `v-...` sessions migrate to the new user ID upon registration.
 - **Ticketing & Gate Scans ([services/booking.py](../api/app/services/booking.py), [services/scans.py](../api/app/services/scans.py)):**
+  - [Booking rules](../api/app/services/policy.py) govern availability, pass eligibility and checkout. [Operator writes](../api/app/services/admin.py) check the revision, create missing inventory, save the new rules and record the reason in one transaction. The service invalidates the place and slot caches. [Clock advancement](../api/app/clock.py) extends inventory when the IST date changes. The [API reference](../api/README.md#booking-settings) describes the limits and conflicts.
   - `create_booking` runs inside `BEGIN IMMEDIATE` transactions, verifies slot availability, enforces per-`(visitor_id, idempotency_key)` idempotency, prices orders server-side, and signs deterministic QR payloads (`itsdangerous.URLSafeSerializer`).
   - `run_scan` verifies signatures, venue match, cancellation status, demo-clock time windows (`clock.py`), and one-way ticket transitions (`issued` → `entered` → `exited`), writing accepted/rejected events to `scan_ledger`.
 - **Hybrid Crowd Engine & ML Forecasting ([services/crowd.py](../api/app/services/crowd.py), [services/forecast.py](../api/app/services/forecast.py), [services/places.py](../api/app/services/places.py)):**
@@ -95,7 +108,7 @@ flowchart TB
 | **SQLite** | `scan_ledger`, `audit_log` | Immutable gate scan log and operator audit trail |
 | **SQLite** | `attraction_sources`, `crowd_observations`, `geofence_pings` | Primary crowd source config, calibrated `low_threshold`/`high_threshold`, sensor readings, and expiring polygon check-ins keyed by hashed session |
 | **SQLite** | `synthetic_history`, `venue_events`, `crowd_feedback` | 180-day synthetic training dataset, scheduled events, and post-sightseeing user crowdness ratings |
-| **SQLite** | `change_log`, `crowd_change_log`, `meta` | CDC outbox tables populated by SQLite `AFTER INSERT` triggers, plus `demo_now_utc` / seed metadata |
+| **SQLite** | `change_log`, `crowd_change_log`, `meta` | CDC outbox tables populated by SQLite `AFTER INSERT` triggers, plus `booking_rules`, `demo_now_utc` and seed metadata |
 | **TinyDB** | `walk` (`guide.json`) | Validated bilingual 3-stop audio walk manifest (`api/app/walk.py`) |
 | **Browser** | `Cache Storage` & `localStorage` | Downloaded offline walk pack (`roamiq-index` / `roamiq-walk-*`) and client-only `For you` preferences (`roamiq.preferences.v1`) |
 

@@ -2,7 +2,15 @@
 
 `public/map/quarter.geojson` and `public/map/city.geojson` contain selected and grouped features from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Both derived datasets are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The city overview uses [OpenFreeMap](https://openfreemap.org/) vector tiles and the [© OpenMapTiles](https://openmaptiles.org/) schema.
 
-The checked-in files work without a tile server or API key. The app loads the city overview on demand and includes both extracts in the offline walk. The optional satellite layer requests Esri World Imagery online. The illustrated loop, building models, indoor layouts and crowd estimates are separate demo content.
+The checked-in files work without a tile server or API key. The app loads the city overview on demand and includes both extracts in the offline walk. The optional satellite layer requests Esri World Imagery online. The building models, indoor layouts and crowd estimates are separate demo content.
+
+## Walking directions
+
+[The router](../src/explore/routing.ts) builds a graph from the `path` and `lane` lines in `quarter.geojson`. Shared coordinates join paths. A crossing on the drawing alone does not create a junction. The router snaps the origin to a segment within 25 m and runs Dijkstra’s algorithm to the selected entrance. It omits the line for disconnected routes, starts within 10 m of the destination and GPS accuracy worse than 50 m. Estimated minutes assume 75 m per minute, rounded up.
+
+[MapView](../src/explore/MapView.tsx) projects the path over the 3D scene. The [2D view](../src/explore/ExploreFallbackSvg.tsx) uses the same line. `walk.geojson` contains the three heritage stop points. It supplies no fixed loop. Keep these points aligned with the entrance coordinates when refreshing the extract. The zoo gate uses `ZOO_ENTRANCE` in [trivandrumSpots.ts](../src/explore/trivandrumSpots.ts).
+
+After regeneration, run `npm.cmd --prefix web run test -- routing.test.ts` from the repository root. Verify the Napier–Gallery and Napier–Zoo routes and inspect any new connection across Museum Road before changing the palace test. Check the entrance locations on site before using them for visitor navigation.
 
 ## Regenerating the extracts
 

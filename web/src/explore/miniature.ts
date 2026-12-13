@@ -31,6 +31,24 @@ export function lawnPoint(id: StopId, i: number) {
     ? [(i % 4 === 0 ? -1 : 1) * (span / 2 + 7 + u * 28), (v - 0.5) * depth]
     : [(u - 0.5) * (span + 24), (i % 4 === 1 ? 1 : -1) * (depth / 2 + 6 + v * 33)]
 }
+
+/** Static 2D [lng, lat] coordinates for outdoor crowd figures around a site. */
+export function groundPeoplePoints(id: StopId, count: number): Array<[number, number]> {
+  const site = sites[id]
+  const a = (site.angle * Math.PI) / 180
+  const c = Math.cos(a)
+  const s = Math.sin(a)
+  const max = id === 'palace' ? 100 : 22
+  const total = Math.max(0, Math.min(max, count))
+  const points: Array<[number, number]> = []
+  for (let i = 0; i < total; i++) {
+    const [lx, ly] = lawnPoint(id, i)
+    const eastM = lx * c - ly * s
+    const southM = lx * s + ly * c
+    points.push([site.lng + eastM / 110100, site.lat - southM / 110600])
+  }
+  return points
+}
 export function miniature(id: StopId, level: Level, overview = false, ends?: number[]) {
   const { span, depth, forecourt } = sites[id]
   const vertices: number[] = []

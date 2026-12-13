@@ -12,6 +12,7 @@ export function miniatureLayer(
     places: Place[]
     city: boolean
     moving: boolean
+    satellite: boolean
     zooPercent?: number
     zooExhibitPercents?: number[]
   },
@@ -30,8 +31,8 @@ export function miniatureLayer(
       document.addEventListener('visibilitychange', repaint)
     },
     render(gl, { defaultProjectionData }) {
-      const { grounds, city, places, moving, zooPercent, zooExhibitPercents } = current()
-      if (map.getZoom() < 14.45 || document.hidden) return
+      const { grounds, city, places, moving, satellite, zooPercent, zooExhibitPercents } = current()
+      if (satellite || map.getZoom() < 14.45 || document.hidden) return
       const m = defaultProjectionData.mainMatrix
       const now = performance.now()
       if (moving) time += Math.min(0.15, (now - last) * 0.001)

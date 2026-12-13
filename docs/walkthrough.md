@@ -4,7 +4,7 @@ Present the five slides first. Then switch to the running app and explain the vi
 
 ## Slide 1 · A morning in Trivandrum
 
-**Can a visitor spend less time waiting?** On the map, Napier Museum has 74 of 100 places occupied. Sree Chithra Art Gallery has 18. Show both counts alongside the illustrated loop. Select Napier and choose **Map layers → Orbit 3D view**. Point out the miniature visitors walking along the forecourt. Their group size represents a crowd band. Choose **Reset 3D map view** to return to all three stops. The **Quieter nearby** shortcut checks for a lower visitor count and uses available entry windows when the schedule is loaded. **For you** ranks places across the city using the visitor’s preferences. The palace grounds offer a walk and audio without a ticket.
+**Can a visitor spend less time waiting?** On the map, Napier Museum has 74 of 100 places occupied. Sree Chithra Art Gallery has 18. Show both counts before selecting a starting point. Select Napier and choose **Map layers → Orbit 3D view**. Point out the miniature visitors walking along the forecourt. Their group size represents a crowd band. Choose **Reset 3D map view** to return to all three stops. The **Quieter nearby** shortcut checks for a lower visitor count and uses available entry windows when the schedule is loaded. **For you** ranks places across the city using the visitor’s preferences. The palace grounds offer a walk and audio without a ticket.
 
 ## Slide 2 · One pass, two entry windows
 
@@ -19,7 +19,7 @@ flowchart LR
   Ranker <-->|Preferences and ratings| Browser["Browser localStorage"]
   Host -->|Operator preview| Counter["YOLOX Nano · local worker and separate Wi-Fi estimate"]
   Host -->|mount and cleanup| Guide["Independent /guide/entry.js"]
-  Guide --> Local["Saved MP3s, transcript and route"]
+  Guide --> Local["Saved MP3s, transcripts and local map data"]
   BFF --> Cache["Short-lived metadata cache"]
   BFF --> SQL["SQLite · users, bookings, tickets, scan ledger, crowd_feedback"]
   BFF --> Docs["TinyDB · guide documents"]
@@ -68,14 +68,16 @@ This is a proposed adapter. Export aggregate counts only. Exclude exits, rejecte
 
 ## Recording sequence
 
-1. Start from the [reset procedure](../README.md) (or add `--lan --https` for multi-device testing). In separate browser profiles open the visitor map (`/`), operator console (`/operator`), and entry/exit QR scanners (`/scanner/entry`, `/scanner/exit`). Allow the map to finish loading. Show all three stops, listed hours and counter fares, the optional GPS control, **Inside Building** amenities (toilets, wastebins, gates), and the 2D route. Point out the demo clock.
+1. Start from the [reset procedure](../README.md) (or add `--lan --https` for multi-device testing). In separate browser profiles open the visitor map (`/`), operator console (`/operator`), and entry/exit QR scanners (`/scanner/entry`, `/scanner/exit`). Allow the map to finish loading. Show all three stops, listed hours and counter fares, the optional GPS control and **Inside Building** amenities (toilets, wastebins, gates). Point out the demo clock.
+   - Select Napier as the destination. Choose **Set current location → Art Gallery → Show route**. Point out the blue walking line, its distance and estimated time. Switch to **2D**, then choose **Clear location** to restore the overview. To demonstrate a dropped pin, choose **Pick start on map** and tap a nearby path. Clear the pin before continuing.
    - Select Napier and open **For you**. Try **Up to ₹20**, **0.5 km** and **15 min**. On a Saturday at 10:05 IST, the default gallery estimate is four minutes walking plus five minutes in the queue. Other days or waits may change the result.
    - Clear the limits with **Reset preferences** in the rehearsal profile. Rate a suggestion and show how the order changes. Select a place to return to the map, then return to Napier for checkout.
 2. Book the morning city pass. Show its two QR cards and server total. Keep the Napier code available. Search the same reference in **Operator → Bookings**.
+   - Open **Operator → Booking settings**. Set **Maximum days ahead** to 7. Choose **Review changes**, enter a reason and confirm. In the visitor profile, show the new **Visit date** field. Restore 1 day ahead and select today before continuing. Leave notice at 0 so the 10:00 demo slot remains bookable at 10:05.
 3. Open a second checkout at Napier 10:00. Pause that slot in **Operator → Slots** with a reason. The visitor sees the selected time become unavailable. The automated test holds a submit in flight to demonstrate the server conflict without racing the UI. Reopen the day after pausing it and show the separate slot pause survives.
 4. On `/scanner/entry` (or `/scanner`), select Napier and paste or scan with the camera the original code. Show 74 → 75, reject a replay and an early gallery entry, then switch to `/scanner/exit` for Napier Exit. Show 74 and the used-pass restriction.
 5. Choose the quieter gallery, book a single at 10:00 and copy its code before cancellation. Cancel the entire unused booking in Bookings. Show the reason, restored seat and changed wallet. Attempt the cancelled code as a gallery entry. Three rejections within a minute trigger the warning.
-6. In Audio walk, choose Download walk. Wait for Available offline. Disconnect the visitor profile, reload and switch languages while playing. Seek, change stops and show the transcript. Return to **Explore → For you** while offline, change an interest and show the updated results. Restore the network.
-7. Describe which checks ran locally and which parts are proposals. Verify that the recording includes your voice and the player audio. The six-track build uses local synthetic narration. If an eligible optional clip is added later, verify the on-screen ElevenLabs credit and usage terms first.
+6. In **Audio walk**, select **Choose on zoo map** and tap **Tiger**. Show the current exhibit and play the narration. Turn **Audio stops** off and back on, then choose **Download walk**. Wait for Available offline. Disconnect the visitor profile, reload and switch languages while playing. Seek, change stops and show the transcript. Return to **Explore → For you** while offline, change an interest and show the updated results. Restore the network.
+7. Describe which checks ran locally and which parts are proposals. Verify that the recording includes your voice and the player audio. The pack includes 50 recordings for 25 stops. The six heritage tracks use local synthetic narration. If an eligible optional clip is added later, verify the on-screen ElevenLabs credit and usage terms first.
 
 The participant controls the final deck, narration, rights review, deadline confirmation, repository and upload. The printed November 13 cutoff has no confirmed replacement in the workspace.

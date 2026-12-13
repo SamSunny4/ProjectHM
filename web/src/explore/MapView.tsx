@@ -28,7 +28,7 @@ import type { Place } from '../contracts'
 import { ParkPanel } from './ParkPanel'
 import type { Park } from './park'
 import { miniatureLayer } from './miniatureLayer'
-import { sites, lawnPoint } from './miniature'
+import { sites, lawnPoint, groundPeoplePoints } from './miniature'
 import { zooCrowd } from './zoo'
 import { findZooExhibitNear, zooFallbackOverlay, zooHabitatCoords } from './zooMap'
 import { getZooAudioStop, ZOO_AUDIO_STOPS, type ZooAudioId } from './zooAudio'
@@ -187,7 +187,8 @@ export function MapView({
     places,
     onSelect,
     selected,
-    moving: moving && !viewerOpen,
+    moving: moving && !viewerOpen && !satellite,
+    satellite,
     zooPercent,
     zooExhibitPercents,
     zooRows,
@@ -200,7 +201,8 @@ export function MapView({
     places,
     onSelect,
     selected,
-    moving: moving && !viewerOpen,
+    moving: moving && !viewerOpen && !satellite,
+    satellite,
     zooPercent,
     zooExhibitPercents,
     zooRows,
@@ -292,6 +294,23 @@ export function MapView({
           setNote('')
           setActiveAnimal(hit.audioId)
         }
+      })
+      gl.addSource('satellite-people', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] },
+      })
+      gl.addLayer({
+        id: 'satellite-people-dots',
+        type: 'circle',
+        source: 'satellite-people',
+        minzoom: 14.45,
+        layout: { visibility: 'none' },
+        paint: {
+          'circle-radius': 4.5,
+          'circle-color': ['get', 'color'],
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 1.5,
+        },
       })
       gl.addSource('spots', {
         type: 'geojson',
@@ -448,7 +467,12 @@ export function MapView({
     }
     if (map.getLayer('satellite'))
       map.setLayoutProperty('satellite', 'visibility', satellite ? 'visible' : 'none')
+    if (map.getLayer('cityMonuments'))
+      map.setLayoutProperty('cityMonuments', 'visibility', satellite ? 'none' : 'visible')
+    if (map.getLayer('satellite-people-dots'))
+      map.setLayoutProperty('satellite-people-dots', 'visibility', satellite ? 'visible' : 'none')
     for (const id of baseIds) map.setLayoutProperty(id, 'visibility', satellite ? 'none' : 'visible')
+    map.triggerRepaint()
     function offline() {
       setSatellite(false)
       setNote('Satellite imagery needs a connection. Showing the local map.')
@@ -456,6 +480,33 @@ export function MapView({
     if (satellite) window.addEventListener('offline', offline)
     return () => window.removeEventListener('offline', offline)
   }, [map, satellite])
+  useEffect(() => {
+    if (!map) return
+    const source = map.getSource('satellite-people') as GeoJSONSource | undefined
+    if (!source) return
+    if (!satellite) {
+      source.setData({ type: 'FeatureCollection', features: [] })
+      return
+    }
+    const palette = ['#b94335', '#117464', '#374e8d', '#8b3860']
+    const features = [
+      ...(!city
+        ? places.flatMap((p) =>
+            groundPeoplePoints(p.id, park.grounds[p.id]).map((coordinates, i) => ({
+              type: 'Feature' as const,
+              properties: { color: palette[i % palette.length] },
+              geometry: { type: 'Point' as const, coordinates },
+            })),
+          )
+        : []),
+      ...zooOverlay.crowd.map((person) => ({
+        type: 'Feature' as const,
+        properties: { color: person.color },
+        geometry: { type: 'Point' as const, coordinates: [person.lng, person.lat] as [number, number] },
+      })),
+    ]
+    source.setData({ type: 'FeatureCollection', features })
+  }, [map, satellite, city, places, park.grounds, zooOverlay.crowd])
   useEffect(() => {
     if (!map || !orbit || viewerOpen) return
     let frame = 0,
@@ -721,7 +772,7 @@ export function MapView({
                   <Satellite />
                   Satellite
                 </button>
-                {(!city || selected === 'zoo') && (
+                {!satellite && (!city || selected === 'zoo') && (
                   <button
                     aria-pressed={moving}
                     onClick={() => {

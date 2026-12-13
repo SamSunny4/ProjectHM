@@ -1,8 +1,8 @@
 # Roamio · Trivandrum
 
-A local city-pass demo for the Napier Museum area. Explore 32 attractions, follow a three-stop museum walk, compare demo crowd levels, register or sign in to a user account, book timed entry, present signed QR tickets, rate actual crowdness after sightseeing to retrain the ML forecast and calibrate venue crowd thresholds, and save an English and Malayalam audio walk. The operator can pause sales, adjust capacity, cancel unused orders and validate entry and exit. No money changes hands. The public demo starts with synthetic ticket and occupancy data.
+A local city-pass demo for the Napier Museum area. Explore 32 attractions, follow a three-stop museum walk, compare demo crowd levels, register or sign in to a user account, book timed entry, present signed QR tickets, rate actual crowdness after sightseeing to retrain the ML forecast and calibrate venue crowd thresholds, and save an English and Malayalam audio walk. Operators can set booking dates, cutoffs and weekly closures, control City Pass sales, adjust capacity, cancel unused orders and validate entry and exit. No money changes hands. The public demo starts with synthetic ticket and occupancy data.
 
-[System architecture](docs/architecture.md) · [On-device recommendations](docs/recommendations.md) · [Crowd counter](docs/crowd-counter.md) · [Forecast, event management and training history](docs/forecast.md) · [Demo and five-slide outline](docs/walkthrough.md) · [Release evidence](docs/verification.md) · [Shared fixtures](contracts/demo.json) · [API](api/README.md) · [Task board](TASKS.md)
+[Booking settings](#booking-settings) · [Walking directions](#walking-directions) · [Audio stops](#audio-stops) · [System architecture](docs/architecture.md) · [On-device recommendations](docs/recommendations.md) · [Crowd counter](docs/crowd-counter.md) · [Forecast, event management and training history](docs/forecast.md) · [Demo and five-slide outline](docs/walkthrough.md) · [Release evidence](docs/verification.md) · [Shared fixtures](contracts/demo.json) · [API](api/README.md) · [Task board](TASKS.md)
 
 ## Present Roamio
 
@@ -14,7 +14,7 @@ Open **Zoo map** in the [presentation](http://127.0.0.1:4173/demo) or **Zoo & Ga
 
 **Skeleton** opens the supplied colored map with exhibit and landmark labels. **Illustrated** shows the earlier generated map. Both include locally rendered WebGL 2 miniatures. Use **Pause animals** to freeze them or zoom in for details. Reduced motion starts paused. **Visitor board** shows the earlier photograph. Each layer has separate path coordinates and shares the same selected destination. Use posted signage to confirm locations.
 
-The guide traces the supplied map in image coordinates. The blue start is manually selected. Path lengths are relative, with no GPS tracking. The browser simulates counts at 16 exhibits every five seconds. It ranks unvisited stops by occupancy percentage plus one point per 100 path pixels. These sample capacities and routes require on-site verification. They are independent of zoo-wide observations and training data. See the [zoo collection](https://www.museumandzoo.kerala.gov.in/eng/index.php/thiruvananthapuram-zoo).
+The zoo guide traces the supplied map in image coordinates. Its blue dot marks your start. Choose **Walking from** or use a nearby exhibit detected by GPS. The guide shows a route once it has a supported starting point. Distances on this diagram are relative. The browser simulates counts at 16 exhibits every five seconds. It ranks unvisited stops by occupancy percentage plus one point per 100 path pixels. These sample capacities and routes require on-site verification. They are independent of zoo-wide observations and training data. See the [zoo collection](https://www.museumandzoo.kerala.gov.in/eng/index.php/thiruvananthapuram-zoo).
 
 The Napier schematic follows the [published hall dimensions and north entrance](https://www.napiermuseum.org/explore). The [Sree Chithra collection](https://www.museumandzoo.kerala.gov.in/eng/index.php/institution/thiruvananthapuram/sree-chithra-art-gallery) informs the gallery labels. Room assignments and facility positions are illustrative.
 
@@ -26,7 +26,7 @@ On [Museum Walk](http://127.0.0.1:4173/), tap a building to select it. Open **Ma
 
 ### Install on Android Chrome
 
-After building the project, run `python demo.py --android-preview` with Cloudflare’s `cloudflared` on PATH or at `.local/cloudflared-windows-amd64.exe`. Open the printed HTTPS link in a regular Chrome tab on each phone and choose **Install app**. The launcher uses ports 4174 and 8174 and a fresh temporary database. Anyone with the link can reach this preview. Ctrl+C stops the preview and removes its data. Restarting creates a new address. Use a stable HTTPS host for ongoing installations. [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+After [local setup](#local-setup), run `.\.venv\Scripts\python.exe demo.py --android-preview` with Cloudflare’s `cloudflared` on PATH or at `.local/cloudflared-windows-amd64.exe`. Open the printed HTTPS link in a regular Chrome tab on each phone and choose **Install app**. The launcher uses ports 4174 and 8174 and a fresh temporary database. Anyone with the link can reach this preview. Use test data. For staff access, append `/operator` to the same HTTPS address and use the password file printed by that launcher. The local and temporary previews have separate accounts, settings and tickets. Ctrl+C stops the preview and removes its data. Restarting creates a new address. Use a stable HTTPS host for ongoing installations. [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
 
 ### Local setup
 
@@ -42,6 +42,17 @@ npm.cmd --prefix web ci
 
 Open [the visitor app](http://127.0.0.1:4173/), [user account sign-in/register](http://127.0.0.1:4173/account), [the operator console](http://127.0.0.1:4173/operator), and the standalone QR gate scanners (`/scanner`, `/scanner/entry`, `/scanner/exit`) in separate browser profiles. Visitors can browse as guests and sign in or register an account to book timed entry and keep tickets and ratings across logins. The default operator username is `admin`. Read the generated password locally with `Get-Content .local/demo/operator.key`, or set `ROAMIQ_OPERATOR_USER` and `ROAMIQ_OPERATOR_PASSWORD` before startup. For a custom state directory, use the password file path printed by the launcher. Open [FastAPI docs](http://127.0.0.1:8173/docs) for the REST interface. In **Operator → Crowd Lab**, select **Play YOLO demo** to count people in the bundled video. The [counter guide](docs/crowd-counter.md) covers optional live input, Wi-Fi calibration and limitations.
 
+### Run a separate rehearsal
+
+If the default ports are occupied, run either command below from the repository root after building. Use separate terminals to run both. The first command keeps its database and operator key in `.local/booking-demo`. Open [the local operator desk](http://127.0.0.1:4175/operator). The second command prints a temporary HTTPS link. Open that same link on both phones, including the phone testing staff controls.
+
+```powershell
+.\.venv\Scripts\python.exe demo.py --web-port 4175 --api-port 8175 --state-dir .local/booking-demo
+.\.venv\Scripts\python.exe demo.py --android-preview --web-port 4176 --api-port 8176
+```
+
+### Visitor feedback and device testing
+
 After sightseeing (scanning out of a venue at `/scanner/exit`, completing an audio walk stop on `/walk`, or toggling **Visited? Rate actual crowd** on the map), visitors are prompted to rate how crowded the venue felt (1–5). Submitted ratings persist in SQLite (`crowd_feedback`), retrain the Random Forest forecast model immediately, and shift that venue's `Low`/`Moderate`/`High` crowd thresholds (`attraction_sources`).
 
 To test across devices on your local network with live GPS, camera QR scanning (`jsQR` + `BarcodeDetector`), and Service Worker caching:
@@ -50,11 +61,11 @@ To test across devices on your local network with live GPS, camera QR scanning (
 .\.venv\Scripts\python.exe demo.py --lan --https --state-dir .local\lan-demo
 ```
 
-The launcher prints active Wi-Fi/LAN HTTP (`:4173`) and HTTPS (`:4443`) URLs (with a self-signed certificate in `.local/lan-certs/`, plus Windows Mobile Hotspot `192.168.137.1` allowed in CORS origins). Switch your Wi-Fi network profile to **Private** (or use USB `adb reverse tcp:4173 tcp:4173`) if a phone cannot reach LAN ports. On the landing map, use **Inside** (or the **Inside Building** tab inside **3D**) to view schematic indoor amenities (toilets, wastebins, drinking water, QR entry/exit gates, first aid, and ramps), tap **Locate** for live device GPS, and browse the locally stored museum hours and counter fees.
+The launcher prints active Wi-Fi/LAN HTTP (`:4173`) and HTTPS (`:4443`) URLs (with a self-signed certificate in `.local/lan-certs/`, plus Windows Mobile Hotspot `192.168.137.1` allowed in CORS origins). Switch your Wi-Fi network profile to **Private** (or use USB `adb reverse tcp:4173 tcp:4173`) if a phone cannot reach LAN ports. On the landing map, use **Inside** (or the **Inside Building** tab inside **3D**) to view schematic indoor amenities (toilets, wastebins, drinking water, QR entry/exit gates, first aid, and ramps), choose **Set current location → Use GPS** for live device GPS, and browse the locally stored museum hours and counter fees.
 
-Use an HTTPS origin that the phone trusts for a device rehearsal. Test **Add to Home Screen**, camera QR scanning, **Locate**, and offline playback after a reload. The automated browser suite uses Chrome and simulates mobile install prompts. On a public HTTPS host, set `ROAMIQ_SECURE_COOKIES=1` and supply operator credentials through the environment. The Vite preview listener is intended for rehearsals.
+Use an HTTPS origin that the phone trusts for a device rehearsal. Test **Add to Home Screen**, camera QR scanning, **Use GPS**, and offline playback after a reload. The automated browser suite uses Chrome and simulates mobile install prompts. On a public HTTPS host, set `ROAMIQ_SECURE_COOKIES=1` and supply operator credentials through the environment. The Vite preview listener is intended for rehearsals.
 
-The launcher uses port 8173 and stores state under `.local/demo/` to isolate rehearsals from development. Stop both services with Ctrl+C. Restart with `.\.venv\Scripts\python.exe demo.py`. Add `--build` after source, asset or guide changes. For an intentional clean rehearsal, stop the servers, run `.\.venv\Scripts\python.exe demo.py --reset` and reload both profiles. Reset replaces demo reservations, ticket history and sessions in the configured databases, imports the guide, and sets the clock to 10:05 IST on the current local date in Kolkata. The morning pass is valid immediately at Napier. The gallery leg starts at 11:30.
+The launcher serves the web app on port 4173 and the API on port 8173. It stores state under `.local/demo/` to isolate rehearsals from development. Stop both services with Ctrl+C. Restart with `.\.venv\Scripts\python.exe demo.py`. Add `--build` after source, asset or guide changes. For an intentional clean rehearsal, stop the servers, run `.\.venv\Scripts\python.exe demo.py --reset` and reload both profiles. Reset restores the default booking rules and replaces demo reservations, ticket history and sessions in the configured databases, imports the guide, and sets the clock to 10:05 IST on the current local date in Kolkata. The morning pass is valid immediately at Napier. The gallery leg starts at 11:30.
 
 To advance time, stop the server, run the following from the repository root and restart without reset.
 
@@ -67,11 +78,46 @@ Pop-Location
 
 For a rehearsal with installed Chrome, run `npm.cmd --prefix web run walkthrough` in another terminal. It opens temporary visitor and operator windows with separate cookies. After downloading the walk, press Enter in that terminal to take just the visitor offline. Press Enter again to reconnect. Closing both windows discards those temporary sessions.
 
+## Booking settings
+
+Sign in at [Operator desk](http://127.0.0.1:4173/operator) and select **Booking settings**. The Admin view in `/demo` is a separate simulation. These settings apply to both Napier Museum and the Art Gallery.
+
+| Control | Default | Effect |
+| --- | --- | --- |
+| Maximum days ahead | 1 | Choose 0–90 days from the demo date in IST. 0 allows today only. 7 includes today and the next seven dates. |
+| Minimum notice in minutes | 0 | 0 keeps sales open through the slot end. A value from 1 to 1,440 sets a cutoff before the start. For example, 30 allows booking an 11:30 slot through 11:00 IST. |
+| Weekly closures | None | Select weekdays to close both venues every week. Use **Slots** for a single date, venue or time. |
+| Pause all new bookings | Off | Stops new sales while existing tickets remain valid. |
+| Allow City Pass sales | On | Turn off to offer single entry only when sales are open. |
+
+Check **Visitor preview**, choose **Review changes**, enter a reason and select **Confirm**. **Discard changes** restores the saved values before submission. If another operator saved first, go back and review the latest settings.
+
+Open **Book** in a visitor profile. For windows longer than two dates, use **Visit date** to select a later day. Each new date starts with 12 seats per venue per slot at 10:00, 11:30, 13:00 and 14:30 IST. Shortening the window preserves existing reservations, capacity edits and pauses. The [booking API](api/README.md#booking-settings) checks the rules again at checkout and logs each change.
+
 ## Explore the map and find your next stop
 
 **Museum Walk** shows three numbered walk stops and a **Zoo** marker at the ticket gate. Select a marker to see the venue’s crowd level and available actions. On a phone, use the chevron above the stop tabs to expand the details. Switch to **All Trivandrum** to search 32 places, filter by category or open a cluster. **Map layers** contains satellite and orbit controls. **2D** opens the simple map, which also works without WebGL. The Zoo pin and entrance model use the gate approach beside the [mapped Zoo ticket booth](https://mapcarta.com/N4678591099) and the [geotagged entrance photo](https://commons.wikimedia.org/wiki/File:Trivandrum_Zoo_entrance.jpg).
 
-On the web or in the installed Roamio app, open **Kanakakkunnu Palace grounds** or select the **Zoo** marker. Choose **Opt-in GPS check-in** and allow precise location. A fix inside the outdoor boundary adds one active check-in for five minutes. Use **End GPS check-in** to remove it sooner. The feature uses a single location fix each time you tap and requires a trusted HTTPS origin or localhost. The crowd panel shows how many visitors have active GPS check-ins. Venue occupancy continues to come from the configured crowd source.
+### Walking directions
+
+1. Select a destination on **Museum Walk**. Open the crosshair button **Set current location**. No route appears until you set a start.
+2. Choose **Use GPS**, select a named entrance, or choose **Pick start on map** and tap a nearby path. For a desk demo, select Napier Museum as the destination and Art Gallery as the start.
+3. Choose **Show route** when available. The blue line connects the blue start and red destination in both 2D and 3D. Tap the distance and estimated time to fit the path again. Tap **×** (**Show all stops**) to restore the wider map.
+4. To remove the route, choose **Clear location**, **Clear pin** or **Stop GPS**. Choosing a manual start also stops live location updates.
+
+The app calculates walks using [local map data](web/scripts/README.md#walking-directions). A weak fix, a start away from a mapped path, a missing connection such as the palace crossing, or already being at the entrance can leave the map without a line. **Walk with Google Maps** opens external walking directions and passes the start and destination coordinates to Google when selected. Entrance markers are approximate. Follow posted signs.
+
+### Audio stops
+
+Open [Audio walk](http://127.0.0.1:4173/walk). The current location carries over from Explore. Use the image cards to browse, or choose **Use GPS** to follow nearby stops. Tap **Play** to start narration. Automatic stop selection does not start playback.
+
+For a rehearsal without GPS, tap **Choose on zoo map**, then **Tiger**. The player shows Bengal tiger. In **Zoo & Gardens**, enable **Demo · tap map to set location** to simulate moving between exhibits. With demo mode off, tapping an exhibit selects a destination. **I’m here · Next stop** records arrival and suggests another exhibit. Switch **Audio stops** off to disable location-based prompts. Manual listening remains available on Audio walk.
+
+The zoo diagram has 16 selectable exhibits. The audio library has 22 zoo stops and three heritage stops, each in English and Malayalam. See [offline playback](#local-development-and-offline-playback) to save all 50 recordings.
+
+### Optional crowd check-ins
+
+Using GPS for directions or audio does not check you into a crowd count. On the web or in the installed Roamio app, open **Kanakakkunnu Palace grounds** or select the **Zoo** marker. Choose **Opt-in GPS check-in** and allow precise location. A fix inside the outdoor boundary adds one active check-in for five minutes. Use **End GPS check-in** to remove it sooner. The feature uses a single location fix each time you tap and requires a trusted HTTPS origin or localhost. The crowd panel shows how many visitors have active GPS check-ins. Venue occupancy continues to come from the configured crowd source.
 
 Select a starting place and open **For you**. Set an adult fare limit, distance, time to entry and interest. Rate suggestions with the thumbs buttons, then select a name to see it on the map. **Reset preferences** clears filters and ratings for this browser.
 
@@ -81,8 +127,8 @@ Ranking and feedback run on the device using the existing map data. They add no 
 
 - Run `python -m app.run` from `api/` with the environment activated. Build the guide with `npm run build` from `guide/`, or use its watch command `npm run dev`. From `web/`, run `npm run dev` for Vite on port 5173. The host proxies `/api/v1` and mounts the guide module at `/guide/entry.js`.
 - Test offline mode using the production preview on port 4173. Choose **Audio walk → Download walk** and wait for the offline indicators in the heritage and zoo sections. Disconnect, reload, and play or seek either language at any of the 25 stops. An older heritage-only download can still play while offline. Use **Update walk** while online to add the zoo tracks. A working download survives a failed update. Confirm ticket availability while online.
-- On a phone, pass `--lan --https` to `demo.py` (or use `ngrok http 4173 --host-header=localhost:4173` with `ROAMIQ_ALLOWED_ORIGINS` set to the public `https://` origin for full Android WebAPK Home Screen installation; plain LAN HTTP or self-signed `:4443` supports **Add to home screen → Create shortcut**). Camera QR scanning (`BarcodeDetector` / `jsQR`) and live GPS require HTTPS or `localhost` (`adb reverse`); manual QR entry is always available. By default (without `--lan`), `demo.py` binds only to `127.0.0.1`.
-- The source copies of the PNG mockups and logo are references. The app includes local street, park and building data, photos and bundled fonts. The dashed walking loop and indoor layouts are illustrations, unsuitable for navigation. See [map data and credits](web/scripts/README.md).
+- For phone testing, follow [Install on Android Chrome](#install-on-android-chrome). If the browser only offers a shortcut on a LAN address, retry with the trusted HTTPS link. Confirm each device has permission to use GPS or the camera. Manual location selection and QR entry remain available.
+- The source copies of the PNG mockups and logo are references. The app includes local street, park and building data, photos and bundled fonts. Museum Walk follows mapped paths. Indoor layouts and the zoo diagram are illustrative. See [map data and credits](web/scripts/README.md).
 
 ## Test and scan
 

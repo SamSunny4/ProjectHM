@@ -23,12 +23,12 @@ The default operator username is `admin`. Read its generated password with `Get-
 
 ## Contract
 
-Source of truth: `contracts/demo.json` and `web/src/contracts.ts` (owned by Codex). The API matches:
+Paths below are relative to `/api/v1`. See [client types](../web/src/contracts.ts) and [sample responses](../contracts/demo.json).
 
-- `GET /places` → `{asOf, demoNow, places[]}` with levels `Low|Moderate|High`, capacities 100,
+- `GET /places` → `{asOf, demoNow, bookingRules, places[]}` with levels `Low|Moderate|High`, capacities 100,
   baseline occupancy 74/18/81 and waits 15/5/25.
-- `GET /slots?date=YYYY-MM-DD` → `{date, demoNow, slots[], passPairs[], suggestion}`. Slot IDs are
-  `napier-YYYY-MM-DD-{0..3}` / `gallery-YYYY-MM-DD-{0..3}`; status is `open|full|blocked|expired`;
+- `GET /slots?date=YYYY-MM-DD` → `{date, demoNow, bookingRules, slots[], passPairs[], suggestion}`. Slot IDs are
+  `napier-YYYY-MM-DD-{0..3}` / `gallery-YYYY-MM-DD-{0..3}`; status is `open`, `full`, `blocked`, `expired` or a [booking restriction](#booking-settings).
   `passPairs[]` uses `{slotIds, pricePaise:13000}` and contains only eligible pairs.
 - `POST/GET/DELETE /session` → `{role, visitorId, csrfToken, authenticated, username, displayName}`.
   `POST /session/register` creates a salted `scrypt` account in SQLite `users` and issues a session cookie;
@@ -66,6 +66,38 @@ Source of truth: `contracts/demo.json` and `web/src/contracts.ts` (owned by Code
 Errors are `{code, message}`; 401/403 for access, 409 for conflicts (`slot_blocked` when paused),
 422 for invalid input. Money is integer paise, dates are IST `YYYY-MM-DD`, timestamps are ISO 8601
 with `Z`. Blocking stops new sales and never revokes an existing ticket.
+
+## Booking settings
+
+`GET /admin/booking-settings` requires an operator session. It returns `rules` and `inventoryDays`. The latter includes dates retained for managing existing orders even after the sales window shrinks. Visitors receive the active rules in `bookingRules` on `/places` and `/slots`. Omitting the date on `/slots` selects the current demo date in IST.
+
+To save, send `PUT /admin/booking-settings` with the operator session cookie and `X-CSRF-Token`. Copy the current `rules` fields into the request body, edit the desired values and add a reason. This example extends a fresh demo to seven days ahead and closes Mondays.
+
+```json
+{
+  "maxDaysAhead": 7,
+  "minNoticeMinutes": 30,
+  "closedWeekdays": [0],
+  "salesPaused": false,
+  "passEnabled": true,
+  "revision": 0,
+  "reason": "Open reservations for the coming week"
+}
+```
+
+| Field | Accepted values | Default |
+| --- | --- | --- |
+| `maxDaysAhead` | Integer 0–90, inclusive of the last IST date | 1 |
+| `minNoticeMinutes` | Integer 0–1,440. Zero permits sales through slot end. Positive values count back from slot start. | 0 |
+| `closedWeekdays` | Up to seven weekday numbers, Monday 0 through Sunday 6 | `[]` |
+| `salesPaused` | Boolean affecting both venues and products | `false` |
+| `passEnabled` | Boolean controlling new City Pass sales | `true` |
+| `revision` | Current nonnegative integer from the server | 0 on initial setup |
+| `reason` | Required nonblank text, at most 500 characters | Operator input |
+
+A successful write returns the saved rules with a new revision. A stale write returns HTTP 409 with `stale_rules`. Fetch the current rules before resubmitting. Invalid values return HTTP 422. Operators can inspect changes with `GET /admin/audit?action=booking_rules`. The public rules omit the reason.
+
+Checkout checks both legs of a pass against current inventory. HTTP 409 can report `sales_paused`, `outside_window`, `weekly_closure` or `notice_required`. These codes also appear as slot statuses. When `passEnabled` is false, the API omits eligible pairs and rejects new pass purchases with `pass_disabled`. A retry of an already confirmed request with the same idempotency key and payload returns the original booking. Existing tickets retain their original entry windows.
 
 ## Checks
 
@@ -105,9 +137,3 @@ $env:ROAMIQ_NATS_URL = 'nats://127.0.0.1:4222'
 ```
 
 Sign in to **Operator → Crowd Lab**, validate a scan, and check that the event mode is `nats-jetstream` and the published and consumed counts advance. Stop the broker, validate a second scan, and restart it. The pending change should publish from SQLite while the scan continues to count once. Use a fresh broker storage directory when starting a blank rehearsal.
-
-### Booking settings
-
-Under Operator desk → Booking settings, choose a maximum of 0–90 days ahead (inclusive, IST), 0–1,440 minutes of advance notice, weekly closures, a new-sales pause and City Pass availability. Defaults keep today and tomorrow available through the end of each slot, with no weekly closures. New dates use the demo timetable. Existing tickets, blocks and capacity edits survive changes.
-
-Operators read `GET /admin/booking-settings` and submit the returned `rules` object plus a reason to `PUT /admin/booking-settings`. Weekdays run from Monday (0) to Sunday (6). A stale revision returns HTTP 409. Changes appear in the audit log under `booking_rules`. The visitor API returns the active rules in `bookingRules` and checks them again at checkout.

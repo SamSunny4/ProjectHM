@@ -2,7 +2,21 @@
 
 **13 December 2026, Windows, Chrome, Node 22.22.0, Python 3.13.** Check the repository’s [GitHub Actions](https://github.com/SamSunny4/ProjectHM/actions/workflows/verify.yml) for remote results on a specific commit.
 
-## Submission rehearsal
+## Booking settings and walking directions · 13 December 2026
+
+The local checkout passed 68 API tests, 28 web unit tests and 13 selected Chrome scenarios. The web production build, web lint and Ruff checks on the changed Python files passed. These counts describe the focused update. The earlier full rehearsal below covered a different set of browser scenarios.
+
+- [Booking rules](../api/tests/test_booking_rules.py) cover operator access, stale revisions, booking limits, weekly closures, date rollover, retained reservations and pass sales. The [operator browser test](../e2e/settings.spec.ts) checks the visitor calendar and sales controls across two profiles.
+- [Routing tests](../web/src/explore/routing.test.ts) cover connected entrance paths and missing connections. [Location scenarios](../e2e/location.spec.ts) cover clearing a route, placing a start on the map, fitting the route, simulated GPS and switching zoo audio stops off.
+- The temporary HTTPS preview served the updated app and returned HTTP 401 for signed-out access to booking settings. Physical Android installation, real-world GPS accuracy, entrance alignment and path accessibility still need a field check.
+
+To repeat the selected Chrome scenarios after the [production build](../README.md#local-setup), run this from the repository root.
+
+```powershell
+npm.cmd --prefix web run e2e -- location.spec.ts settings.spec.ts map.spec.ts live.spec.ts zoo.spec.ts
+```
+
+## Earlier submission rehearsal
 
 - 64 API tests, 26 web unit tests, 3 guide unit tests, and 19 Chrome browser scenarios passed. Lint, type checks, production builds, Bandit, pip-audit, and npm audits passed. The standard browser command starts and stops both services on temporary loopback ports.
 - The HTTPS launcher used the declared Python dependencies, issued a secure session cookie, and accepted the generated operator password. A local NATS Server 2.15.3 broker published and consumed SQLite outbox events and replayed a scan that committed while the broker was down.
