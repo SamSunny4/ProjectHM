@@ -16,12 +16,15 @@ test('calibration discounts infrastructure and rejects invalid readings', () => 
   expect(wifiPeople(null, 0, 1)).toBeNull()
   expect(wifiPeople(-1, 0, 1)).toBeNull()
 })
-test('unavailable or stale hotspot is never interpreted as zero clients', () => {
-  const sample = { state: 'On', at: 1000, clients: 0 }
+test('unavailable, location-blocked, or stale Wi-Fi scan is never interpreted as zero connections', () => {
+  const sample = { state: 'On', at: 1000, nearby: 0 }
   expect(readHotspot(JSON.stringify(sample), 2000)).toBe(0)
   expect(() => readHotspot(JSON.stringify({ ...sample, state: 'Off' }), 2000)).toThrow()
+  expect(() => readHotspot(JSON.stringify({ ...sample, state: 'LocationRequired' }), 2000)).toThrow(
+    /Location services/,
+  )
   expect(() => readHotspot(JSON.stringify(sample), 17000)).toThrow()
-  expect(() => readHotspot(JSON.stringify({ ...sample, clients: null }), 2000)).toThrow()
+  expect(() => readHotspot(JSON.stringify({ ...sample, nearby: null }), 2000)).toThrow()
 })
 test('YOLOX filters non-person, weak and padded detections and suppresses duplicate boxes', () => {
   const output = new Float32Array(3549 * 85)

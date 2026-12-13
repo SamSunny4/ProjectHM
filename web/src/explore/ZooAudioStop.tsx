@@ -75,11 +75,7 @@ export function ZooAudioStop({
     audio.onerror = () => {
       if (audioRef.current !== audio) return
       setPlaying(false)
-      setError(
-        locale === 'ml-IN'
-          ? 'ഓഡിയോ ലോഡ് ചെയ്യാനായില്ല. താഴെയുള്ള വിവരണം വായിക്കൂ.'
-          : 'Audio unavailable. Download the walk while online to save the recordings.',
-      )
+      setError('Audio unavailable. Download the walk while online to save the recordings.')
     }
 
     if (resumeRef.current) {
@@ -111,7 +107,7 @@ export function ZooAudioStop({
       setError('')
       void audio.play().catch(() => {
         setPlaying(false)
-        setError(locale === 'ml-IN' ? 'പ്ലേ ചെയ്യാനായില്ല.' : 'Could not start audio playback.')
+        setError('Could not start audio playback.')
       })
     }
   }
@@ -127,9 +123,8 @@ export function ZooAudioStop({
     }
   }
 
-  const isMl = locale === 'ml-IN'
-  const title = isMl ? stop.nameMl : stop.nameEn
-  const transcript = isMl ? stop.transcriptMl : stop.transcriptEn
+  const title = stop.nameEn
+  const transcript = stop.transcriptEn
 
   return (
     <section
@@ -142,9 +137,9 @@ export function ZooAudioStop({
         <div className="zoo-audio-title-wrap">
           <small>
             <Headphones size={12} aria-hidden="true" />
-            {isMl ? 'മൃഗശാല ഓഡിയോ സ്റ്റോപ്പ് · അർജുൻ' : 'ZOO AUDIO STOP · LOCAL GUIDE'}
+            ZOO AUDIO STOP · LOCAL GUIDE
           </small>
-          <strong lang={isMl ? 'ml' : 'en'}>{title}</strong>
+          <strong lang="en">{title}</strong>
           {crowdSummary && <span className="zoo-audio-crowd">{crowdSummary}</span>}
         </div>
         <div className="zoo-audio-head-actions">
@@ -243,7 +238,7 @@ export function ZooAudioStop({
         </p>
       )}
 
-      <p className="zoo-audio-transcript" data-zoo-audio-transcript lang={isMl ? 'ml' : 'en'}>
+      <p className="zoo-audio-transcript" data-zoo-audio-transcript lang="en">
         {transcript}
       </p>
     </section>

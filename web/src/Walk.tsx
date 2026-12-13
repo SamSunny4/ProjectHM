@@ -42,8 +42,9 @@ export function AudioWalk({
       : null
   const here = enabled ? current.id : undefined
   const animal = enabled ? current.animal : undefined
+  const hasLocation = Boolean(location || manual)
   const heritage = manual || (here !== 'zoo' && here) || localStorage.getItem('roamiq.stopId') || 'napier'
-  const zooFirst = !manual && (animal || here === 'zoo')
+  const zooFirst = !manual && Boolean(animal || here === 'zoo' || location?.id === 'zoo' || location?.animal)
   const [rateStop, setRateStop] = useState<string>(() => localStorage.getItem('roamiq.stopId') || 'napier')
   const [zooAudioId, setZooAudioId] = useState<ZooAudioId>('tiger')
   useEffect(() => {
@@ -73,7 +74,7 @@ export function AudioWalk({
     }
   }, [online, retry])
   useEffect(() => {
-    if (!walk) return
+    if (!walk || !hasLocation) return
     let cleanup: (() => void) | undefined,
       disposed = false
     const path = '/guide/entry.js'
@@ -91,7 +92,7 @@ export function AudioWalk({
       disposed = true
       cleanup?.()
     }
-  }, [walk, retry, heritage])
+  }, [walk, retry, heritage, hasLocation])
   async function save() {
     setFailed(false)
     try {
@@ -174,7 +175,7 @@ export function AudioWalk({
           {Object.entries(entrances).map(([id, p]) => (
             <button
               key={id}
-              aria-pressed={id === 'zoo' ? !!zooFirst : !zooFirst && heritage === id}
+              aria-pressed={hasLocation && (id === 'zoo' ? !!zooFirst : !zooFirst && heritage === id)}
               onClick={() => {
                 if (id === 'zoo') openMap(true)
                 else choose({ location, id })
@@ -186,9 +187,8 @@ export function AudioWalk({
           ))}
         </div>
       </section>
-      {zooFirst && !mapOpen && animals}
-      <div ref={container} />
-      {!zooFirst && !mapOpen && animals}
+      {hasLocation && zooFirst && !mapOpen && animals}
+      {hasLocation && <div ref={container} />}
       <section className="page walk-tools">
         <div className="row apart wrap">
           <div>
@@ -241,12 +241,12 @@ export function AudioWalk({
           </p>
         )}
       </section>
-      {!walk && !error && (
+      {hasLocation && !walk && !error && (
         <section className="page">
           <SkeletonCard rows={3} hasAction label="Loading walk…" />
         </section>
       )}
-      {walk && session && (
+      {hasLocation && walk && session && (
         <section className="page walk-tools stack">
           <div className="row apart wrap">
             <strong>Finished sightseeing? Rate crowdness</strong>

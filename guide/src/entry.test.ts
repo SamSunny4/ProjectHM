@@ -94,14 +94,15 @@ describe('Roamio Audio Guide MFE', () => {
     const firstAudio = FakeAudio.instances[0]
     expect(firstAudio.src).toBe('/guide/audio/napier/en-IN.mp3')
 
-    // Switch to Malayalam -> stops old audio, keeps napier, updates transcript & localStorage
+    // Switch to Malayalam -> stops old audio, keeps napier, switches audio only (keeps English text) & updates localStorage
     const mlBtn = root.querySelector<HTMLButtonElement>('[data-guide-lang="ml-IN"]')!
     mlBtn.click()
 
     expect(firstAudio.pauseCount).toBeGreaterThan(0)
     expect(localStorage.getItem('roamiq.locale')).toBe('ml-IN')
     expect(root.querySelector('.riq-guide')?.getAttribute('data-stop-id')).toBe('napier')
-    expect(root.querySelector('[data-guide-transcript]')?.textContent).toContain('നേപ്പിയർ')
+    expect(root.querySelector('.riq-guide')?.getAttribute('data-locale')).toBe('ml-IN')
+    expect(root.querySelector('[data-guide-transcript]')?.textContent).toContain('Robert Chisholm')
     expect(FakeAudio.instances[1].src).toBe('/guide/audio/napier/ml-IN.mp3')
 
     cleanup()
@@ -126,11 +127,11 @@ describe('Roamio Audio Guide MFE', () => {
     expect(root.querySelector('.riq-guide')?.getAttribute('data-locale')).toBe('ml-IN')
     expect(root.querySelector('[data-guide-credit]')?.textContent).not.toContain('ElevenLabs')
 
-    // If base ALSO fails, show transcript and Retry without looping
+    // If base ALSO fails, show English transcript and Retry without looping
     fallbackAudio.triggerError()
     expect(FakeAudio.instances).toHaveLength(2)
     expect(root.querySelector('[data-guide-retry]')).not.toBeNull()
-    expect(root.querySelector('[data-guide-transcript]')?.textContent).toContain('നേപ്പിയർ')
+    expect(root.querySelector('[data-guide-transcript]')?.textContent).toContain('Robert Chisholm')
 
     cleanup()
   })

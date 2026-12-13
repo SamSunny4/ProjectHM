@@ -12,6 +12,32 @@
   padding: 6px 11px;
   border-radius: 20px;
 }
+.counter-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+.counter-cam-controls {
+  gap: 8px;
+}
+.counter-cam-strip {
+  gap: 8px;
+  align-items: center;
+}
+.counter-cam-pill {
+  font-size: 13px;
+  padding: 7px 12px;
+  gap: 8px;
+}
+.counter-cam-pill small {
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+.counter-cam-total {
+  margin-left: auto;
+  font-size: 13px;
+}
 .counter-frame {
   position: relative;
   overflow: hidden;
@@ -110,6 +136,13 @@
   margin: 0;
 }
 @media (max-width: 780px) {
+  .counter-setup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .counter-cam-total {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
   .counter-layout {
     grid-template-columns: minmax(0, 1fr);
   }

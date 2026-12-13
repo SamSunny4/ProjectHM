@@ -34,6 +34,7 @@ def _seed_if_missing(settings: Settings, store: Store) -> None:
         seed.reset(settings, store)
     else:
         seed.ensure_attraction_sources(store)
+        seed.ensure_current_window(store)
 
 
 async def flush_cdc_once(store: Store, bus: EventBus, client_factory=None) -> int:

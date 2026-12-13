@@ -186,10 +186,7 @@ export const mount: MountFn = (element, options) => {
       wantsPlay = false
       activeSourceMode = 'failed'
       isPlaying = false
-      errorMessage =
-        currentLocale === 'ml-IN'
-          ? 'ഓഡിയോ ഇപ്പോൾ ലോഡ് ചെയ്യാനായില്ല. താഴെയുള്ള വിവരണം വായിക്കുകയോ വീണ്ടും ശ്രമിക്കുകയോ ചെയ്യുക.'
-          : 'Audio could not be loaded right now. Read the transcript below or retry.'
+      errorMessage = 'Audio could not be loaded right now. Read the transcript below or retry.'
       render()
     }
 
@@ -281,22 +278,14 @@ export const mount: MountFn = (element, options) => {
     const stop = getCurrentStop()
     const nextStop = getNextStop()
     const story = STOP_STORIES[stop.id]
-    const track = stop.tracks[currentLocale]
-    const isMl = currentLocale === 'ml-IN'
+    const displayTrack = stop.tracks['en-IN'] ?? stop.tracks[currentLocale]
 
-    const badgeText =
-      activeSourceMode === 'demo'
-        ? 'AI narration · ElevenLabs'
-        : isMl
-          ? 'മലയാളം ഗൈഡ്'
-          : 'AI Guide'
+    const badgeText = activeSourceMode === 'demo' ? 'AI narration · ElevenLabs' : 'AI Guide'
 
     const creditText =
       activeSourceMode === 'demo'
         ? 'AI narration · ElevenLabs · elevenlabs.io'
-        : isMl
-          ? 'മലയാളം വിവരണം · ഓഫ്‌ലൈൻ പിന്തുണ'
-          : 'Offline narration · Local guide'
+        : 'Offline narration · Local guide'
 
     const heroPhotoUrl = `/map/${stop.id}-hero.jpg`
 
@@ -318,11 +307,11 @@ export const mount: MountFn = (element, options) => {
             </div>
             <div class="riq-guide-hero-text">
               <h1>${escapeHtml(stop.name)}</h1>
-              <div class="riq-guide-location" lang="${isMl ? 'ml' : 'en'}">
-                ${escapeHtml(isMl ? story.locationMl : story.locationEn)}
+              <div class="riq-guide-location" lang="en">
+                ${escapeHtml(story.locationEn)}
               </div>
-              <p class="riq-guide-summary" lang="${isMl ? 'ml' : 'en'}">
-                ${escapeHtml(isMl ? story.summaryMl : story.summaryEn)}
+              <p class="riq-guide-summary" lang="en">
+                ${escapeHtml(story.summaryEn)}
               </p>
             </div>
           </div>
@@ -344,11 +333,11 @@ export const mount: MountFn = (element, options) => {
                 }
               </button>
               <div class="riq-track-meta">
-                <h2 class="riq-track-title" lang="${isMl ? 'ml' : 'en'}">
+                <h2 class="riq-track-title" lang="en">
                   <svg class="riq-wave-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
                     <line x1="4" y1="10" x2="4" y2="14"/><line x1="9" y1="6" x2="9" y2="18"/><line x1="14" y1="8" x2="14" y2="16"/><line x1="19" y1="11" x2="19" y2="13"/>
                   </svg>
-                  ${escapeHtml(isMl ? story.trackTitleMl : story.trackTitleEn)}
+                  ${escapeHtml(story.trackTitleEn)}
                 </h2>
                 <p class="riq-track-credit ${activeSourceMode === 'demo' ? 'riq-track-credit--ai' : ''}" data-guide-credit>
                   ${escapeHtml(creditText)}
@@ -401,31 +390,33 @@ export const mount: MountFn = (element, options) => {
 
           <section aria-label="Narration transcript">
             <div class="riq-section-head">
-              <h2>${isMl ? 'വിവരണം · Transcript' : 'Transcript'}</h2>
-              <span>${isMl ? 'മലയാളം' : 'English'}</span>
+              <h2>Transcript</h2>
+              <span>English</span>
             </div>
             <div class="riq-transcript-card">
-              <p class="riq-transcript-text" lang="${isMl ? 'ml' : 'en'}" data-guide-transcript>
-                ${escapeHtml(track?.transcript ?? '')}
+              <p class="riq-transcript-text" lang="en" data-guide-transcript>
+                ${escapeHtml(displayTrack?.transcript ?? '')}
               </p>
             </div>
           </section>
 
           <section aria-label="Through Time visual story">
             <div class="riq-section-head">
-              <h2>${isMl ? 'ചരിത്രത്തിലൂടെ · Through Time' : 'Through Time'}</h2>
-              <span>${isMl ? 'ചിത്രങ്ങളിലൂടെയുള്ള കഥ' : 'Visual storytelling'}</span>
+              <h2>Through Time</h2>
+              <span>Visual storytelling</span>
             </div>
             <div class="riq-cards-grid">
               ${story.cards
                 .map(
                   (c) => `
                   <article class="riq-story-card">
-                    <div class="riq-story-art">${c.svgIcon}</div>
+                    <div class="riq-story-art">
+                      <img src="${escapeHtml(c.imageUrl)}" alt="${escapeHtml(c.titleEn)}" loading="lazy" />
+                    </div>
                     <div class="riq-story-copy">
                       <div class="riq-story-year">${escapeHtml(c.year)}</div>
-                      <h3 class="riq-story-title" lang="${isMl ? 'ml' : 'en'}">${escapeHtml(isMl ? c.titleMl : c.titleEn)}</h3>
-                      <p class="riq-story-caption" lang="${isMl ? 'ml' : 'en'}">${escapeHtml(isMl ? c.captionMl : c.captionEn)}</p>
+                      <h3 class="riq-story-title" lang="en">${escapeHtml(c.titleEn)}</h3>
+                      <p class="riq-story-caption" lang="en">${escapeHtml(c.captionEn)}</p>
                     </div>
                   </article>
                 `,
@@ -437,8 +428,8 @@ export const mount: MountFn = (element, options) => {
           <section class="riq-info-grid" aria-label="Monument history and facts">
             <article class="riq-about-card">
               <div class="riq-about-copy">
-                <h2 style="margin:0;font-size:17px">${isMl ? 'സ്മാരകത്തെക്കുറിച്ച്' : 'About the Monument'}</h2>
-                <p lang="${isMl ? 'ml' : 'en'}">${escapeHtml(isMl ? story.aboutMl : story.aboutEn)}</p>
+                <h2 style="margin:0;font-size:17px">About the Monument</h2>
+                <p lang="en">${escapeHtml(story.aboutEn)}</p>
                 <a class="riq-source-link" href="${escapeHtml(stop.sourceUrl)}" target="_blank" rel="noreferrer">
                   Official heritage reference ↗
                 </a>
@@ -452,8 +443,8 @@ export const mount: MountFn = (element, options) => {
             </article>
 
             <aside class="riq-fact-card">
-              <div class="riq-fact-label">${isMl ? 'നിങ്ങൾക്കറിയാമോ? · Did you know?' : 'Did you know?'}</div>
-              <p lang="${isMl ? 'ml' : 'en'}">${escapeHtml(isMl ? story.factMl : story.factEn)}</p>
+              <div class="riq-fact-label">Did you know?</div>
+              <p lang="en">${escapeHtml(story.factEn)}</p>
             </aside>
           </section>
 
@@ -481,7 +472,7 @@ export const mount: MountFn = (element, options) => {
               data-guide-next="${escapeHtml(nextStop.id)}"
             >
               <span>
-                <span class="riq-next-sub">Next Stop · ${escapeHtml(isMl ? story.walkToNextMl : story.walkToNextEn)}</span>
+                <span class="riq-next-sub">Next Stop · ${escapeHtml(story.walkToNextEn)}</span>
                 ${escapeHtml(nextStop.name)}
               </span>
               <span aria-hidden="true">→</span>

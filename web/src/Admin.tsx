@@ -13,7 +13,6 @@ import {
   ArrowRight,
   MapPin,
   Sparkles,
-  Video,
 } from 'lucide-react'
 import type {
   Booking,
@@ -22,13 +21,13 @@ import type {
   CrowdForecastResponse,
   CrowdRecord,
   GpsCheckIns,
+  LocationHours,
   Metrics,
   Place,
   ScanResult,
   Session,
   Schedule,
   Slot,
-  YoloRunResponse,
 } from './contracts'
 import { api, ApiError, explain, refresh, useFeed } from './data'
 import { dateLabel, istDay, time, price } from './domain'
@@ -211,6 +210,7 @@ function Console(props: Staff) {
           <RulesEditor
             key={settings.data.rules.revision}
             rules={settings.data.rules}
+            places={places}
             today={days[0]}
             disabled={stale}
             confirm={confirm}
@@ -302,21 +302,39 @@ function Console(props: Staff) {
     </section>
   )
 }
+function normalizeRules(rules: BookingRules, places: Place[]): BookingRules {
+  const locationHours: Record<string, LocationHours> = {}
+  for (const place of places) {
+    locationHours[place.id] = rules.locationHours?.[place.id] ?? {
+      openingTime: place.openingTime ?? '10:00',
+      closingTime: place.closingTime ?? '17:00',
+    }
+  }
+  return { ...rules, locationHours }
+}
+
 function RulesEditor({
   rules,
+  places,
   today,
   disabled,
   confirm,
 }: {
   rules: BookingRules
+  places: Place[]
   today: string
   disabled: boolean
   confirm: (a: Action) => void
 }) {
-  const [draft, setDraft] = useState(rules)
+  const baseline = normalizeRules(rules, places)
+  const [draft, setDraft] = useState(baseline)
   const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
   const closed = weekdays.filter((_, i) => draft.closedWeekdays.includes(i)).join(', ')
-  const changed = JSON.stringify(draft) !== JSON.stringify(rules)
+  const changed = JSON.stringify(draft) !== JSON.stringify(baseline)
+  const invalidHours = places.some((place) => {
+    const hrs = draft.locationHours?.[place.id]
+    return !hrs || !hrs.openingTime || !hrs.closingTime || hrs.closingTime <= hrs.openingTime
+  })
   const last = istDay(
     today,
     Number.isInteger(draft.maxDaysAhead) && draft.maxDaysAhead >= 0 && draft.maxDaysAhead <= 90
@@ -327,11 +345,19 @@ function RulesEditor({
   const notice = draft.minNoticeMinutes
     ? draft.minNoticeMinutes + ' min before entry'
     : 'Until the entry window closes'
+  const hoursSummary = places
+    .map((place) => {
+      const hrs = draft.locationHours?.[place.id]
+      return hrs ? `${place.name} ${hrs.openingTime}–${hrs.closingTime}` : ''
+    })
+    .filter(Boolean)
+    .join(', ')
   return (
     <form
       className="ops-grid booking-rules"
       onSubmit={(e) => {
         e.preventDefault()
+        if (invalidHours) return
         confirm({
           title: 'Save booking settings',
           url: '/admin/booking-settings',
@@ -343,13 +369,16 @@ function RulesEditor({
             notice,
             draft.salesPaused ? 'All new sales paused' : 'New sales open',
             draft.passEnabled ? 'City Pass enabled' : 'City Pass paused',
-          ].join(' · '),
+            hoursSummary,
+          ]
+            .filter(Boolean)
+            .join(' · '),
         })
       }}
     >
       <section className="box stack">
         <h2>Booking window</h2>
-        <small>Applies to Napier Museum and the Art Gallery. All dates use IST.</small>
+        <small>All dates and opening/closing times use IST.</small>
         <label>
           Maximum days ahead
           <input
@@ -403,6 +432,63 @@ function RulesEditor({
           </div>
           <small>Selected days close both venues every week. For a one-off closure, use Slots.</small>
         </div>
+        <div className="stack">
+          <strong>Location opening &amp; closing hours (IST)</strong>
+          <small>Unentered bookings automatically become invalid after a location&apos;s closing time.</small>
+          {places.map((place) => {
+            const hrs = draft.locationHours?.[place.id] ?? { openingTime: '10:00', closingTime: '17:00' }
+            const rowInvalid = !hrs.openingTime || !hrs.closingTime || hrs.closingTime <= hrs.openingTime
+            return (
+              <div className="location-hours-row" key={place.id}>
+                <div className="row apart wrap">
+                  <b>{place.name}</b>
+                  {!place.bookable && <small className="sub">Grounds</small>}
+                </div>
+                <div className="location-hours-inputs">
+                  <label>
+                    Opening time
+                    <input
+                      type="time"
+                      required
+                      value={hrs.openingTime}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          locationHours: {
+                            ...draft.locationHours,
+                            [place.id]: { ...hrs, openingTime: e.target.value },
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Closing time
+                    <input
+                      type="time"
+                      required
+                      value={hrs.closingTime}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          locationHours: {
+                            ...draft.locationHours,
+                            [place.id]: { ...hrs, closingTime: e.target.value },
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+                {rowInvalid && (
+                  <small className="error" role="alert">
+                    Closing time must be later than opening time.
+                  </small>
+                )}
+              </div>
+            )
+          })}
+        </div>
         <label className="rule-switch">
           <input
             type="checkbox"
@@ -432,14 +518,25 @@ function RulesEditor({
         <span>{windowLabel}</span>
         <span>{notice}</span>
         <span>{closed ? 'Closed every ' + closed : 'No weekly closures'}</span>
+        <div className="stack">
+          <strong>Location hours</strong>
+          {places.map((place) => {
+            const hrs = draft.locationHours?.[place.id]
+            return hrs ? (
+              <small key={place.id}>
+                {place.name}: {hrs.openingTime} – {hrs.closingTime} IST
+              </small>
+            ) : null
+          })}
+        </div>
         <p className="sub">
-          Existing tickets, paused dates and capacity changes stay in place. New dates use four entry windows
-          per venue with 12 seats each.
+          Existing tickets, paused dates and capacity changes stay in place. Unentered bookings become
+          invalid once their slot or closing time passes.
         </p>
-        <button className="btn primary" disabled={disabled || !changed}>
+        <button className="btn primary" disabled={disabled || !changed || invalidHours}>
           Review changes
         </button>
-        <button className="btn" type="button" disabled={!changed} onClick={() => setDraft(rules)}>
+        <button className="btn" type="button" disabled={!changed} onClick={() => setDraft(baseline)}>
           Discard changes
         </button>
       </aside>
@@ -698,6 +795,7 @@ function Orders({
           <select value={filters.status} onChange={(e) => filter('status', e.target.value)}>
             <option value="">All</option>
             <option value="confirmed">Confirmed</option>
+            <option value="invalid">Invalid</option>
             <option value="cancelled">Cancelled</option>
           </select>
         </label>
@@ -738,8 +836,9 @@ function Orders({
             </h2>
             {b.tickets.map((t, i) => (
               <div key={i}>
-                <b>
+                <b className={t.status === 'invalid' || t.status === 'cancelled' ? 'error' : undefined}>
                   {name(t.placeId)} · {t.status}
+                  {t.invalidReason ? ` (${t.invalidReason})` : ''}
                 </b>
                 <p className="sub">
                   {dateLabel(istDay(t.startsAt))} · {time(t.startsAt)} – {time(t.endsAt)}
@@ -1072,8 +1171,6 @@ function CrowdLab({
 }) {
   const [diagId, setDiagId] = useState('napier')
   const [diag, setDiag] = useState<CrowdDiagnostics>()
-  const [yoloBusy, setYoloBusy] = useState(false)
-  const [yoloRes, setYoloRes] = useState<YoloRunResponse>()
   const [geoSim, setGeoSim] = useState(78)
   const [geoRes, setGeoRes] = useState<{ count: number }>()
   const [labErr, setLabErr] = useState('')
@@ -1090,20 +1187,6 @@ function CrowdLab({
       dead = true
     }
   }, [diagId, records])
-
-  async function runSampleYolo() {
-    setYoloBusy(true)
-    setLabErr('')
-    try {
-      const res = await api<YoloRunResponse>('/crowd/yolo/sample', 'POST', { placeId: 'zoo' }, session)
-      setYoloRes(res)
-      refresh()
-    } catch (e) {
-      setLabErr(explain(e))
-    } finally {
-      setYoloBusy(false)
-    }
-  }
 
   async function updateGeofence(optIn: boolean) {
     setLabErr('')
@@ -1127,7 +1210,13 @@ function CrowdLab({
 
   return (
     <div className="stack">
-      <CrowdCounter />
+      <CrowdCounter
+        places={records.map((r) => ({
+          id: r.placeId,
+          name: r.name ?? r.placeId,
+          capacity: r.capacity,
+        }))}
+      />
       {labErr && (
         <p role="alert" className="error">
           {labErr}
@@ -1176,80 +1265,44 @@ function CrowdLab({
         )}
       </article>
 
-      <div className="ops-grid">
-        <article className="box stack">
-          <h3 className="row">
-            <Video size={17} />
-            Garden sensor diagnostic
-          </h3>
-          <p className="sub">
-            This separate test processes a sample on the server and updates the public Zoo & Gardens estimate.
-          </p>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={disabled || yoloBusy}
-            onClick={runSampleYolo}
-          >
-            {yoloBusy ? 'Analyzing…' : 'Run YOLO on sample garden video'}
-          </button>
-          {yoloRes && (
-            <div className="stack">
-              <div className="success">
-                {yoloRes.detector} · {yoloRes.rawDetections} people detected across {yoloRes.framesAnalyzed}{' '}
-                frames → {yoloRes.estimatedCount}/{yoloRes.primary.capacity} (
-                {Math.round(yoloRes.confidence * 100)}% conf)
-              </div>
-              {yoloRes.annotatedImageBase64 && (
-                <img
-                  src={yoloRes.annotatedImageBase64}
-                  alt="Annotated pedestrian detection preview"
-                  className="cv-preview"
-                />
-              )}
-            </div>
-          )}
-        </article>
-
-        <article className="box stack">
-          <h3 className="row">
-            <MapPin size={17} />
-            GPS crowd check-ins
-          </h3>
-          {gpsCheckIns ? (
-            <div>
-              <p className="sub">Opt-in check-ins in the last {gpsCheckIns.windowMinutes} minutes</p>
-              {Object.entries(gpsCheckIns.byPlace).map(([id, count]) => (
-                <p key={id}>
-                  {records.find((record) => record.placeId === id)?.name ?? id} · {count}
-                </p>
-              ))}
-            </div>
-          ) : (
-            <p className="sub">Live GPS check-ins unavailable</p>
-          )}
-          <h4>Palace grounds simulation</h4>
-          <label>
-            Simulated open-space visitors ({geoSim})
-            <input
-              type="range"
-              min={10}
-              max={95}
-              value={geoSim}
-              onChange={(e) => setGeoSim(Number(e.target.value))}
-            />
-          </label>
-          <div className="row wrap">
-            <button type="button" className="btn" disabled={disabled} onClick={() => updateGeofence(true)}>
-              Publish GPS demo
-            </button>
-            <button type="button" className="btn" disabled={disabled} onClick={() => updateGeofence(false)}>
-              Clear demo check-in
-            </button>
+      <article className="box stack">
+        <h3 className="row">
+          <MapPin size={17} />
+          GPS crowd check-ins
+        </h3>
+        {gpsCheckIns ? (
+          <div>
+            <p className="sub">Opt-in check-ins in the last {gpsCheckIns.windowMinutes} minutes</p>
+            {Object.entries(gpsCheckIns.byPlace).map(([id, count]) => (
+              <p key={id}>
+                {records.find((record) => record.placeId === id)?.name ?? id} · {count}
+              </p>
+            ))}
           </div>
-          {geoRes && <div className="success">{geoRes.count}/100 simulated</div>}
-        </article>
-      </div>
+        ) : (
+          <p className="sub">Live GPS check-ins unavailable</p>
+        )}
+        <h4>Palace grounds simulation</h4>
+        <label>
+          Simulated open-space visitors ({geoSim})
+          <input
+            type="range"
+            min={10}
+            max={95}
+            value={geoSim}
+            onChange={(e) => setGeoSim(Number(e.target.value))}
+          />
+        </label>
+        <div className="row wrap">
+          <button type="button" className="btn" disabled={disabled} onClick={() => updateGeofence(true)}>
+            Publish GPS demo
+          </button>
+          <button type="button" className="btn" disabled={disabled} onClick={() => updateGeofence(false)}>
+            Clear demo check-in
+          </button>
+        </div>
+        {geoRes && <div className="success">{geoRes.count}/100 simulated</div>}
+      </article>
 
       <article className="box stack">
         <div className="row apart wrap">

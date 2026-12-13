@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from .. import clock
+from ..config import IST
 from . import crowd, forecast, policy
 
 
@@ -63,12 +64,13 @@ def slot_status(conn, slot, now: datetime, rules=None) -> str:
     return policy.restriction(rules or policy.rules(conn), slot, now) or "open"
 
 
-def _place_row(conn, place, now: datetime) -> dict:
+def _place_row(conn, place, now: datetime, policy_rules: dict | None = None) -> dict:
     primary = crowd.resolve_primary_record(conn, place["id"], now)
     occ = primary["count"] if primary is not None else occupancy(conn, place["id"])
     thresholds = primary.get("thresholds") if primary is not None else None
     low_t = int(thresholds["lowMaxPct"]) if thresholds else 40
     high_t = int(thresholds["moderateMaxPct"]) if thresholds else 75
+    open_time, close_time = policy.location_hours(policy_rules or policy.rules(conn), place["id"])
     row = {
         "id": place["id"],
         "name": place["name"],
@@ -79,6 +81,8 @@ def _place_row(conn, place, now: datetime) -> dict:
         "level": level(occ, place["capacity"], low_t, high_t),
         "waitMin": place["wait_min"],
         "bookable": bool(place["bookable"]),
+        "openingTime": open_time,
+        "closingTime": close_time,
         "thresholds": {"lowMaxPct": low_t, "moderateMaxPct": high_t},
     }
     if primary is not None:
@@ -99,14 +103,21 @@ def places_snapshot(store, cache, now: datetime) -> dict:
     def produce() -> dict:
         with store.read() as conn:
             places = conn.execute("SELECT * FROM places ORDER BY rowid").fetchall()
+            rules_obj = policy.rules(conn)
             return {
                 "asOf": clock.wall_iso(),
                 "demoNow": clock.utc_iso(now),
-                "bookingRules": policy.rules(conn),
-                "places": [_place_row(conn, p, now) for p in places],
+                "clockMode": "simulated" if clock.is_simulated() else "live",
+                "bookingRules": rules_obj,
+                "places": [_place_row(conn, p, now, rules_obj) for p in places],
             }
 
-    return cache.get("places", produce)
+    cached = cache.get("places", produce)
+    return {
+        **cached,
+        "demoNow": clock.utc_iso(now),
+        "clockMode": "simulated" if clock.is_simulated() else "live",
+    }
 
 
 def pass_pairs(conn, day: str, eligible_only: bool = False) -> list[dict]:
@@ -221,6 +232,20 @@ def slots_snapshot(store, cache, day: str, now: datetime) -> dict:
     forecast.history(store)
 
     def produce() -> dict:
+        from ..seed import ensure_inventory
+
+        with store.read() as conn:
+            rules_obj = policy.rules(conn)
+            today = now.astimezone(IST).date()
+            visit = date.fromisoformat(day)
+            rows = conn.execute(
+                "SELECT * FROM slots WHERE day=? ORDER BY "
+                "CASE place_id WHEN 'napier' THEN 0 WHEN 'gallery' THEN 1 ELSE 2 END, start_min",
+                (day,),
+            ).fetchall()
+        if not rows and today <= visit <= today + timedelta(days=rules_obj["maxDaysAhead"]):
+            with store.write() as (wconn, _events):
+                ensure_inventory(wconn, day, rules_obj.get("locationHours"))
         with store.read() as conn:
             rows = conn.execute(
                 "SELECT * FROM slots WHERE day=? ORDER BY "
@@ -242,4 +267,6 @@ def slots_snapshot(store, cache, day: str, now: datetime) -> dict:
                 "agentPassRecommendation": forecast.agent_pass_recommendation(items, eligible_pairs),
             }
 
-    return cache.get(f"slots:{day}", produce)
+    minute_key = now.astimezone(IST).strftime("%Y-%m-%dT%H:%M")
+    cached = cache.get(f"slots:{day}:{minute_key}", produce)
+    return {**cached, "demoNow": clock.utc_iso(now)}

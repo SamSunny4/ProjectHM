@@ -61,6 +61,7 @@ def main() -> int:
             "ROAMIQ_ALLOWED_ORIGINS": web_origin,
             "ROAMIQ_SECURE_COOKIES": "off",
             "ROAMIQ_WEATHER": "off",
+            "ROAMIQ_SIMULATED_CLOCK": "1",
             "ROAMIQ_NATS_URL": "",
             "ROAMIQ_E2E_PASSWORD": password,
             "ROAMIQ_E2E_URL": web_origin,

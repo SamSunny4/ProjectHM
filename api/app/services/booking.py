@@ -24,10 +24,30 @@ def ticket_token(signer, row) -> str:
     return signer.sign({"id": row["id"], "ref": row["booking_ref"], "slot": row["slot_id"], "place": row["place_id"]})
 
 
-def _ticket_view(ticket, slot, signer, include_token: bool) -> dict:
+def _ticket_view(
+    ticket,
+    slot,
+    signer,
+    include_token: bool,
+    *,
+    now: datetime | None = None,
+    policy_rules: dict | None = None,
+) -> dict:
     # A used ticket keeps its QR so the operator can record the matching exit.
-    show = include_token and ticket["status"] != "cancelled"
     keys = ticket.keys() if hasattr(ticket, "keys") else ()
+    raw_status = ticket["status"]
+    invalid_reason = None
+    eff_status = raw_status
+    if now is not None and policy_rules is not None and "day" in keys:
+        eff_status, invalid_reason = policy.effective_ticket_status(
+            raw_status,
+            ticket["day"],
+            slot["ends_at"],
+            ticket["place_id"],
+            policy_rules,
+            now,
+        )
+    show = include_token and eff_status not in ("cancelled", "invalid")
     return {
         "id": ticket["id"],
         "bookingRef": ticket["booking_ref"],
@@ -35,7 +55,8 @@ def _ticket_view(ticket, slot, signer, include_token: bool) -> dict:
         "placeId": ticket["place_id"],
         "startsAt": slot["starts_at"],
         "endsAt": slot["ends_at"],
-        "status": ticket["status"],
+        "status": eff_status,
+        "invalidReason": invalid_reason,
         "exitedAt": ticket["exited_at"] if "exited_at" in keys else None,
         "crowdRating": ticket["crowd_rating"] if "crowd_rating" in keys else None,
         "facePaise": ticket["face_paise"],
@@ -172,25 +193,28 @@ def _pairs(conn, day: str) -> list[dict]:
 
 def wallet(store, visitor_id: str, signer) -> dict:
     with store.read() as conn:
+        now = clock.demo_now(conn)
+        policy_rules = policy.rules(conn)
         rows = conn.execute("SELECT * FROM bookings WHERE visitor_id=? ORDER BY rowid DESC", (visitor_id,)).fetchall()
         result = []
         for booking in rows:
             tickets = conn.execute(
-                "SELECT t.*, s.starts_at, s.ends_at, f.rating AS crowd_rating "
+                "SELECT t.*, s.day, s.starts_at, s.ends_at, f.rating AS crowd_rating "
                 "FROM tickets t "
                 "JOIN slots s ON s.id=t.slot_id "
                 "LEFT JOIN crowd_feedback f ON f.ticket_id=t.id "
                 "WHERE t.booking_ref=? ORDER BY t.rowid",
                 (booking["ref"],),
             ).fetchall()
+            views = [_ticket_view(t, t, signer, True, now=now, policy_rules=policy_rules) for t in tickets]
             result.append(
                 {
                     "ref": booking["ref"],
                     "product": booking["product"],
                     "totalPaise": booking["total_paise"],
-                    "status": booking["status"],
+                    "status": policy.effective_booking_status(booking["status"], views),
                     "createdAt": booking["created_at"],
-                    "tickets": [_ticket_view(t, t, signer, True) for t in tickets],
+                    "tickets": views,
                 }
             )
     return {"bookings": result}

@@ -28,8 +28,12 @@ function Leg({
       <div className="sub">
         {dateLabel(istDay(ticket.startsAt))} · {time(ticket.startsAt)} – {time(ticket.endsAt)} IST
       </div>
-      <b className={ticket.status === 'issued' ? 'success' : 'sub'}>
-        {ticket.status === 'entered' ? 'Entered · Keep for exit' : ticket.status}
+      <b className={ticket.status === 'issued' ? 'success' : ticket.status === 'invalid' || ticket.status === 'cancelled' ? 'error' : 'sub'}>
+        {ticket.status === 'entered'
+          ? 'Entered · Keep for exit'
+          : ticket.status === 'invalid'
+            ? `Invalid · ${ticket.invalidReason || 'Did not enter before cutoff'}`
+            : ticket.status}
       </b>
       {valid && (
         <>
@@ -212,7 +216,7 @@ export function Wallet({
               </h2>
               <div className="sub">{b.ref}</div>
             </div>
-            <b>{b.status}</b>
+            <b className={b.status === 'invalid' || b.status === 'cancelled' ? 'error' : undefined}>{b.status}</b>
           </div>
           <div className="legs">
             {b.tickets.map((t) => (

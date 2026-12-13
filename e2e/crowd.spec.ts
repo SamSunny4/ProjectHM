@@ -61,15 +61,8 @@ test("hybrid crowd pipeline · provenance badges, ML booking agent, YOLO garden 
   await btn(ops, "Crowd Lab").click();
   await expect(ops.locator(".crowd-card").first()).toContainText("Napier Museum");
   await expect(ops.locator(".tag.measured").first()).toBeVisible();
-
-  const yoloWait = ops.waitForResponse(
-    (r) => r.url().endsWith("/crowd/yolo/sample") && r.request().method() === "POST",
-  );
-  await btn(ops, /Run YOLO on sample garden video/).click();
-  expect((await yoloWait).ok()).toBe(true);
-  await expect(ops.getByText(/people detected across/)).toBeVisible();
-  await expect(ops.locator("img.cv-preview")).toBeVisible();
-  await expect(ops.locator(".crowd-card", { hasText: "Zoo & Gardens" })).toContainText("computer_vision");
+  await expect(ops.getByRole("button", { name: /Run YOLO on sample garden video/i })).toHaveCount(0);
+  await expect(ops.getByText("Garden sensor diagnostic")).toHaveCount(0);
   await expect(ops.getByText(/anti-double-counting: true/)).toBeVisible();
 
   // Verify Random Forest model readout and 320px/390px responsiveness in Crowd Lab.

@@ -154,6 +154,8 @@ export interface Place {
   level: Level
   waitMin: number
   bookable: boolean
+  openingTime?: string
+  closingTime?: string
   thresholds?: CrowdThresholds
   occupancyPercent?: number
   source?: CrowdSource
@@ -190,16 +192,22 @@ export type Mount = (
   element: HTMLElement,
   options: { walk: Walk; stopId: StopId; locale: Locale },
 ) => () => void
+export interface LocationHours {
+  openingTime: string
+  closingTime: string
+}
 export interface BookingRules {
   closedWeekdays: number[]
   maxDaysAhead: number
   minNoticeMinutes: number
   salesPaused: boolean
   passEnabled: boolean
+  locationHours?: Record<string, LocationHours>
   revision: number
 }
 export interface Snapshot {
   bookingRules?: BookingRules
+  clockMode?: 'live' | 'simulated'
   asOf: string
   demoNow: string
   places: Place[]
@@ -214,7 +222,16 @@ export interface Slot {
   remaining: number
   slotBlocked: boolean
   dayBlocked: boolean
-  status: 'open' | 'full' | 'blocked' | 'expired' | 'notice_required' | 'sales_paused' | 'outside_window' | 'weekly_closure'
+  status:
+    | 'open'
+    | 'full'
+    | 'blocked'
+    | 'expired'
+    | 'notice_required'
+    | 'sales_paused'
+    | 'outside_window'
+    | 'outside_hours'
+    | 'weekly_closure'
   waitMin: number
   level: Level
   pricePaise: number
@@ -247,7 +264,8 @@ export interface Ticket extends Pick<Slot, 'placeId' | 'startsAt' | 'endsAt'> {
   id?: string
   bookingRef?: string
   slotId: string
-  status: 'issued' | 'entered' | 'exited' | 'cancelled'
+  status: 'issued' | 'entered' | 'exited' | 'cancelled' | 'invalid'
+  invalidReason?: string | null
   exitedAt?: string | null
   crowdRating?: number | null
   qrToken?: string | null
@@ -256,7 +274,7 @@ export interface Booking {
   ref: string
   product: 'single' | 'pass'
   totalPaise: number
-  status: 'confirmed' | 'cancelled'
+  status: 'confirmed' | 'cancelled' | 'invalid'
   tickets: Ticket[]
   history?: Array<{
     actor: string

@@ -1,6 +1,6 @@
 # Roamio · Trivandrum
 
-A local city-pass demo for the Napier Museum area. Explore 32 attractions, follow a three-stop museum walk, compare demo crowd levels, register or sign in to a user account, book timed entry, present signed QR tickets, rate actual crowdness after sightseeing to retrain the ML forecast and calibrate venue crowd thresholds, and save an English and Malayalam audio walk. Operators can set booking dates, cutoffs and weekly closures, control City Pass sales, adjust capacity, cancel unused orders and validate entry and exit. No money changes hands. The public demo starts with synthetic ticket and occupancy data.
+A local city-pass demo for the Napier Museum area. Explore 32 attractions, follow a three-stop museum walk, compare demo crowd levels, register or sign in to a user account, book timed entry, present signed QR tickets, rate actual crowdness after sightseeing to retrain the ML forecast and calibrate venue crowd thresholds, and save an English and Malayalam audio walk. Operators can set booking dates, cutoffs, weekly closures, and per-location opening/closing hours, control City Pass sales, adjust capacity, cancel unused orders and validate entry and exit (unentered tickets automatically become invalid after their slot or venue closing time). No money changes hands. The public demo starts with synthetic ticket and occupancy data.
 
 [Booking settings](#booking-settings) · [Walking directions](#walking-directions) · [Audio stops](#audio-stops) · [System architecture](docs/architecture.md) · [On-device recommendations](docs/recommendations.md) · [Crowd counter](docs/crowd-counter.md) · [Forecast, event management and training history](docs/forecast.md) · [Demo and five-slide outline](docs/walkthrough.md) · [Release evidence](docs/verification.md) · [Shared fixtures](contracts/demo.json) · [API](api/README.md) · [Task board](TASKS.md)
 
@@ -40,7 +40,7 @@ npm.cmd --prefix web ci
 .\.venv\Scripts\python.exe demo.py --build
 ```
 
-Open [the visitor app](http://127.0.0.1:4173/), [user account sign-in/register](http://127.0.0.1:4173/account), [the operator console](http://127.0.0.1:4173/operator), and the standalone QR gate scanners (`/scanner`, `/scanner/entry`, `/scanner/exit`) in separate browser profiles. Visitors can browse as guests and sign in or register an account to book timed entry and keep tickets and ratings across logins. The default operator username is `admin`. Read the generated password locally with `Get-Content .local/demo/operator.key`, or set `ROAMIQ_OPERATOR_USER` and `ROAMIQ_OPERATOR_PASSWORD` before startup. For a custom state directory, use the password file path printed by the launcher. Open [FastAPI docs](http://127.0.0.1:8173/docs) for the REST interface. In **Operator → Crowd Lab**, select **Play YOLO demo** to count people in the bundled video. The [counter guide](docs/crowd-counter.md) covers optional live input, Wi-Fi calibration and limitations.
+Open [the visitor app](http://127.0.0.1:4173/), [user account sign-in/register](http://127.0.0.1:4173/account), [the operator console](http://127.0.0.1:4173/operator), and the standalone QR gate scanners (`/scanner`, `/scanner/entry`, `/scanner/exit`) in separate browser profiles. Visitors can browse as guests and sign in or register an account to book timed entry and keep tickets and ratings across logins. The default operator username is `admin`. Read the generated password locally with `Get-Content .local/demo/operator.key`, or set `ROAMIQ_OPERATOR_USER` and `ROAMIQ_OPERATOR_PASSWORD` before startup. For a custom state directory, use the password file path printed by the launcher. Open [FastAPI docs](http://127.0.0.1:8173/docs) for the REST interface. In **Operator → Crowd Lab**, choose a **Place**, select or add a **Camera**, and select **Play YOLO demo** to count people in the bundled video. The [counter guide](docs/crowd-counter.md) covers multi-camera inputs, nearby Wi-Fi calibration and limitations.
 
 ### Run a separate rehearsal
 
@@ -65,11 +65,12 @@ The launcher prints active Wi-Fi/LAN HTTP (`:4173`) and HTTPS (`:4443`) URLs (wi
 
 Use an HTTPS origin that the phone trusts for a device rehearsal. Test **Add to Home Screen**, camera QR scanning, **Use GPS**, and offline playback after a reload. The automated browser suite uses Chrome and simulates mobile install prompts. On a public HTTPS host, set `ROAMIQ_SECURE_COOKIES=1` and supply operator credentials through the environment. The Vite preview listener is intended for rehearsals.
 
-The launcher serves the web app on port 4173 and the API on port 8173. It stores state under `.local/demo/` to isolate rehearsals from development. Stop both services with Ctrl+C. Restart with `.\.venv\Scripts\python.exe demo.py`. Add `--build` after source, asset or guide changes. For an intentional clean rehearsal, stop the servers, run `.\.venv\Scripts\python.exe demo.py --reset` and reload both profiles. Reset restores the default booking rules and replaces demo reservations, ticket history and sessions in the configured databases, imports the guide, and sets the clock to 10:05 IST on the current local date in Kolkata. The morning pass is valid immediately at Napier. The gallery leg starts at 11:30.
+The launcher serves the web app on port 4173 and the API on port 8173. It stores state under `.local/demo/` to isolate rehearsals from development, and runs on the **live IST clock** by default. Stop both services with Ctrl+C. Restart with `.\.venv\Scripts\python.exe demo.py`. Add `--build` after source, asset or guide changes. For an intentional clean rehearsal, stop the servers, run `.\.venv\Scripts\python.exe demo.py --reset` and reload both profiles. Reset restores the default booking rules and replaces demo reservations, ticket history and sessions in the configured databases and imports the guide.
 
-To advance time, stop the server, run the following from the repository root and restart without reset.
+To run with a deterministic simulated clock starting at 10:05 IST (used by automated tests) and advance it manually, set `ROAMIQ_SIMULATED_CLOCK=1` before starting and use `scripts.advance_clock`:
 
 ```powershell
+$env:ROAMIQ_SIMULATED_CLOCK = '1'
 $env:ROAMIQ_STATE_DIR = Join-Path $PWD '.local/demo'
 Push-Location api
 ..\.venv\Scripts\python.exe -m scripts.advance_clock --minutes 90
@@ -80,13 +81,14 @@ For a rehearsal with installed Chrome, run `npm.cmd --prefix web run walkthrough
 
 ## Booking settings
 
-Sign in at [Operator desk](http://127.0.0.1:4173/operator) and select **Booking settings**. The Admin view in `/demo` is a separate simulation. These settings apply to both Napier Museum and the Art Gallery.
+Sign in at [Operator desk](http://127.0.0.1:4173/operator) and select **Booking settings**. The Admin view in `/demo` is a separate simulation. Global window and sales controls apply to bookable venues, and opening/closing hours apply per location.
 
 | Control | Default | Effect |
 | --- | --- | --- |
-| Maximum days ahead | 1 | Choose 0–90 days from the demo date in IST. 0 allows today only. 7 includes today and the next seven dates. |
+| Maximum days ahead | 1 | Choose 0–90 days from the current IST date. 0 allows today only. 7 includes today and the next seven dates. |
 | Minimum notice in minutes | 0 | 0 keeps sales open through the slot end. A value from 1 to 1,440 sets a cutoff before the start. For example, 30 allows booking an 11:30 slot through 11:00 IST. |
 | Weekly closures | None | Select weekdays to close both venues every week. Use **Slots** for a single date, venue or time. |
+| Location opening & closing hours (IST) | 10:00 – 17:00 per location | Configure `Opening time` and `Closing time` per location. Slots outside these hours cannot be booked, extending hours generates additional 90-minute entry slots, and unentered bookings automatically become `invalid` after their entry window or location closing time passes. |
 | Pause all new bookings | Off | Stops new sales while existing tickets remain valid. |
 | Allow City Pass sales | On | Turn off to offer single entry only when sales are open. |
 

@@ -51,26 +51,29 @@ export function density(count: number | null, capacity: number) {
   }
 }
 
-export function wifiPeople(clients: number | null, excluded: number, perPerson: number) {
+export function wifiPeople(connections: number | null, excluded: number, perPerson: number) {
   if (
-    clients === null ||
-    !Number.isSafeInteger(clients) ||
-    clients < 0 ||
+    connections === null ||
+    !Number.isSafeInteger(connections) ||
+    connections < 0 ||
     !Number.isSafeInteger(excluded) ||
     excluded < 0 ||
     !Number.isFinite(perPerson) ||
     perPerson <= 0
   )
     return null
-  const estimate = Math.round(Math.max(0, clients - excluded) / perPerson)
+  const estimate = Math.round(Math.max(0, connections - excluded) / perPerson)
   return Number.isSafeInteger(estimate) ? estimate : null
 }
 
 export function readHotspot(json: string, now: number) {
   const sample = JSON.parse(json)
   if (!Number.isSafeInteger(sample.at) || Math.abs(now - sample.at) > 15000)
-    throw Error('Reading expired. Check the hotspot helper.')
-  if (sample.state !== 'On') throw Error('Windows mobile hotspot is off or unavailable.')
-  if (!Number.isSafeInteger(sample.clients) || sample.clients < 0) throw Error('Invalid client count.')
-  return sample.clients as number
+    throw Error('Reading expired. Check the Wi-Fi scanner helper.')
+  if (sample.state === 'LocationRequired')
+    throw Error('Enable Windows Location services to scan nearby Wi-Fi connections.')
+  if (sample.state !== 'On') throw Error('Wi-Fi scanner is off or unavailable.')
+  const nearby = sample.nearby ?? sample.connections ?? sample.clients
+  if (!Number.isSafeInteger(nearby) || nearby < 0) throw Error('Invalid nearby Wi-Fi count.')
+  return nearby as number
 }

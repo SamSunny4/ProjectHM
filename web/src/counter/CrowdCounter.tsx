@@ -1,8 +1,54 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, ImagePlus, Play, Square, Wifi, ScanLine } from 'lucide-react'
+import { Camera, ImagePlus, Play, Plus, Square, Trash2, Wifi, ScanLine } from 'lucide-react'
 import { density, readHotspot, wifiPeople } from './count'
 import { detect, type Source } from './detector'
 import './counter.css'
+
+export interface CounterPlace {
+  id: string
+  name: string
+  capacity?: number
+}
+
+interface CameraFeed {
+  id: string
+  placeId: string
+  name: string
+  capacityInput: string
+  deviceId: string
+  lastCount: number | null
+  lastSource: string | null
+}
+
+const DEFAULT_PLACES: CounterPlace[] = [
+  { id: 'napier', name: 'Napier Museum', capacity: 100 },
+  { id: 'gallery', name: 'Sree Chithra Art Gallery', capacity: 100 },
+  { id: 'zoo', name: 'Thiruvananthapuram Zoo & Gardens', capacity: 100 },
+  { id: 'palace', name: 'Kanakakkunnu Palace grounds', capacity: 100 },
+]
+
+function buildInitialCameras(places: CounterPlace[]): CameraFeed[] {
+  return places.flatMap((place) => [
+    {
+      id: `${place.id}-cam-1`,
+      placeId: place.id,
+      name: 'Camera 1 · Main entrance',
+      capacityInput: '25',
+      deviceId: '',
+      lastCount: null,
+      lastSource: null,
+    },
+    {
+      id: `${place.id}-cam-2`,
+      placeId: place.id,
+      name: 'Camera 2 · Courtyard',
+      capacityInput: '25',
+      deviceId: '',
+      lastCount: null,
+      lastSource: null,
+    },
+  ])
+}
 
 function Reading({ label, count, capacity }: { label: string; count: number | null; capacity: number }) {
   const value = density(count, capacity)
@@ -42,26 +88,26 @@ export function WifiCounter({
   const [excluded, setExcluded] = useState('0')
   const [perPerson, setPerPerson] = useState('1')
   const [handle, setHandle] = useState<FileSystemFileHandle>()
-  const [clients, setClients] = useState<number | null>(null)
+  const [nearby, setNearby] = useState<number | null>(null)
   const [message, setMessage] = useState('')
-  const devices = handle ? clients : manual === '' ? null : Number(manual)
-  const people = wifiPeople(devices, excluded === '' ? NaN : Number(excluded), Number(perPerson))
+  const connections = handle ? nearby : manual === '' ? null : Number(manual)
+  const people = wifiPeople(connections, excluded === '' ? NaN : Number(excluded), Number(perPerson))
   useEffect(() => {
     onEstimate?.(people)
   }, [onEstimate, people])
   async function link() {
     const picker = window as Window & Picker
     if (!picker.showOpenFilePicker)
-      return setMessage('Use Chrome or Edge on localhost or HTTPS, or enter clients manually.')
+      return setMessage('Use Chrome or Edge on localhost or HTTPS, or enter nearby Wi-Fi connections manually.')
     try {
       const [file] = await picker.showOpenFilePicker({ multiple: false })
-      if (!file.name.toLowerCase().endsWith('.json')) return setMessage('Select the hotspot JSON file.')
-      setMessage('Reading hotspot…')
-      setClients(null)
+      if (!file.name.toLowerCase().endsWith('.json')) return setMessage('Select the Wi-Fi scan JSON file.')
+      setMessage('Reading nearby Wi-Fi scan…')
+      setNearby(null)
       setHandle(file)
     } catch (e) {
       if (!(e instanceof DOMException && e.name === 'AbortError'))
-        setMessage('File access denied. Enter clients manually.')
+        setMessage('File access denied. Enter nearby Wi-Fi connections manually.')
     }
   }
   useEffect(() => {
@@ -75,16 +121,16 @@ export function WifiCounter({
         const json = await file.text()
         if (closed) return
         try {
-          setClients(readHotspot(json, Date.now()))
-          setMessage('Reading local hotspot every 3 seconds')
+          setNearby(readHotspot(json, Date.now()))
+          setMessage('Reading nearby Wi-Fi scan every 3 seconds')
         } catch (e) {
-          setClients(null)
-          setMessage(e instanceof SyntaxError ? 'Invalid hotspot file.' : (e as Error).message)
+          setNearby(null)
+          setMessage(e instanceof SyntaxError ? 'Invalid Wi-Fi scan file.' : (e as Error).message)
         }
       } catch {
         if (closed) return
-        setClients(null)
-        setMessage('Cannot read hotspot file. Disconnect and select it again.')
+        setNearby(null)
+        setMessage('Cannot read Wi-Fi scan file. Disconnect and select it again.')
       }
       timer = window.setTimeout(() => read(fileHandle), 3000)
     }
@@ -114,13 +160,13 @@ export function WifiCounter({
           </button>
         ) : (
           <button className="btn" onClick={link}>
-            Link hotspot file
+            Link Wi-Fi scan file
           </button>
         )}
       </div>
       <p className="sub">
-        Enter your access point’s connected client count or link the Windows hotspot helper. Nearby phones
-        that haven’t joined are invisible.
+        Enter the count of nearby Wi-Fi connections or link the Windows Wi-Fi scanner helper to estimate crowd
+        density from visible networks and hotspots.
       </p>
       {message && (
         <p role="status" className="sub">
@@ -129,13 +175,13 @@ export function WifiCounter({
       )}
       <div className="counter-fields">
         <label>
-          Connected clients
+          Nearby Wi-Fi connections
           <input
             type="number"
             min="0"
             placeholder="—"
             readOnly={!!handle}
-            value={handle ? (clients ?? '') : manual}
+            value={handle ? (nearby ?? '') : manual}
             onChange={(e) => setManual(e.target.value)}
           />
         </label>
@@ -155,42 +201,156 @@ export function WifiCounter({
         </label>
         <Reading label="Estimated visitors" count={people} capacity={capacity} />
       </div>
-      {devices !== null && people === null && (
+      {connections !== null && people === null && (
         <p className="error">Enter non-negative whole counts and a positive number of devices per visitor.</p>
       )}
       <details>
-        <summary>Connect this PC’s hotspot</summary>
+        <summary>Scan nearby Wi-Fi on this PC</summary>
         <p>
           Run <code>powershell.exe -NoProfile -File ./web/scripts/hotspot.ps1</code> in the project folder.
-          Link <code>.local/hotspot.json</code> from the same PC. Only the number of connected clients, status
-          and time are read. Stop the helper with Ctrl+C.
+          Link <code>.local/hotspot.json</code> from the same PC. Only the nearby Wi-Fi connection count,
+          status and time are read. Stop the helper with Ctrl+C.
         </p>
       </details>
     </section>
   )
 }
 
-export function CrowdCounter() {
-  const [capacityInput, setCapacity] = useState('25')
+export function CrowdCounter({ places }: { places?: CounterPlace[] }) {
+  const placeList = places && places.length > 0 ? places : DEFAULT_PLACES
+  const [placeId, setPlaceId] = useState(placeList[0].id)
+  const [cameras, setCameras] = useState<CameraFeed[]>(() => buildInitialCameras(placeList))
+  const [cameraId, setCameraId] = useState(() => `${placeList[0].id}-cam-1`)
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
   const [source, setSource] = useState<Source | null>(null)
   const [count, setCount] = useState<number | null>(null)
   const [error, setError] = useState('')
   const canvas = useRef<HTMLCanvasElement>(null)
   const file = useRef<HTMLInputElement>(null)
+
+  const placeCameras = cameras.filter((c) => c.placeId === placeId)
+  const activeCamera = placeCameras.find((c) => c.id === cameraId) ?? placeCameras[0]
+  const activePlace = placeList.find((p) => p.id === placeId) ?? placeList[0]
+  const capacityInput = activeCamera?.capacityInput ?? '25'
   const capacity = Number(capacityInput)
+
+  useEffect(() => {
+    if (!navigator.mediaDevices?.enumerateDevices) return
+    navigator.mediaDevices
+      .enumerateDevices()
+      .then((list) => setDevices(list.filter((d) => d.kind === 'videoinput')))
+      .catch(() => {})
+  }, [])
+
+  function selectPlace(nextPlaceId: string) {
+    setSource(null)
+    setCount(null)
+    setError('')
+    setPlaceId(nextPlaceId)
+    const firstCam = cameras.find((c) => c.placeId === nextPlaceId)
+    if (firstCam) {
+      setCameraId(firstCam.id)
+      return
+    }
+    const created: CameraFeed = {
+      id: `${nextPlaceId}-cam-1`,
+      placeId: nextPlaceId,
+      name: 'Camera 1 · Main entrance',
+      capacityInput: '25',
+      deviceId: '',
+      lastCount: null,
+      lastSource: null,
+    }
+    setCameras((prev) => [...prev, created])
+    setCameraId(created.id)
+  }
+
+  function selectCamera(nextCameraId: string) {
+    setSource(null)
+    setCount(null)
+    setError('')
+    setCameraId(nextCameraId)
+  }
+
+  function addCamera() {
+    const nextNum = placeCameras.length + 1
+    const nextCam: CameraFeed = {
+      id: `${placeId}-cam-${Date.now()}-${nextNum}`,
+      placeId,
+      name: `Camera ${nextNum}`,
+      capacityInput: '25',
+      deviceId: '',
+      lastCount: null,
+      lastSource: null,
+    }
+    setCameras((prev) => [...prev, nextCam])
+    selectCamera(nextCam.id)
+  }
+
+  function removeCamera(targetId: string) {
+    if (placeCameras.length <= 1) return
+    const remaining = placeCameras.filter((c) => c.id !== targetId)
+    setCameras((prev) => prev.filter((c) => c.id !== targetId))
+    if (activeCamera?.id === targetId && remaining[0]) selectCamera(remaining[0].id)
+  }
+
+  function updateActiveCamera(patch: Partial<CameraFeed>) {
+    if (!activeCamera) return
+    setCameras((prev) => prev.map((c) => (c.id === activeCamera.id ? { ...c, ...patch } : c)))
+  }
+
   function select(next: Source | null) {
     setError('')
     setCount(null)
     setSource(next)
   }
+
+  const activeSourceLabel =
+    source === 'demo'
+      ? 'Demo YOLO video'
+      : source instanceof File
+        ? source.type.startsWith('video/')
+          ? 'Local video'
+          : 'Local image'
+        : source
+          ? 'Live camera'
+          : null
+
   useEffect(() => {
-    if (!source) return
-    return detect(source, canvas.current!, setCount, (message) => {
-      setError(message)
-      setSource(null)
-      setCount(null)
-    })
-  }, [source])
+    if (!source || !activeCamera) return
+    const targetCamId = activeCamera.id
+    const sourceLabel =
+      source === 'demo'
+        ? 'Demo YOLO'
+        : source instanceof File
+          ? source.type.startsWith('video/')
+            ? 'Local video'
+            : 'Local image'
+          : 'Live camera'
+    return detect(
+      source,
+      canvas.current!,
+      (nextCount) => {
+        setCount(nextCount)
+        setCameras((prev) =>
+          prev.map((c) => (c.id === targetCamId ? { ...c, lastCount: nextCount, lastSource: sourceLabel } : c)),
+        )
+      },
+      (message) => {
+        setError(message)
+        setSource(null)
+        setCount(null)
+      },
+    )
+  }, [source, activeCamera?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const placeObservedCount = placeCameras.reduce((sum, c) => sum + (c.lastCount ?? 0), 0)
+  const placeRecordedCameras = placeCameras.filter((c) => c.lastCount !== null).length
+  const placeZoneCapacity = placeCameras.reduce((sum, c) => {
+    const cap = Number(c.capacityInput)
+    return sum + (Number.isSafeInteger(cap) && cap > 0 ? cap : 0)
+  }, 0)
+
   return (
     <article className="box stack counter">
       <div className="row apart wrap">
@@ -198,7 +358,66 @@ export function CrowdCounter() {
           <ScanLine size={21} />
           Crowd counter
         </h2>
-        <span className="counter-badge">On device · Private preview</span>
+        <span className="counter-badge">On device · Multi-camera preview</span>
+      </div>
+      <div className="counter-setup">
+        <label>
+          Place
+          <select value={placeId} onChange={(e) => selectPlace(e.target.value)}>
+            {placeList.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Camera ({placeCameras.length})
+          <select value={activeCamera?.id ?? ''} onChange={(e) => selectCamera(e.target.value)}>
+            {placeCameras.map((cam) => (
+              <option key={cam.id} value={cam.id}>
+                {cam.name}
+                {cam.lastCount !== null ? ` (${cam.lastCount} visible)` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="row wrap counter-cam-controls">
+          <button type="button" className="btn" onClick={addCamera}>
+            <Plus size={16} />
+            Add camera
+          </button>
+          {placeCameras.length > 1 && activeCamera && (
+            <button
+              type="button"
+              className="btn"
+              aria-label={`Remove ${activeCamera.name}`}
+              onClick={() => removeCamera(activeCamera.id)}
+            >
+              <Trash2 size={15} />
+              Remove
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="row wrap counter-cam-strip" role="group" aria-label={`Cameras at ${activePlace.name}`}>
+        {placeCameras.map((cam) => (
+          <button
+            type="button"
+            key={cam.id}
+            className="btn counter-cam-pill"
+            aria-pressed={cam.id === activeCamera?.id}
+            onClick={() => selectCamera(cam.id)}
+          >
+            <Camera size={14} />
+            <span>{cam.name}</span>
+            <small>{cam.lastCount !== null ? `${cam.lastCount}/${cam.capacityInput}` : 'Idle'}</small>
+          </button>
+        ))}
+        <span className="sub counter-cam-total">
+          {activePlace.name} cameras: <b>{placeObservedCount}</b>/{placeZoneCapacity || '—'} ({placeRecordedCameras}/
+          {placeCameras.length} active)
+        </span>
       </div>
       <div className="counter-layout">
         <div>
@@ -214,8 +433,7 @@ export function CrowdCounter() {
             )}
             {count !== null && (
               <small>
-                {source === 'demo' ? 'Demo footage' : source === 'camera' ? 'Live camera' : 'Local image'} ·
-                YOLOX Nano
+                {activePlace.name} · {activeCamera?.name} · {activeSourceLabel} · YOLOX Nano
               </small>
             )}
           </div>
@@ -227,19 +445,24 @@ export function CrowdCounter() {
               </button>
             ) : (
               <>
-                <button className="btn" onClick={() => select('camera')}>
+                <button
+                  className="btn"
+                  onClick={() =>
+                    select(activeCamera?.deviceId ? { kind: 'camera', deviceId: activeCamera.deviceId } : 'camera')
+                  }
+                >
                   <Camera size={16} />
                   Use camera
                 </button>
                 <button className="btn" onClick={() => file.current?.click()}>
                   <ImagePlus size={16} />
-                  Open image
+                  Open image / video
                 </button>
                 <input
                   ref={file}
                   hidden
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
                   onChange={(e) => {
                     if (e.target.files?.[0]) select(e.target.files[0])
                     e.target.value = ''
@@ -247,7 +470,11 @@ export function CrowdCounter() {
                 />
               </>
             )}
-            {(!source || source === 'demo') && <span className="sub">Local pedestrian footage</span>}
+            {(!source || source === 'demo') && (
+              <span className="sub">
+                {activePlace.name} · {activeCamera?.name}
+              </span>
+            )}
           </div>
           {error && (
             <p role="alert" className="error">
@@ -257,12 +484,37 @@ export function CrowdCounter() {
         </div>
         <div className="counter-zone stack">
           <label>
+            Camera label
+            <input
+              type="text"
+              maxLength={40}
+              value={activeCamera?.name ?? ''}
+              onChange={(e) => updateActiveCamera({ name: e.target.value })}
+            />
+          </label>
+          {devices.length > 0 && (
+            <label>
+              Hardware camera input
+              <select
+                value={activeCamera?.deviceId ?? ''}
+                onChange={(e) => updateActiveCamera({ deviceId: e.target.value })}
+              >
+                <option value="">Default environment camera</option>
+                {devices.map((d, idx) => (
+                  <option key={d.deviceId || idx} value={d.deviceId}>
+                    {d.label || `Video input ${idx + 1}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
             Zone capacity (people)
             <input
               type="number"
               value={capacityInput}
               min="1"
-              onChange={(e) => setCapacity(e.target.value)}
+              onChange={(e) => updateActiveCamera({ capacityInput: e.target.value })}
             />
           </label>
           {!density(0, capacity) && (
@@ -272,8 +524,8 @@ export function CrowdCounter() {
           )}
           <Reading label="Visible people" count={count} capacity={capacity} />
           <p className="sub">
-            Set capacity for the area in view. Density is the current count divided by capacity. The 25-person
-            demo limit is illustrative.
+            Select a place, choose or add a camera feed, then run Demo YOLO video, live webcam, or a local
+            file. Readings stay per-camera on device.
           </p>
           <p className="sub">Video and Wi-Fi estimates stay separate. Neither changes the public map.</p>
         </div>

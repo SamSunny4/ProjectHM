@@ -9,47 +9,67 @@ from .. import clock
 from ..config import IST
 from ..errors import ApiError
 from ..seed import ensure_inventory
-from . import crowd, forecast
+from . import crowd, forecast, policy
 from .places import allocated, occupancy
 from .policy import rules
 
 
 def _qr_status(status: str) -> str:
-    return {"issued": "valid", "entered": "used", "exited": "used", "cancelled": "void"}.get(status, "unknown")
+    return {
+        "issued": "valid",
+        "entered": "used",
+        "exited": "used",
+        "cancelled": "void",
+        "invalid": "invalid",
+    }.get(status, "unknown")
 
 
-def _legs(conn, ref: str) -> list[dict]:
+def _legs(conn, ref: str, now=None, policy_rules=None) -> list[dict]:
+    now = now or clock.demo_now(conn)
+    policy_rules = policy_rules or rules(conn)
     rows = conn.execute(
         "SELECT t.*, s.day, s.starts_at, s.ends_at, s.capacity AS slot_capacity "
         "FROM tickets t JOIN slots s ON s.id=t.slot_id WHERE t.booking_ref=? ORDER BY t.rowid",
         (ref,),
     ).fetchall()
-    return [
-        {
-            "ticketId": r["id"],
-            "placeId": r["place_id"],
-            "slotId": r["slot_id"],
-            "day": r["day"],
-            "startsAt": r["starts_at"],
-            "endsAt": r["ends_at"],
-            "status": r["status"],
-            "qrStatus": _qr_status(r["status"]),
-            "slotAllocated": allocated(conn, r["slot_id"]),
-            "slotCapacity": r["slot_capacity"],
-        }
-        for r in rows
-    ]
+    legs = []
+    for r in rows:
+        eff_status, invalid_reason = policy.effective_ticket_status(
+            r["status"],
+            r["day"],
+            r["ends_at"],
+            r["place_id"],
+            policy_rules,
+            now,
+        )
+        legs.append(
+            {
+                "ticketId": r["id"],
+                "placeId": r["place_id"],
+                "slotId": r["slot_id"],
+                "day": r["day"],
+                "startsAt": r["starts_at"],
+                "endsAt": r["ends_at"],
+                "status": eff_status,
+                "invalidReason": invalid_reason,
+                "qrStatus": _qr_status(eff_status),
+                "slotAllocated": allocated(conn, r["slot_id"]),
+                "slotCapacity": r["slot_capacity"],
+            }
+        )
+    return legs
 
 
-def _booking_view(conn, row) -> dict:
+def _booking_view(conn, row, now=None, policy_rules=None) -> dict:
+    legs = _legs(conn, row["ref"], now, policy_rules)
     return {
         "ref": row["ref"],
         "visitorId": row["visitor_id"],
         "product": row["product"],
         "totalPaise": row["total_paise"],
-        "status": row["status"],
+        "status": policy.effective_booking_status(row["status"], legs),
         "createdAt": row["created_at"],
-        "legs": _legs(conn, row["ref"]),
+        "legs": legs,
     }
 
 
@@ -66,9 +86,10 @@ def search_bookings(
     if ref:
         clauses.append("b.ref LIKE ?")
         params.append(f"%{ref}%")
-    if status:
-        clauses.append("b.status=?")
-        params.append(status)
+    if status == "cancelled":
+        clauses.append("b.status='cancelled'")
+    elif status in ("confirmed", "invalid"):
+        clauses.append("b.status='confirmed'")
     # Fixed clause strings; user input is always passed as a bound parameter.
     filters = (
         (
@@ -89,10 +110,17 @@ def search_bookings(
     parts = ["SELECT b.* FROM bookings b"]
     if clauses:
         parts.append("WHERE " + " AND ".join(clauses))
-    parts.append("ORDER BY b.rowid DESC LIMIT ?")
+    parts.append("ORDER BY b.rowid DESC")
+    if status not in ("confirmed", "invalid"):
+        parts.append("LIMIT ?")
+        params.append(limit)
     with store.read() as conn:
-        rows = conn.execute(" ".join(parts), (*params, limit)).fetchall()
-        items = [_booking_view(conn, r) for r in rows]
+        now = clock.demo_now(conn)
+        policy_rules = rules(conn)
+        rows = conn.execute(" ".join(parts), tuple(params)).fetchall()
+        items = [_booking_view(conn, r, now, policy_rules) for r in rows]
+        if status in ("confirmed", "invalid"):
+            items = [item for item in items if item["status"] == status][:limit]
     return {"demoData": True, "count": len(items), "bookings": items}
 
 
@@ -366,11 +394,26 @@ def save_rules(store, cache, body, actor):
         if before["revision"] != body.revision:
             raise ApiError(409, "stale_rules", "Booking settings changed. Go back and review the latest values.")
         after = body.model_dump(exclude={"reason"})
+        if body.locationHours is None:
+            after["locationHours"] = before["locationHours"]
+        else:
+            known_places = {r["id"] for r in conn.execute("SELECT id FROM places").fetchall()}
+            unknown = set(after["locationHours"]) - known_places
+            if unknown:
+                raise ApiError(422, "unknown_place", f"Unknown location: {', '.join(sorted(unknown))}")
+            after["locationHours"] = {**before["locationHours"], **after["locationHours"]}
         after["closedWeekdays"] = sorted(set(after["closedWeekdays"]))
         after["revision"] += 1
         today = clock.demo_now(conn).astimezone(IST).date()
-        for offset in range(after["maxDaysAhead"] + 1):
-            ensure_inventory(conn, (today + timedelta(days=offset)).isoformat())
+        target_days = {(today + timedelta(days=offset)).isoformat() for offset in range(after["maxDaysAhead"] + 1)}
+        existing_days = {
+            r["day"]
+            for r in conn.execute(
+                "SELECT DISTINCT day FROM slots WHERE day >= ?", (today.isoformat(),)
+            ).fetchall()
+        }
+        for day_str in sorted(target_days | existing_days):
+            ensure_inventory(conn, day_str, after["locationHours"])
         conn.execute(
             "INSERT INTO meta(key,value) VALUES('booking_rules',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
             (json.dumps(after),),
@@ -379,4 +422,5 @@ def save_rules(store, cache, body, actor):
         events.append({"type": "refresh", "at": clock.wall_iso()})
     cache.invalidate("places")
     cache.invalidate("slots:")
+    cache.invalidate("forecast:")
     return after

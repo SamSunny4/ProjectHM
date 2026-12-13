@@ -131,6 +131,12 @@ export function BookingScreen(props: Props) {
             />
           </label>
         )}
+        {data?.bookingRules?.locationHours?.[props.place.id] && (
+          <small>
+            Venue hours: {data.bookingRules.locationHours[props.place.id].openingTime} –{' '}
+            {data.bookingRules.locationHours[props.place.id].closingTime} IST
+          </small>
+        )}
         {data?.bookingRules?.salesPaused ? (
           <p className="error" role="status">
             New bookings are paused. Existing tickets remain valid.
@@ -372,6 +378,7 @@ function Chooser({
                         notice_required: 'Cutoff passed',
                         sales_paused: 'Sales paused',
                         outside_window: 'Outside booking window',
+                        outside_hours: 'Outside venue hours',
                         weekly_closure: 'Weekly closure',
                       }[slot.status] ?? 'Unavailable')}
                 </small>

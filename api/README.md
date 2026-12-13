@@ -14,7 +14,7 @@ python -m app.run                 # http://127.0.0.1:8000
 - API base: `http://127.0.0.1:8000/api/v1`
 - OpenAPI: `http://127.0.0.1:8000/docs` (also `/api/v1/docs`), JSON at `/openapi.json`
 - Health: `http://127.0.0.1:8000/health`
-- Advance simulated clock: `python -m scripts.advance_clock --minutes 90`
+- Advance simulated clock (when `ROAMIQ_SIMULATED_CLOCK=1`): `python -m scripts.advance_clock --minutes 90`
 - Live smoke: `python -m scripts.smoke`
 - Garden CV worker: `python -m scripts.yolo_worker --source sample --place zoo` (or `--source webcam`)
 
@@ -25,18 +25,18 @@ The default operator username is `admin`. Read its generated password with `Get-
 
 Paths below are relative to `/api/v1`. See [client types](../web/src/contracts.ts) and [sample responses](../contracts/demo.json).
 
-- `GET /places` → `{asOf, demoNow, bookingRules, places[]}` with levels `Low|Moderate|High`, capacities 100,
-  baseline occupancy 74/18/81 and waits 15/5/25.
-- `GET /slots?date=YYYY-MM-DD` → `{date, demoNow, bookingRules, slots[], passPairs[], suggestion}`. Slot IDs are
-  `napier-YYYY-MM-DD-{0..3}` / `gallery-YYYY-MM-DD-{0..3}`; status is `open`, `full`, `blocked`, `expired` or a [booking restriction](#booking-settings).
+- `GET /places` → `{asOf, demoNow, clockMode, bookingRules, places[]}` with levels `Low|Moderate|High`, capacities 100,
+  baseline occupancy 74/18/81, waits 15/5/25, and `openingTime` / `closingTime` per location.
+- `GET /slots?date=YYYY-MM-DD` → `{date, demoNow, bookingRules, slots[], passPairs[], suggestion}`. Default slot IDs are
+  `napier-YYYY-MM-DD-{0..3}` / `gallery-YYYY-MM-DD-{0..3}` (with extra 90-min slots generated when opening/closing hours expand); status is `open`, `full`, `blocked`, `expired`, `outside_hours`, or a [booking restriction](#booking-settings).
   `passPairs[]` uses `{slotIds, pricePaise:13000}` and contains only eligible pairs.
 - `POST/GET/DELETE /session` → `{role, visitorId, csrfToken, authenticated, username, displayName}`.
   `POST /session/register` creates a salted `scrypt` account in SQLite `users` and issues a session cookie;
   `POST /session/login` authenticates registered users or operator credentials. State-changing requests
   need `X-CSRF-Token` when a session exists. Origins `:5173`, `:8000` and `:4173` are accepted for localhost and 127.0.0.1.
 - `POST /bookings` requires an authenticated visitor session, `Idempotency-Key`, and `{product, slotIds}`; returns a booking with
-  `tickets[{id, bookingRef, slotId, placeId, startsAt, endsAt, status, exitedAt, crowdRating, qrToken}]`.
-  Tokens remain on entered tickets so exit validation works. `GET /me/bookings` returns the same shape under `{bookings:[]}`.
+  `tickets[{id, bookingRef, slotId, placeId, startsAt, endsAt, status, invalidReason, exitedAt, crowdRating, qrToken}]`.
+  Tokens remain on `entered` tickets so exit validation works. Unentered `issued` tickets (and bookings whose legs all missed entry) become `invalid` with `qrToken: null` once the entry window or venue closing time passes. `GET /me/bookings` returns the same shape under `{bookings:[]}`.
 - `GET /admin/bookings`, `GET /admin/bookings/{ref}` (with `history`), `PATCH /admin/slots/{id}`,
   `PUT /admin/places/{id}/days/{date}`, `POST /admin/bookings/{ref}/cancel`, `POST /admin/scans`,
   `GET /admin/metrics`, `GET /events` (public SSE).
@@ -90,6 +90,7 @@ To save, send `PUT /admin/booking-settings` with the operator session cookie and
 | `maxDaysAhead` | Integer 0–90, inclusive of the last IST date | 1 |
 | `minNoticeMinutes` | Integer 0–1,440. Zero permits sales through slot end. Positive values count back from slot start. | 0 |
 | `closedWeekdays` | Up to seven weekday numbers, Monday 0 through Sunday 6 | `[]` |
+| `locationHours` | Optional map of `{placeId: {openingTime, closingTime}}` in `HH:MM` IST (`closingTime > openingTime`) | `10:00`–`17:00` per place |
 | `salesPaused` | Boolean affecting both venues and products | `false` |
 | `passEnabled` | Boolean controlling new City Pass sales | `true` |
 | `revision` | Current nonnegative integer from the server | 0 on initial setup |
@@ -97,7 +98,7 @@ To save, send `PUT /admin/booking-settings` with the operator session cookie and
 
 A successful write returns the saved rules with a new revision. A stale write returns HTTP 409 with `stale_rules`. Fetch the current rules before resubmitting. Invalid values return HTTP 422. Operators can inspect changes with `GET /admin/audit?action=booking_rules`. The public rules omit the reason.
 
-Checkout checks both legs of a pass against current inventory. HTTP 409 can report `sales_paused`, `outside_window`, `weekly_closure` or `notice_required`. These codes also appear as slot statuses. When `passEnabled` is false, the API omits eligible pairs and rejects new pass purchases with `pass_disabled`. A retry of an already confirmed request with the same idempotency key and payload returns the original booking. Existing tickets retain their original entry windows.
+Checkout checks both legs of a pass against current inventory. HTTP 409 can report `sales_paused`, `outside_window`, `outside_hours`, `weekly_closure` or `notice_required`. These codes also appear as slot statuses. When `passEnabled` is false, the API omits eligible pairs and rejects new pass purchases with `pass_disabled`. A retry of an already confirmed request with the same idempotency key and payload returns the original booking. Existing tickets keep their original entry windows, and unentered `issued` tickets become `invalid` once their slot end or location closing time passes.
 
 ## Checks
 
@@ -110,8 +111,7 @@ pip-audit -r requirements.txt
 
 ## Notes
 
-- Two clocks: wall time for freshness; simulated clock (`meta.demo_now_utc`, reset to 10:05 IST on
-  day 1) for ticket windows. Entry is allowed until a window ends; future tickets cannot enter early.
+- Clock modes: live UTC/IST wall clock by default; when `ROAMIQ_SIMULATED_CLOCK=1` is set (as in tests), `meta.demo_now_utc` (reset to 10:05 IST on day 1) drives ticket windows. Entry is allowed until the slot window and venue closing time; unentered tickets cannot enter later, while entered tickets can still exit.
 - Occupancy = seeded baseline + accepted entries − accepted exits; never recomputed from sales.
   The first accepted Napier entry moves 74 → 75 and an exit restores 74; a replay leaves 75.
 - Day-2 seeded inventory uses one booking reference per seat (12 Napier 13:00 + 11 gallery 14:30).

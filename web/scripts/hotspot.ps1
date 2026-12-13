@@ -1,4 +1,4 @@
-# Run with Windows PowerShell 5.1 on the device hosting the mobile hotspot.
+# Run with Windows PowerShell 5.1 to count nearby Wi-Fi connections/networks.
 param([switch]$Once)
 $ErrorActionPreference = 'Stop'
 $folder = Join-Path $PSScriptRoot '..\..\.local'
@@ -7,20 +7,21 @@ $file = Join-Path (Resolve-Path -LiteralPath $folder).Path 'hotspot.json'
 Write-Host "Select $file in Crowd Lab. Press Ctrl+C to stop."
 do {
     $state = 'Unavailable'
-    $clients = $null
+    $nearby = $null
     try {
-        $network = [Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]
-        $manager = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]
-        $profile = $network::GetInternetConnectionProfile()
-        if ($profile) {
-            $hotspot = $manager::CreateFromConnectionProfile($profile)
-            $state = $hotspot.TetheringOperationalState.ToString()
-            if ($state -eq 'On') { $clients = $hotspot.ClientCount }
+        $output = (& netsh wlan show networks mode=bssid 2>&1 | Out-String)
+        if ($output -match 'ms-settings:privacy-location|location permission') {
+            $state = 'LocationRequired'
+        } elseif ($LASTEXITCODE -eq 0) {
+            $bssids = [regex]::Matches($output, '(?m)^\s*BSSID\s+\d+\s*:').Count
+            $ssids = [regex]::Matches($output, '(?m)^\s*SSID\s+\d+\s*:').Count
+            $nearby = if ($bssids -gt 0) { $bssids } else { $ssids }
+            $state = 'On'
         }
     } catch {
         $state = 'Unavailable'
     }
-    $sample = @{state=$state; clients=$clients; at=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()}
+    $sample = @{state=$state; nearby=$nearby; at=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()}
     try {
         [System.IO.File]::WriteAllText($file, ($sample | ConvertTo-Json -Compress))
     } catch [System.IO.IOException] {

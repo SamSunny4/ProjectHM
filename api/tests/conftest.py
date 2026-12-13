@@ -21,6 +21,7 @@ from app.seed import reset  # noqa: E402
 @pytest.fixture()
 def env(tmp_path, monkeypatch):
     monkeypatch.setenv("ROAMIQ_WEATHER", "off")
+    monkeypatch.setenv("ROAMIQ_SIMULATED_CLOCK", "1")
     monkeypatch.setenv("ROAMIQ_STATE_DIR", str(tmp_path))
     monkeypatch.setenv("ROAMIQ_DB_PATH", str(tmp_path / "db.sqlite3"))
     monkeypatch.setenv("ROAMIQ_GUIDE_DB", str(tmp_path / "guide.json"))

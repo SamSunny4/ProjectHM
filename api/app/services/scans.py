@@ -8,6 +8,7 @@ import time
 from datetime import datetime
 
 from .. import clock
+from . import policy
 from .places import level, occupancy
 
 log = logging.getLogger("roamio.gate")
@@ -47,7 +48,18 @@ def _snapshot(conn, place_id: str) -> dict:
     }
 
 
-def _reject(conn, ticket_id, place_id, direction, code, actor, latency_ms, now) -> dict:
+def _reject(
+    conn,
+    ticket_id,
+    place_id,
+    direction,
+    code,
+    actor,
+    latency_ms,
+    now,
+    *,
+    reason_override: str | None = None,
+) -> dict:
     at = clock.utc_iso(now)
     conn.execute(
         "INSERT INTO scan_ledger(ticket_id,place_id,direction,result,reason,actor,latency_ms,scanned_at) "
@@ -69,19 +81,12 @@ def _reject(conn, ticket_id, place_id, direction, code, actor, latency_ms, now) 
     return {
         "accepted": False,
         "result": "rejected",
-        "reason": REASONS.get(code, code),
+        "reason": reason_override or REASONS.get(code, code),
         "code": code,
         "ticketStatus": None,
         "occupancy": snapshot["occupancy"],
         "snapshot": snapshot,
     }
-
-
-def _slot_time(conn, slot_id: str, column: str, fallback: str) -> str:
-    # Literal statements only; `column` selects between two fixed queries.
-    sql = "SELECT starts_at FROM slots WHERE id=?" if column == "starts_at" else "SELECT ends_at FROM slots WHERE id=?"
-    row = conn.execute(sql, (slot_id,)).fetchone()
-    return row[column] if row else fallback
 
 
 def run_scan(store, signer, cache, metrics, actor: str, body) -> dict:
@@ -100,6 +105,7 @@ def run_scan(store, signer, cache, metrics, actor: str, body) -> dict:
 
         ticket_id = payload.get("id")
         ticket = conn.execute("SELECT * FROM tickets WHERE id=?", (ticket_id,)).fetchone()
+        reason_override = None
         if ticket is None:
             code = "unknown_ticket"
         elif ticket["place_id"] != place_id:
@@ -111,14 +117,24 @@ def run_scan(store, signer, cache, metrics, actor: str, body) -> dict:
         ):
             code = "cancelled"
         elif direction == "entry":
-            start = _slot_time(conn, ticket["slot_id"], "starts_at", "9999-01-01T00:00:00Z")
-            end = _slot_time(conn, ticket["slot_id"], "ends_at", "0001-01-01T00:00:00Z")
-            if now < _parse(start):
+            slot_row = conn.execute(
+                "SELECT day, starts_at, ends_at FROM slots WHERE id=?", (ticket["slot_id"],)
+            ).fetchone()
+            start = slot_row["starts_at"] if slot_row else "9999-01-01T00:00:00Z"
+            end = slot_row["ends_at"] if slot_row else "0001-01-01T00:00:00Z"
+            slot_day = slot_row["day"] if slot_row else clock.utc_iso(now)[:10]
+            open_str, close_str = policy.location_hours(policy.rules(conn), place_id)
+            open_dt, close_dt = policy.day_bounds(slot_day, open_str, close_str)
+            if ticket["status"] != "issued":
+                code = "repeat_entry"
+            elif now < _parse(start) or now < open_dt:
                 code = "early_entry"
+            elif now > close_dt:
+                code = "expired_entry"
+                reason_override = "Booking invalid after venue closing time"
             elif now > _parse(end):
                 code = "expired_entry"
-            elif ticket["status"] != "issued":
-                code = "repeat_entry"
+                reason_override = "Entry window closed — booking invalid"
             else:
                 code = None
         elif direction == "exit":
@@ -133,7 +149,17 @@ def run_scan(store, signer, cache, metrics, actor: str, body) -> dict:
 
         latency = (time.perf_counter() - started) * 1000
         if code is not None:
-            result = _reject(conn, ticket_id, place_id, direction, code, actor, latency, now)
+            result = _reject(
+                conn,
+                ticket_id,
+                place_id,
+                direction,
+                code,
+                actor,
+                latency,
+                now,
+                reason_override=reason_override,
+            )
             metrics.scan(False, latency)
             return result
 

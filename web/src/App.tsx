@@ -112,14 +112,22 @@ export function App() {
     12000,
   )
   const snapshot = feed.data ?? sample.places
+  const isSimulatedClock = snapshot.clockMode === 'simulated'
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    if (isSimulatedClock) return
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [isSimulatedClock])
   const crowdRecords = crowdFeed.data?.records ?? sample.crowd.records
   const gpsCheckIns = crowdFeed.data?.gpsCheckIns
   const gpsLive = online && !!crowdFeed.received && !crowdFeed.error
   const pendingRating = feedbackFeed.data?.pendingTickets?.[0]
   const { places, demoNow } = snapshot
+  const liveNow = isSimulatedClock ? demoNow : new Date(nowMs).toISOString()
   const id = path.split('/')[2] as StopId
   const place = places.find((p) => p.id === id && p.bookable) ?? places[0]
-  const days = Array.from({length: (feed.data?.bookingRules?.maxDaysAhead ?? 1) + 1}, (_,i)=>istDay(demoNow,i))
+  const days = Array.from({length: (feed.data?.bookingRules?.maxDaysAhead ?? 1) + 1}, (_,i)=>istDay(liveNow,i))
   const day = requestedDay < days.length ? requestedDay : 0
   const mapDay = useFeed<Schedule>(path === '/' ? '/slots?date=' + days[day] : null)
   const live = online && !!feed.received && !feed.error
@@ -231,9 +239,9 @@ export function App() {
         <div className="clock">
           <b>
             {!online ? <WifiOff size={13} /> : <i className={live ? 'live' : ''} />}
-            {time(demoNow)} IST <time>· {dateLabel(days[0]).split(', ').pop()}</time>
+            {time(liveNow)} IST <time>· {dateLabel(days[0]).split(', ').pop()}</time>
           </b>
-          <span title="No real tickets">Demo data</span>
+          <span title="No real tickets">{isSimulatedClock ? 'Demo clock' : 'Live clock'}</span>
         </div>
         {!staffMode && (
           <button
@@ -312,7 +320,7 @@ export function App() {
             <Explore
               suggestions={suggestions}
               closeSuggestions={() => setSuggestions(false)}
-              demoNow={demoNow}
+              demoNow={liveNow}
               places={places}
               crowdRecords={crowdRecords}
               session={session}

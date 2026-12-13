@@ -2,6 +2,12 @@
 
 **13 December 2026, Windows, Chrome, Node 22.22.0, Python 3.13.** Check the repository’s [GitHub Actions](https://github.com/SamSunny4/ProjectHM/actions/workflows/verify.yml) for remote results on a specific commit.
 
+## Live clock, location hours, booking invalidation, and multi-camera Crowd Lab · 13 December 2026
+
+- **API checks:** `ruff check app tests` passed; `pytest tests/test_booking_rules.py tests/test_scans.py tests/test_admin.py tests/test_booking.py` (23 passed) and `pytest tests/test_seed.py tests/test_b5_gaps.py tests/test_auth.py tests/test_auth_and_feedback.py` (21 passed) passed, covering live clock mode, per-location opening/closing hours (`outside_hours` & extended slots), invalidation of unentered tickets after slot end and closing time while preserving exit for entered visitors.
+- **Web checks:** `npm run build` (`tsc --noEmit && vite build`), `npm run lint`, and `npx vitest run src/counter/count.test.ts` (4 passed) passed, plus PowerShell parser validation on `web/scripts/hotspot.ps1`.
+- **Environment note:** Playwright E2E and full multi-worker Vitest runs could not complete on this machine due to Windows virtual memory / pagefile limits (`Fatal process out of memory: Zone` / `AlignedAlloc Allocation failed`).
+
 ## Booking settings and walking directions · 13 December 2026
 
 The local checkout passed 68 API tests, 28 web unit tests and 13 selected Chrome scenarios. The web production build, web lint and Ruff checks on the changed Python files passed. These counts describe the focused update. The earlier full rehearsal below covered a different set of browser scenarios.

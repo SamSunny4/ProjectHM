@@ -333,12 +333,19 @@ export const GUIDE_STYLES = `
 }
 
 .riq-story-art {
-  height: 92px;
+  height: 132px;
   background: #0d1629;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
+}
+
+.riq-story-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .riq-story-art svg {

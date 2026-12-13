@@ -1,6 +1,6 @@
 import { size, type Box } from './count'
 
-export type Source = 'demo' | 'camera' | File
+export type Source = 'demo' | 'camera' | { kind: 'camera'; deviceId?: string } | File
 
 // Keep exactly one frame in flight. Paint its boxes on that same frame so
 // slow devices never accumulate video or put old boxes over moving people.
@@ -59,21 +59,26 @@ export function detect(
       error('Unable to read this frame. Try the demo.')
     }
   }
+  const isCamera = source === 'camera' || (typeof source === 'object' && !(source instanceof File) && source.kind === 'camera')
+
   async function start() {
-    if (source instanceof File) {
+    if (source instanceof File && !source.type.startsWith('video/')) {
       media = new Image()
       media.src = objectURL = URL.createObjectURL(source)
       await media.decode()
     } else {
-      if (source === 'demo') {
+      if (source instanceof File) {
+        video.src = objectURL = URL.createObjectURL(source)
+      } else if (source === 'demo') {
         const response = await fetch('/counter/demo.webm', { signal: abort.signal })
         if (!response.ok) throw Error()
         const blob = await response.blob()
         if (abort.signal.aborted) return
         video.src = objectURL = URL.createObjectURL(blob)
       } else {
+        const deviceId = typeof source === 'object' ? source.deviceId : undefined
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' },
+          video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'environment' },
           audio: false,
         })
         if (abort.signal.aborted) {
@@ -112,9 +117,9 @@ export function detect(
   }
   void start().catch(() =>
     error(
-      source === 'camera'
+      isCamera
         ? 'Camera unavailable. Allow access on HTTPS or localhost, or play the demo.'
-        : 'Could not open the media. Try a different image or reload the demo.',
+        : 'Could not open the media. Try a different file or reload the demo.',
     ),
   )
   return stop

@@ -97,14 +97,39 @@ def _slot_datetimes(day: str, start_min: int) -> tuple[str, str]:
     return clock.utc_iso(start_local), clock.utc_iso(start_local + timedelta(minutes=30))
 
 
-def ensure_inventory(conn, day: str) -> None:
+def _place_windows(place_id: str, location_hours: dict | None = None) -> list[tuple[int, str, int]]:
+    """Return (start_min, slot_label, wait_min) tuples for a bookable place."""
+    from .services.policy import DEFAULT_CLOSING_TIME, DEFAULT_OPENING_TIME, parse_hhmm
+
+    waits = WAITS[place_id]
+    base = [(start_min, label, waits[idx]) for idx, (start_min, label) in enumerate(WINDOWS)]
+    if not location_hours or place_id not in location_hours:
+        return base
+    hrs = location_hours[place_id]
+    open_min = parse_hhmm(hrs.get("openingTime", DEFAULT_OPENING_TIME))
+    close_min = parse_hhmm(hrs.get("closingTime", DEFAULT_CLOSING_TIME))
+    if open_min == 600 and close_min == 1020:
+        return base
+    seen = {start_min for start_min, _, _ in base}
+    extra: list[tuple[int, str, int]] = []
+    for k in range(-6, 10):
+        start_min = 600 + 90 * k
+        if start_min in seen or start_min < 0 or start_min + 30 > 1440:
+            continue
+        if open_min <= start_min and start_min + 30 <= close_min:
+            label = f"m{-k}" if k < 0 else str(k)
+            extra.append((start_min, label, waits[k % len(waits)]))
+    return sorted([*base, *extra], key=lambda item: item[0])
+
+
+def ensure_inventory(conn, day: str, location_hours: dict | None = None) -> None:
     """Create missing windows without reopening or resizing existing inventory."""
     for place_id in ("napier", "gallery"):
         conn.execute(
             "INSERT OR IGNORE INTO date_blocks(place_id,day,blocked,reason,updated_at) VALUES(?,?,0,NULL,?)",
             (place_id, day, clock.wall_iso()),
         )
-        for index, (start_min, label) in enumerate(WINDOWS):
+        for start_min, label, wait_min in _place_windows(place_id, location_hours):
             starts, ends = _slot_datetimes(day, start_min)
             conn.execute(
                 "INSERT OR IGNORE INTO slots(id,place_id,day,starts_at,ends_at,start_min,capacity,wait_min,"
@@ -116,9 +141,20 @@ def ensure_inventory(conn, day: str) -> None:
                     starts,
                     ends,
                     start_min,
-                    WAITS[place_id][index],
+                    wait_min,
                 ),
             )
+
+
+def ensure_current_window(store) -> None:
+    """Ensure slots exist for the active live/simulated booking window."""
+    from .services.policy import rules
+
+    with store.write() as (conn, _events):
+        policy_rules = rules(conn)
+        today = clock.demo_now(conn).astimezone(IST).date()
+        for offset in range(policy_rules["maxDaysAhead"] + 1):
+            ensure_inventory(conn, (today + timedelta(days=offset)).isoformat(), policy_rules.get("locationHours"))
 
 
 def ensure_attraction_sources(store) -> None:
