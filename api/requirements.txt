@@ -1,4 +1,4 @@
-# Pinned working set for the RoamIQ backend (Python 3.13).
+# Pinned working set for the Roamio backend (Python 3.13).
 fastapi==0.168.0
 starlette==1.10.0
 uvicorn==0.34.0

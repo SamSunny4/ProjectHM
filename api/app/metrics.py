@@ -8,7 +8,7 @@ import threading
 import time
 from collections import deque
 
-log = logging.getLogger("roamiq.metrics")
+log = logging.getLogger("roamio.metrics")
 
 
 class Metrics:

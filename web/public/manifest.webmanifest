@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "RoamIQ · Trivandrum",
-  "short_name": "RoamIQ",
+  "name": "Roamio · Trivandrum",
+  "short_name": "Roamio",
   "display": "standalone",
   "start_url": "/",
   "scope": "/",

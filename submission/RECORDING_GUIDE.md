@@ -1,4 +1,4 @@
-# RoamIQ · Recording & Final Submission Guide
+# Roamio · Recording & Final Submission Guide
 
 This checklist prepares your final submission package per [REQUIREMENTS.md](../REQUIREMENTS.md).
 
@@ -19,7 +19,7 @@ Open these URLs in **two separate browser profiles** (or run `npm.cmd --prefix w
 
 Per [REQUIREMENTS.md](../REQUIREMENTS.md#2-submission-rules--final-deliverables), record your screen and voice in one continuous walkthrough:
 
-### Part A · PowerPoint Deck (`submission/RoamIQ_Presentation.pptx`)
+### Part A · PowerPoint Deck (`submission/Roamio_Presentation.pptx`)
 Present Slides 1–11 in full-screen presentation mode using the embedded **Speaker Notes** on each slide:
 1. **Slide 1–2:** Problem statement (#08), Trivandrum Museum Quarter, three core workflows.
 2. **Slide 3:** Cross-platform React PWA + independent Guide MFE (`/guide/entry.js`) + FastAPI BFF.
@@ -42,7 +42,7 @@ Present Slides 1–11 in full-screen presentation mode using the embedded **Spea
 ## 3. Final Upload Checklist
 
 - [ ] Follow the organizer’s current submission deadline. Keep the source, deck, and recording on the same verified revision.
-- [ ] Rehearse with [RoamIQ_Presentation.pptx](RoamIQ_Presentation.pptx) open in your presentation app.
+- [ ] Rehearse with [Roamio_Presentation.pptx](Roamio_Presentation.pptx) open in your presentation app.
 - [ ] On your demonstration phone, check Home Screen installation, camera QR scanning, location permission, and offline playback over a trusted origin.
 - [ ] Record the deck and live application in one take with your own voice. Verify the final video has audible narration.
 - [ ] If the revision is eligible, publish the exact verified source and share the accessible GitHub, PowerPoint, and narrated video links.

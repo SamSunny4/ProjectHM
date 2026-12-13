@@ -1,4 +1,4 @@
-# RoamIQ · 24-hour task board
+# Roamio · 24-hour task board
 
 [Product decisions, seed data, API and scoring evidence](IMPLEMENTATION_PLAN.md) · [Mailbox instructions](AGENTS.md) · [Submission rules](REQUIREMENTS.md)
 

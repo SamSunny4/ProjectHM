@@ -20,5 +20,5 @@ coverage/
 playwright-report/
 test-results/
 submission/*
-!submission/RoamIQ_Presentation.pptx
+!submission/Roamio_Presentation.pptx
 !submission/RECORDING_GUIDE.md

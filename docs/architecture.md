@@ -1,6 +1,6 @@
-# RoamIQ System Architecture
+# Roamio System Architecture
 
-RoamIQ is a local-first progressive web app (PWA) and FastAPI backend-for-frontend (BFF) for crowd-aware city passes, gate scanning, on-device computer vision/recommendations, and bilingual offline audio walks in Thiruvananthapuram.
+Roamio is a local-first progressive web app (PWA) and FastAPI backend-for-frontend (BFF) for crowd-aware city passes, gate scanning, on-device computer vision/recommendations, and bilingual offline audio walks in Thiruvananthapuram.
 
 ## High-level topology
 

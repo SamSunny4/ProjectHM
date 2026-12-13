@@ -17,7 +17,7 @@ from app.walk import load_source  # noqa: E402
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Reset RoamIQ demo state deterministically")
+    parser = argparse.ArgumentParser(description="Reset Roamio demo state deterministically")
     parser.add_argument("--walk", help="override guide/content/walk.json path")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")

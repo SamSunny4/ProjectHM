@@ -172,7 +172,7 @@ export function AccountScreen({
             </button>
           </div>
           <div>
-            <h1>{mode === 'login' ? 'Sign in to RoamIQ' : 'Create your RoamIQ account'}</h1>
+            <h1>{mode === 'login' ? 'Sign in to Roamio' : 'Create your Roamio account'}</h1>
             <p className="sub">
               {mode === 'login'
                 ? 'Access your saved passes, QR tickets, and post-visit crowdness ratings.'

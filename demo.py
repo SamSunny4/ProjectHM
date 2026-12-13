@@ -1,4 +1,4 @@
-"""Start the local RoamIQ demo using only installed, project-local assets."""
+"""Start the local Roamio demo using only installed, project-local assets."""
 
 import argparse
 import ipaddress
@@ -55,12 +55,12 @@ def ensure_dev_certs(cert_dir: Path, lan_ips: list[str]) -> tuple[Path, Path]:
     from cryptography.x509.oid import NameOID
 
     cert_dir.mkdir(parents=True, exist_ok=True)
-    cert_path = cert_dir / "roamiq-lan.crt"
-    key_path = cert_dir / "roamiq-lan.key"
+    cert_path = cert_dir / "roamio-lan.crt"
+    key_path = cert_dir / "roamio-lan.key"
 
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     subject = issuer = x509.Name(
-        [x509.NameAttribute(NameOID.COMMON_NAME, "RoamIQ Local & LAN Dev")]
+        [x509.NameAttribute(NameOID.COMMON_NAME, "Roamio Local & LAN Dev")]
     )
     san_entries: list[x509.GeneralName] = [
         x509.DNSName("localhost"),

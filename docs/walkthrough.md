@@ -1,4 +1,4 @@
-# RoamIQ presentation and demo
+# Roamio presentation and demo
 
 Present the five slides first. Then switch to the running app and explain the visitor and operator actions in your own voice. Checkout prices, queues, tickets and visitor counts are demo data. The visitor guide lists adult counter fares separately.
 

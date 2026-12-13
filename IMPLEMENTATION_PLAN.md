@@ -1,4 +1,4 @@
-# RoamIQ · Trivandrum in 24 hours
+# Roamio · Trivandrum in 24 hours
 
 **Build target** — One visitor can find a quieter stop, reserve a timed city pass, enter with a QR code and hear a three-stop walk offline. An operator can inspect bookings, pause sales and cancel an unused reservation. All ticketing and visitor numbers are simulations.
 

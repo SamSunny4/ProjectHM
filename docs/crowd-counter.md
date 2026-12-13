@@ -2,7 +2,7 @@
 
 ## Show the demo
 
-1. [Start RoamIQ](../README.md#start-on-windows) and sign in to the [operator console](http://127.0.0.1:4173/operator). Choose **Crowd Lab → Play YOLO demo**. Chrome on localhost is the tested configuration.
+1. [Start Roamio](../README.md#start-on-windows) and sign in to the [operator console](http://127.0.0.1:4173/operator). Choose **Crowd Lab → Play YOLO demo**. Chrome on localhost is the tested configuration.
 2. Watch the green boxes and **Visible people** change. The loop uses recorded pedestrian footage. It needs no camera permission. Each displayed frame and its boxes come from the same sample. People are counted once per frame, with no tracking across frames.
 3. Set **Zone capacity** to the number of people the visible area can accommodate. The initial 25 is an example. At 10 visible people, a capacity of 25 gives 40% occupancy. Changing capacity to 50 gives 20%. No venue settings are changed.
 4. Choose **Stop counter** to release the worker. **Open image** accepts a local still. **Use camera** requests video only over HTTPS or localhost. Only use authorized footage. Leaving the panel stops the camera.

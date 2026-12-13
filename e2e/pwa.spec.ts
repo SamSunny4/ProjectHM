@@ -5,6 +5,8 @@ test("Android/Desktop beforeinstallprompt shows banner, installs cleanly, and st
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await expect(page.locator("header .brand")).toHaveText("Roamio");
+  await expect(page).toHaveTitle("Roamio · Trivandrum");
   await expect(page.locator(".pin-caption")).toHaveCount(3);
 
   const prevented = await page.evaluate(() => {
@@ -26,7 +28,7 @@ test("Android/Desktop beforeinstallprompt shows banner, installs cleanly, and st
 
   const banner = page.locator(".install-prompt");
   await expect(banner).toBeVisible();
-  await expect(banner).toContainText("Install RoamIQ");
+  await expect(banner).toContainText("Install Roamio");
   if (process.env.ROAMIQ_SHOTS) {
     await page.screenshot({ path: process.env.ROAMIQ_SHOTS + "/pwa_prompt_mobile.png" });
   }

@@ -109,7 +109,7 @@ export function AudioWalk({
             <span className="row">
               {pwa.isIos ? <Share size={15} /> : <Smartphone size={15} />}
               {pwa.canPrompt
-                ? 'Install RoamIQ on your home screen for quick offline launch.'
+                ? 'Install Roamio on your home screen for quick offline launch.'
                 : pwa.isIos
                   ? 'Install on iPhone/iPad: tap Share → Add to Home Screen.'
                   : 'Install app: open browser menu (⋮) → Install app / Add to home screen.'}

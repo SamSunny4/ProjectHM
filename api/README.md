@@ -1,4 +1,4 @@
-# RoamIQ API
+# Roamio API
 
 FastAPI BFF for the demo. Exclusive backend work area: `api/` (storage, seed, tests, scripts, lockfile).
 

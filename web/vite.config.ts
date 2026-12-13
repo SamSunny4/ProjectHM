@@ -26,14 +26,14 @@ export default defineConfig({
   plugins: [
     react(),
     {
-      name: 'roamiq-walk',
+      name: 'roamio-walk',
       apply: 'serve',
       configureServer(server) {
         server.middlewares.use('/guide', sirv(guide, { dev: true }))
       },
     },
     {
-      name: 'roamiq-pack',
+      name: 'roamio-pack',
       apply: 'build',
       closeBundle() {
         if (!existsSync('dist/index.html')) return

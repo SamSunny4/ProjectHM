@@ -191,12 +191,12 @@ export function App() {
         {staffMode ? (
           <div className="brand">
             <img src="/tourism-logo.svg" alt="" />
-            Roam<span>IQ</span>
+            Roam<span>io</span>
           </div>
         ) : (
           <button className="brand" onClick={() => go('/')}>
             <img src="/tourism-logo.svg" alt="" />
-            Roam<span>IQ</span>
+            Roam<span>io</span>
           </button>
         )}
         {!staffMode && (
@@ -255,8 +255,8 @@ export function App() {
             {pwa.canPrompt ? <Smartphone size={16} /> : <Share size={16} />}
             <span>
               {pwa.canPrompt
-                ? 'Install RoamIQ for quick launch & offline walk.'
-                : 'Install RoamIQ: tap Share → Add to Home Screen.'}
+                ? 'Install Roamio for quick launch & offline walk.'
+                : 'Install Roamio: tap Share → Add to Home Screen.'}
             </span>
             {pwa.canPrompt && (
               <button className="btn primary" onClick={() => void pwa.promptInstall()}>

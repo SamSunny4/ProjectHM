@@ -15,7 +15,7 @@ from app.db import Store  # noqa: E402
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Advance the RoamIQ demo clock in simulated minutes")
+    parser = argparse.ArgumentParser(description="Advance the Roamio demo clock in simulated minutes")
     parser.add_argument("--minutes", type=int, default=90)
     args = parser.parse_args()
     settings = Settings()

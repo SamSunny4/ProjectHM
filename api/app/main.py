@@ -23,7 +23,7 @@ from .metrics import Metrics
 from .routes import admin, bookings, crowd, events, places, session, walk
 from .security import TicketSigner
 
-log = logging.getLogger("roamiq")
+log = logging.getLogger("roamio")
 
 
 def _seed_if_missing(settings: Settings, store: Store) -> None:
@@ -120,7 +120,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await bus.close()
 
     app = FastAPI(
-        title="RoamIQ API",
+        title="Roamio API",
         description="Demo BFF for timed museum tickets, gate scans and operator controls. "
         "All ticketing and visitor numbers are simulated.",
         version="0.1.0",
@@ -194,7 +194,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/", include_in_schema=False)
     def root():
         return {
-            "name": "RoamIQ API",
+            "name": "Roamio API",
             "demoData": True,
             "api": "/api/v1",
             "docs": "/docs",

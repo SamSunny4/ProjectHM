@@ -53,7 +53,7 @@ export function useNetwork() {
   return online
 }
 export function refresh() {
-  window.dispatchEvent(new Event('roamiq-refresh'))
+  window.dispatchEvent(new Event('roamio-refresh'))
 }
 export function useFeed<T>(path: string | null, initial?: T, interval = 3000) {
   const [feed, set] = useState<{ path: string | null; data?: T; error?: Error; received?: number }>({
@@ -88,12 +88,12 @@ export function useFeed<T>(path: string | null, initial?: T, interval = 3000) {
     void update()
     const timer = setInterval(update, interval)
     window.addEventListener('online', update)
-    window.addEventListener('roamiq-refresh', update)
+    window.addEventListener('roamio-refresh', update)
     return () => {
       stopped = true
       clearInterval(timer)
       window.removeEventListener('online', update)
-      window.removeEventListener('roamiq-refresh', update)
+      window.removeEventListener('roamio-refresh', update)
     }
   }, [path, interval])
   return feed.path === path ? feed : ({ path } as typeof feed)

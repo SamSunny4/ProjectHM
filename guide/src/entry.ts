@@ -9,7 +9,7 @@ import {
 
 export type { Locale, MountFn, MountOptions, StopId, Walk, WalkStop, WalkTrack } from './storyData'
 
-const STYLE_TAG_ID = 'roamiq-guide-styles'
+const STYLE_TAG_ID = 'roamio-guide-styles'
 const LOCALE_STORAGE_KEY = 'roamiq.locale'
 const STOP_STORAGE_KEY = 'roamiq.stopId'
 

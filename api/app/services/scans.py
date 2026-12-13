@@ -10,7 +10,7 @@ from datetime import datetime
 from .. import clock
 from .places import level, occupancy
 
-log = logging.getLogger("roamiq.gate")
+log = logging.getLogger("roamio.gate")
 
 REASONS = {
     "invalid_signature": "Invalid QR signature",

@@ -7,7 +7,7 @@ import json
 import logging
 import threading
 
-log = logging.getLogger("roamiq.cdc")
+log = logging.getLogger("roamio.cdc")
 
 
 class EventBus:

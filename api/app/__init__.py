@@ -1,1 +1,1 @@
-"""RoamIQ FastAPI backend."""
+"""Roamio FastAPI backend."""

@@ -49,7 +49,7 @@ def main() -> int:
     api_origin = f"http://{LOOPBACK}:{api_port}"
     web_origin = f"http://{LOOPBACK}:{web_port}"
     password = uuid4().hex
-    with TemporaryDirectory(prefix="roamiq-e2e-") as state, ExitStack() as servers:
+    with TemporaryDirectory(prefix="roamio-e2e-") as state, ExitStack() as servers:
         env = {
             **os.environ,
             "ROAMIQ_STATE_DIR": state,

@@ -68,7 +68,7 @@ const walkWithDemo: Walk = {
   ),
 }
 
-describe('RoamIQ Audio Guide MFE', () => {
+describe('Roamio Audio Guide MFE', () => {
   let root: HTMLElement
 
   beforeEach(() => {

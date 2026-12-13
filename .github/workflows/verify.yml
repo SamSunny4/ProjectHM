@@ -1,4 +1,4 @@
-name: RoamIQ checks
+name: Roamio checks
 on:
   push:
   pull_request:

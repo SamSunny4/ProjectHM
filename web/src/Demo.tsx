@@ -167,7 +167,7 @@ function Yolo() {
   )
 }
 
-const ticket = 'ROAMIQ-DEMO-NAPIER-001'
+const ticket = 'ROAMIO-DEMO-NAPIER-001'
 const museum = sample.places.places.find((p) => p.id === 'napier')!
 const initial = { inside: false, paused: false, capacity: museum.capacity }
 type Gate = typeof initial
@@ -248,7 +248,7 @@ export function Demo() {
   const [gate, setGate] = useState(initial)
   const [revision, reset] = useState(0)
   useEffect(() => {
-    document.title = 'RoamIQ · Presentation'
+    document.title = 'Roamio · Presentation'
     const change = () => setSection(currentSection())
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
@@ -269,7 +269,7 @@ export function Demo() {
       <header>
         <a className="brand" href="/" aria-label="Open visitor app">
           <img src="/tourism-logo.svg" alt="" />
-          Roam<span>IQ</span>
+          Roam<span>io</span>
         </a>
         <nav aria-label="Presentation">
           {sections.map(([key, name, Icon]) => (

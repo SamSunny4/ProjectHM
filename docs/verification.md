@@ -1,4 +1,4 @@
-# RoamIQ · Local verification
+# Roamio · Local verification
 
 **13 December 2026, Windows, Chrome, Node 22.22.0, Python 3.13.** Check the repository’s [GitHub Actions](https://github.com/SamSunny4/ProjectHM/actions/workflows/verify.yml) for remote results on a specific commit.
 
@@ -8,7 +8,7 @@
 - The HTTPS launcher used the declared Python dependencies, issued a secure session cookie, and accepted the generated operator password. A local NATS Server 2.15.3 broker published and consumed SQLite outbox events and replayed a scan that committed while the broker was down.
 - SQLite’s integrity and foreign-key checks passed. The post-visit flow verified one new training row per rating. The occupancy reading supplies the model input and the rating supplies the target. The held-out performance numbers use synthetic data.
 - The production offline pack saved 6 heritage and 44 zoo recordings. Chrome played both languages after an offline reload and preserved a complete download after an update failed.
-- The [presentation deck](../submission/RoamIQ_Presentation.pptx) and [recording guide](../submission/RECORDING_GUIDE.md) use these results. Native phone installation, hardware camera, live GPS, and site Wi-Fi still require a device rehearsal. Complete the narrated recording in the participant’s own voice.
+- The [presentation deck](../submission/Roamio_Presentation.pptx) and [recording guide](../submission/RECORDING_GUIDE.md) use these results. Native phone installation, hardware camera, live GPS, and site Wi-Fi still require a device rehearsal. Complete the narrated recording in the participant’s own voice.
 
 ## Earlier full-stack update (13 December 2026)
 
@@ -20,7 +20,7 @@
 - **Guide MFE (`guide/`):** `npm run lint`, `npm run typecheck`, `npm test` (3 passed), `npm run build` (`dist/entry.js`), and `npm audit --audit-level=high` (0 vulnerabilities) passed.
 - **Frontend (`web/`):** `npm run lint`, `npm run typecheck`, `npm test` (22 Vitest unit tests across 6 files), `npm run build`, and `npm audit --audit-level=high` (0 vulnerabilities) passed.
 - **Browser E2E (`npm.cmd --prefix web run e2e`):** 15 passed in Chrome, including [counter.spec.ts](../e2e/counter.spec.ts) running YOLOX Nano on the bundled pedestrian clip (`web/public/counter/demo.webm`) and [post_visit_auth.spec.ts](../e2e/post_visit_auth.spec.ts) verifying user registration, booking persistence across sign-out/sign-in, entry/exit gate scans, post-sightseeing crowdness prompt in the wallet, ML forecast update, and threshold calibration.
-- **Presentation deck:** Updated [RoamIQ_Presentation.pptx](../submission/RoamIQ_Presentation.pptx) and added [RECORDING_GUIDE.md](../submission/RECORDING_GUIDE.md) for the participant's final narrated video recording and upload.
+- **Presentation deck:** Updated [Roamio_Presentation.pptx](../submission/Roamio_Presentation.pptx) and added [RECORDING_GUIDE.md](../submission/RECORDING_GUIDE.md) for the participant's final narrated video recording and upload.
 
 ## Museum Walk miniatures (12 December 2026)
 

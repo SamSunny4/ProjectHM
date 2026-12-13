@@ -1,10 +1,10 @@
-# RoamIQ · Trivandrum
+# Roamio · Trivandrum
 
 A local city-pass demo for the Napier Museum area. Explore 32 attractions, follow a three-stop museum walk, compare demo crowd levels, register or sign in to a user account, book timed entry, present signed QR tickets, rate actual crowdness after sightseeing to retrain the ML forecast and calibrate venue crowd thresholds, and save an English and Malayalam audio walk. The operator can pause sales, adjust capacity, cancel unused orders and validate entry and exit. No money changes hands. The public demo starts with synthetic ticket and occupancy data.
 
 [System architecture](docs/architecture.md) · [On-device recommendations](docs/recommendations.md) · [Crowd counter](docs/crowd-counter.md) · [Forecast, event management and training history](docs/forecast.md) · [Demo and five-slide outline](docs/walkthrough.md) · [Release evidence](docs/verification.md) · [Shared fixtures](contracts/demo.json) · [API](api/README.md) · [Task board](TASKS.md)
 
-## Present RoamIQ
+## Present Roamio
 
 Open the [presentation page](http://127.0.0.1:4173/demo). Use the top bar to switch between the map, YOLO, Forecast, scanning, admin and databases. YOLO starts the local clip. Scan the sample ticket twice to show duplicate detection. Pause entry or change capacity in Admin and return to Scan. Reset restores the local simulation. The database view reads public SQLite venue and TinyDB guide snapshots on demand. The full scanner and operator links use staff sign-in.
 

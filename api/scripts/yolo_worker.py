@@ -1,4 +1,4 @@
-"""Standalone YOLO / OpenCV people-counting worker for RoamIQ gardens.
+"""Standalone YOLO / OpenCV people-counting worker for Roamio gardens.
 
 Run from api/:
     python -m scripts.yolo_worker --source sample --place zoo
