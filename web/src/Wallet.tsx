@@ -162,13 +162,13 @@ export function Wallet({
             </strong>
           </div>
           <p className="sub">
-            ML forecast updated: {places.find((p) => p.id === ratedBanner.feedback.placeId)?.name ?? ratedBanner.feedback.placeId} now
-            predicts {ratedBanner.forecast.occupancyPercent}% occupancy ({ratedBanner.model.feedbackSamples ?? 1}{' '}
-            visitor report{(ratedBanner.model.feedbackSamples ?? 1) === 1 ? '' : 's'} in Random Forest)
+            Crowd forecast for{' '}
+            {places.find((p) => p.id === ratedBanner.feedback.placeId)?.name ?? ratedBanner.feedback.placeId} updated to{' '}
+            {ratedBanner.forecast.occupancyPercent}% based on {ratedBanner.model.feedbackSamples ?? 1} visitor report
+            {(ratedBanner.model.feedbackSamples ?? 1) === 1 ? '' : 's'}.
             {ratedBanner.thresholds
-              ? ` · Thresholds calibrated: Low < ${ratedBanner.thresholds.lowMaxPct}%, High ≥ ${ratedBanner.thresholds.moderateMaxPct}%`
+              ? ` Comfort levels adjusted: Quiet under ${ratedBanner.thresholds.lowMaxPct}%, Busy at ${ratedBanner.thresholds.moderateMaxPct}%+.`
               : ''}
-            .
           </p>
         </div>
       )}

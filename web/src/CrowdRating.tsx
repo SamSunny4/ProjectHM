@@ -71,13 +71,12 @@ export function CrowdRatingCard({
           <strong>Thanks for rating {placeName}</strong>
         </div>
         <p className="sub">
-          ML forecast updated: {placeName} now predicts {result.forecast.occupancyPercent}% occupancy (
+          Crowd forecast for {placeName} updated to {result.forecast.occupancyPercent}% based on{' '}
           {result.model.feedbackSamples ?? 1} visitor report
-          {(result.model.feedbackSamples ?? 1) === 1 ? '' : 's'} in Random Forest)
+          {(result.model.feedbackSamples ?? 1) === 1 ? '' : 's'}.
           {result.thresholds
-            ? ` · Thresholds calibrated: Low < ${result.thresholds.lowMaxPct}%, High ≥ ${result.thresholds.moderateMaxPct}%`
+            ? ` Comfort levels adjusted: Quiet under ${result.thresholds.lowMaxPct}%, Busy at ${result.thresholds.moderateMaxPct}%+.`
             : ''}
-          .
         </p>
       </div>
     )
